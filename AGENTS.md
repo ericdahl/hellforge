@@ -10,7 +10,7 @@ Every change a player can notice is a release. Docs, tests and refactors are not
 2. Add an entry to the top of `src/changelog.ts` (`tests/changelog.test.ts` fails if it doesn't match `package.json`). Players read it in game: say what they will see, in plain sentences, not what changed in the code.
 3. Add a row to the top of the README's **Versions** table, leaving **Commit** blank.
 4. Commit subject: `Hellforge X.Y.Z: <what changed>`.
-5. Once it's on `master`, which deploys to GitHub Pages, `.github/workflows/release.yml` tags the last commit of the PR that brought in the release commit (the one whose subject starts `Hellforge X.Y.Z:`), not the merge commit, with an annotated `vX.Y.Z` tag and creates a GitHub release titled `X.Y.Z: <What changed>`, with the changelog notes as bullets followed by `_Released YYYY-MM-DD._`. Don't do this by hand; if a run fails, re-run it and it finishes whatever is missing. It only releases the version in `package.json`, so put one release in each PR.
+5. Once it's on `master`, which deploys to GitHub Pages, `.github/workflows/release.yml` tags the last commit of the PR that brought in the release commit (the one whose subject starts `Hellforge X.Y.Z:`), not the merge commit, with an annotated `vX.Y.Z` tag and creates a GitHub release titled `X.Y.Z: <What changed>`, with the changelog notes as bullets followed by `_Released YYYY-MM-DD._`. Don't do this by hand; if a run fails, re-run it and it finishes whatever is missing. It only releases the version in `package.json`, so put one release in each PR. After releasing it runs the Pages deploy again, which adds the new tag to the archive of playable versions (`scripts/archive.mjs`, served at `/vX.Y.Z/`). Tags are built as they are, so never move or re-create a published tag.
 
 ## Merging
 
@@ -20,7 +20,7 @@ Every change a player can notice is a release. Docs, tests and refactors are not
 
 - `src/game/` is the simulation and must not touch the DOM. Randomness goes through the world's seeded RNG (`src/game/rng.ts`), never `Math.random`, so `?seed=` and the tests stay reproducible.
 - There are no image or audio files: all art and sound are drawn or synthesized in code. Run `npm run dev` and open `/gallery.html` to see every character and monster model.
-- Saves are in localStorage under the keys in `src/ui/save.ts`. Renaming a key loses players' heroes, and keys must not depend on the URL path. If you change the shape of `Character`, bump `SAVE_VERSION` and extend `migrateCharacter`; `tests/fixtures/save-v1.json` is an old save that must still load.
+- Saves are in localStorage under the keys in `src/ui/save.ts`. Renaming a key loses players' heroes, and keys must not depend on the URL path. (Archived old versions get their own saves from a localStorage prefix that `scripts/archive.mjs` adds to their built `index.html`, not from anything in the game.) If you change the shape of `Character`, bump `SAVE_VERSION` and extend `migrateCharacter`; `tests/fixtures/save-v1.json` is an old save that must still load.
 - In `drawMonsterShape` (`src/render/creatures.ts`), don't add a case under empty grouped cases: the group falls through into it. Humanoid creatures use `shape: 'humanoid'` with a `look`. `tests/creatures.test.ts` fails if two shapes draw the same.
 
 ## Testing

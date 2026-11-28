@@ -162,6 +162,15 @@ Progress saves automatically to the browser's local storage. To move heroes to a
 
 The version is shown at the bottom of the title screen; tap it for the player-facing changelog (`src/changelog.ts`, add an entry with each version bump).
 
+Every released version is still playable, exactly as it was released: <https://ericdahl.github.io/hellforge/v0.1.0/>, `/v0.20.0/` and so on, all listed with their notes at <https://ericdahl.github.io/hellforge/versions/>. The site root is always the latest. An old version keeps its own heroes, apart from the current game's, and shows a banner saying which version it is.
+
+`scripts/archive.mjs` does this on each deploy: it builds every `vX.Y.Z` tag from its own source and lockfile into `dist/vX.Y.Z/`, keeping the builds in `.archive-cache/` (cached in CI) so only new tags are built, and gives each one's `index.html` a script that prefixes its localStorage keys with `hellforge@vX.Y.Z:`. To try it locally, after `npm run build`:
+
+```sh
+node --experimental-strip-types scripts/archive.mjs
+npx vite preview --host --outDir dist
+```
+
 | Version | Commit | Notes |
 |---|---|---|
 | 0.28.1 | | The Hunter drawn as a man (short hair, beard, standard build); Multishot damage −10% + 10% a rank (was −25% + 8%), Critical Eye `dim(16, 5, l, 75)` (was `dim(12, 5, l, 70)`), Hunter life 55 + 2.5 a level + 4 per Vitality (was 50 + 2 + 3) |
