@@ -12,6 +12,8 @@ Every change a player can notice is a release. Docs, tests and refactors are not
 4. Commit subject: `Hellforge X.Y.Z: <what changed>`.
 5. Once it's on `master`, which deploys to GitHub Pages, `.github/workflows/release.yml` tags the last commit of the PR that brought in the release commit (the one whose subject starts `Hellforge X.Y.Z:`), not the merge commit, with an annotated `vX.Y.Z` tag and creates a GitHub release titled `X.Y.Z: <What changed>`, with the changelog notes as bullets followed by `_Released YYYY-MM-DD._`. Don't do this by hand; if a run fails, re-run it and it finishes whatever is missing. It only releases the version in `package.json`, so put one release in each PR. After releasing it runs the Pages deploy again, which adds the new tag to the archive of playable versions (`scripts/archive.mjs`, served at `/vX.Y.Z/`). Tags are built as they are, so never move or re-create a published tag.
 
+Each open PR from this repo is also deployed as a playable beta at `/pr/N/` (see the README's **Versions**), so a player can try a change before it merges. Put the beta link in the PR description when asking someone to try it.
+
 ## Merging
 
 `master` requires the `build` (unit tests and build) and `e2e` (Playwright) checks to pass. Merge a PR with `gh pr merge <n> --merge --auto`: GitHub merges it once both are green, and never if either fails. A plain merge is refused while checks are running.
