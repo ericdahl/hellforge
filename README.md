@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.32.0 | | The death screen after a softcore death in a boss hall gets a **Return to the hall** button (`World.diedInHall`, `World.returnToHall()`: `respawn()` then the town portal's `takePortal()`), with the boss's name in the text; respawn penalties and the hall reset are unchanged |
 | 0.31.0 | | `sortGrid` is pure and returns a new layout (area, then kind, rarity and name, placed row by row) or null; Sort buttons on the pack, stash and shared stash play the item sound and are 36 px tall on phones |
 | 0.30.0 | | Ground labels have four levels (`Settings.labels`: `'all' | 'magic' | 'rare' | 'off'`, cycled by the menu row and `Z`), filtered by `labelShown` in `src/game/items.ts`; gold, potions, gems, set and unique items are labelled at every level but Off; an old boolean setting loads as `'all'`/`'off'`; tapping or clicking an item's picture picks it up whatever its label |
 | 0.29.0 | | Boss arenas: every boss of a `rooms` level (and of Underforge room floors) waits in an eight-sided hall with one door, sealed by a veil (`GATE` tiles) until the hero walks into it; a name card and a boss life bar with phase notches for every boss; the hall resets on death and leaves a free portal back to its door; a hoard chest with a guaranteed rare for the hero's class; lair levels are 8 tiles larger each way and start in the room furthest from the hall |
