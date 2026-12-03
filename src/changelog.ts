@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.32.1',
+    date: '2026-12-03',
+    notes: [
+      'A hero or monster caught against a wall no longer freezes where it stands. Whatever leaves a body overlapping a wall, such as a knockback, a blink, a leap or a summon, it now steps clear on its next move, onto the near side of the wall and never through it. A hall\'s veil counts as a wall for this.',
+      'The largest monsters, such as the Glutton in the Hollow Cave, could stand frozen where they first appeared, or later stand astride a pillar where you could not hit them. They now walk and fight like the rest, and keep clear of pillars.',
+    ],
+  },
+  {
     version: '0.32.0',
     date: '2026-12-03',
     notes: [

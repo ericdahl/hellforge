@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.32.1 | | `moveEntity` pushes a body that overlaps an unwalkable tile (walls and `GATE` veils) to the nearest spot within a tile where it fits, in eight directions at 0.1-tile steps and only in line of sight of its centre; blinks, leap landings, doorways and minion placement go through `placeEntity`, which does the same; a body wider than a tile (r > 0.5) is checked on every tile under its box, not just its four corners |
 | 0.32.0 | | The death screen after a softcore death in a boss hall gets a **Return to the hall** button (`World.diedInHall`, `World.returnToHall()`: `respawn()` then the town portal's `takePortal()`), with the boss's name in the text; respawn penalties and the hall reset are unchanged |
 | 0.31.0 | | `sortGrid` is pure and returns a new layout (area, then kind, rarity and name, placed row by row) or null; Sort buttons on the pack, stash and shared stash play the item sound and are 36 px tall on phones |
 | 0.30.0 | | Ground labels have four levels (`Settings.labels`: `'all' | 'magic' | 'rare' | 'off'`, cycled by the menu row and `Z`), filtered by `labelShown` in `src/game/items.ts`; gold, potions, gems, set and unique items are labelled at every level but Off; an old boolean setting loads as `'all'`/`'off'`; tapping or clicking an item's picture picks it up whatever its label |
