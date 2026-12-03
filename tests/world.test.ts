@@ -344,6 +344,10 @@ describe('quests', () => {
     const boss = w.area.monsters.find((m) => m.superId === 'mother')!;
     expect(boss).toBeTruthy();
     expect(w.roadSouthOpen).toBe(false);
+    // She cannot be touched from outside her hall.
+    w.damageMonster(boss, elemDamage('cold', 1e7));
+    expect(boss.dead).toBe(false);
+    expect(w.enterHall()).toBe(true);
     w.damageMonster(boss, elemDamage('cold', 1e7));
     expect(w.questState('forge')).toBe('done');
     expect(w.roadSouthOpen).toBe(true);

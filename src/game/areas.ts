@@ -66,7 +66,7 @@ export const AREAS: AreaDef[] = [
   {
     id: 'sunken_chapel', name: 'Sunken Chapel', alvl: 6, monsters: ['skeleton', 'archer', 'wraith', 'ghoul'], packs: 12, dark: 0.85, light: 7.5,
     superUnique: 'bishop', quest: 'bishop',
-    spec: { gen: 'rooms', w: 56, h: 56, theme: 'chapel', bossLair: true, links: [{ to: 'gloomwood', label: 'To Gloomwood', kind: 'up' }] },
+    spec: { gen: 'rooms', w: 64, h: 64, theme: 'chapel', bossLair: true, links: [{ to: 'gloomwood', label: 'To Gloomwood', kind: 'up' }] },
   },
   {
     id: 'catacombs1', name: 'Catacombs Level 1', alvl: 8, monsters: ['skeleton', 'archer', 'wraith', 'cultist'], packs: 14, dark: 0.88, light: 7.5,
@@ -82,7 +82,7 @@ export const AREAS: AreaDef[] = [
     id: 'catacombs2', name: 'Catacombs Level 2', alvl: 10, monsters: ['wraith', 'cultist', 'brute', 'skeleton', 'archer'], packs: 15, dark: 0.9, light: 7.5,
     superUnique: 'warden',
     spec: {
-      gen: 'rooms', w: 62, h: 62, theme: 'crypt', waypoint: true, bossLair: true,
+      gen: 'rooms', w: 70, h: 70, theme: 'crypt', waypoint: true, bossLair: true,
       links: [
         { to: 'catacombs1', label: 'Catacombs Level 1', kind: 'up' },
         { to: 'hellforge', label: 'The Hellforge', kind: 'down' },
@@ -92,14 +92,14 @@ export const AREAS: AreaDef[] = [
   {
     id: 'hellforge', name: 'The Hellforge', alvl: 12, monsters: ['hound', 'cultist', 'brute', 'imp', 'hexer'], packs: 14, dark: 0.7, light: 8,
     superUnique: 'mother', quest: 'forge',
-    spec: { gen: 'rooms', w: 60, h: 60, theme: 'hell', bossLair: true, links: [{ to: 'catacombs2', label: 'Catacombs Level 2', kind: 'up' }] },
+    spec: { gen: 'rooms', w: 68, h: 68, theme: 'hell', bossLair: true, links: [{ to: 'catacombs2', label: 'Catacombs Level 2', kind: 'up' }] },
   },
   // A cave high above Gloomwood, off the road and far above its level. It is not in Gloomwood's own links: the way in
   // is added to the finished map (see World.getArea), so the wood is laid out exactly as it was before the cave existed.
   {
     id: 'wyrm_roost', name: 'The High Roost', alvl: 20, monsters: [], packs: 0, dark: 0.7, light: 9, superUnique: 'wyrm', side: true,
     // Big enough that the great chamber always finds room beside the way in.
-    spec: { gen: 'rooms', w: 52, h: 52, theme: 'cave', bossLair: true, links: [{ to: 'gloomwood', label: 'Down to Gloomwood', kind: 'up' }] },
+    spec: { gen: 'rooms', w: 52, h: 52, theme: 'cave', bossLair: true, den: true, links: [{ to: 'gloomwood', label: 'Down to Gloomwood', kind: 'up' }] },
   },
   // ------------------------------------------------------------ Act 2: The Glass Sea
   {
@@ -120,7 +120,7 @@ export const AREAS: AreaDef[] = [
   {
     id: 'whisper_cistern', name: 'Cistern of Whispers', alvl: 15, monsters: ['scorpion', 'scarab', 'shade'], packs: 11, dark: 0.85, light: 7.5, act: 2,
     superUnique: 'skarn', quest: 'cistern',
-    spec: { gen: 'rooms', w: 54, h: 54, theme: 'cistern', bossLair: true, links: [{ to: 'ashfall_road', label: 'To the Ashfall Road', kind: 'up' }] },
+    spec: { gen: 'rooms', w: 62, h: 62, theme: 'cistern', bossLair: true, links: [{ to: 'ashfall_road', label: 'To the Ashfall Road', kind: 'up' }] },
   },
   {
     id: 'glass_sea', name: 'The Glass Sea', alvl: 16, monsters: ['burrower', 'scarab', 'mirage', 'raider', 'kite'], packs: 18, dark: 0.2, light: 12, act: 2, storm: true,
@@ -152,7 +152,7 @@ export const AREAS: AreaDef[] = [
     id: 'hall_of_dials', name: 'Buried Imhara: Hall of Dials', alvl: 21, monsters: ['mummy', 'acolyte', 'mirage', 'colossus', 'shade'], packs: 15, dark: 0.86, light: 8, act: 2,
     superUnique: 'embalmer', quest: 'embalmer',
     spec: {
-      gen: 'rooms', w: 62, h: 62, theme: 'ruins', waypoint: true, bossLair: true,
+      gen: 'rooms', w: 70, h: 70, theme: 'ruins', waypoint: true, bossLair: true,
       links: [
         { to: 'buried_bazaar', label: 'Buried Imhara: The Bazaar', kind: 'up' },
         { to: 'noon_vault', label: 'The Noon Vault', kind: 'down' },
@@ -162,7 +162,7 @@ export const AREAS: AreaDef[] = [
   {
     id: 'noon_vault', name: 'The Noon Vault', alvl: 22, monsters: ['acolyte', 'colossus', 'mirage', 'shade', 'mummy'], packs: 14, dark: 0.55, light: 9, act: 2,
     superUnique: 'corvin', quest: 'hollow_sun',
-    spec: { gen: 'rooms', w: 60, h: 60, theme: 'vault', bossLair: true, links: [{ to: 'hall_of_dials', label: 'Buried Imhara: Hall of Dials', kind: 'up' }] },
+    spec: { gen: 'rooms', w: 68, h: 68, theme: 'vault', bossLair: true, links: [{ to: 'hall_of_dials', label: 'Buried Imhara: Hall of Dials', kind: 'up' }] },
   },
   // ------------------------------------------------------------ Act 3: The Ember Road
   {
@@ -184,13 +184,13 @@ export const AREAS: AreaDef[] = [
   {
     id: 'drowned_mines', name: 'The Drowned Mines', alvl: 27, monsters: ['frozen_miner', 'rime_thrall', 'slag_golem', 'snow_shade', 'frozen_bowman'], packs: 15, dark: 0.86, light: 8, act: 3,
     cold: true, superUnique: 'frostwright', quest: 'frostwright',
-    spec: { gen: 'rooms', w: 62, h: 62, theme: 'icemine', bossLair: true, links: [{ to: 'rimefall_pass', label: 'To Rimefall Pass', kind: 'up' }] },
+    spec: { gen: 'rooms', w: 70, h: 70, theme: 'icemine', bossLair: true, links: [{ to: 'rimefall_pass', label: 'To Rimefall Pass', kind: 'up' }] },
   },
   {
     id: 'bellfounders_halls', name: "The Bellfounders' Halls", alvl: 29, monsters: ['bellwarden', 'slag_golem', 'frozen_miner', 'hearth_eater', 'frozen_bowman'], packs: 17, dark: 0.84, light: 8, act: 3,
     cold: true, superUnique: 'echo', quest: 'phylactery',
     spec: {
-      gen: 'rooms', w: 66, h: 66, theme: 'foundry', waypoint: true, bossLair: true,
+      gen: 'rooms', w: 74, h: 74, theme: 'foundry', waypoint: true, bossLair: true,
       links: [
         { to: 'rimefall_pass', label: 'To Rimefall Pass', kind: 'up' },
         { to: 'cold_furnace', label: 'The Cold Furnace', kind: 'down' },
@@ -211,7 +211,7 @@ export const AREAS: AreaDef[] = [
   {
     id: 'hellforge_heart', name: "The Hellforge's Heart", alvl: 32, monsters: ['hearth_eater', 'rime_thrall', 'slag_golem', 'bellwarden', 'snow_shade'], packs: 15, dark: 0.8, light: 8.5, act: 3,
     cold: true, superUnique: 'unlit', quest: 'rekindle',
-    spec: { gen: 'rooms', w: 62, h: 62, theme: 'heart', bossLair: true, links: [{ to: 'cold_furnace', label: 'The Cold Furnace', kind: 'up' }] },
+    spec: { gen: 'rooms', w: 70, h: 70, theme: 'heart', bossLair: true, links: [{ to: 'cold_furnace', label: 'The Cold Furnace', kind: 'up' }] },
   },
 ];
 

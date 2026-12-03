@@ -29,6 +29,7 @@ Each open PR from this repo is also deployed as a playable beta at `/pr/N/` (see
 
 - `npm test` takes about a minute. It includes a bot that plays every act with every class.
 - e2e needs `npx playwright install chromium` once. Specs start with `/?autostart&class=<class>&seed=<n>` (a fresh hero, no menu) and drive the game through `window.game` (e.g. `game.open('skills')`, `game.world.char`).
+- A boss in a `rooms` level is sealed in its hall (`area.arena`) and is `calm`, so it cannot be hurt, until the hero is inside. In a test, call `world.enterHall()` before damaging it. `floodDistances` from the start does not reach into a sealed hall; `floodOpen` in `tests/helpers.ts` does.
 - UI must work on phones: Playwright runs phone portrait (390×844), phone landscape (844×390) and desktop, and specs save screenshots to `test-results/`. Look at them after UI changes.
 - After changing combat numbers, run `npm run balance` (about 5 minutes) and commit the `BALANCE.md` diff.
 - After changing drawing, run `npm run perf` (about a minute) and commit the `PERF.md` diff. Frame rates there swing by a few frames a second between runs; canvas calls don't. `e2e/perf.spec.ts` fails if a monster or a tint gets much costlier to draw.

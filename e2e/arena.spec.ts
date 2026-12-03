@@ -1,0 +1,124 @@
+import { expect, test } from '@playwright/test';
+
+// A boss waits in an eight-sided hall behind a veil. Walking into the veil starts the fight; winning it opens the hall
+// and leaves a hoard.
+test('a boss hall is sealed by a veil, the fight starts on walking in, and the boss leaves a hoard', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/?autostart&seed=17&class=reaver');
+  await page.waitForFunction(() => !!(window as any).game);
+  const hall = () => page.evaluate(() => {
+    const w = (window as any).game.world;
+    const ar = w.area.arena;
+    const boss = w.area.monsters.find((m: any) => m.id === ar.bossId);
+    return { sealed: ar.sealed, engaged: ar.engaged, gates: ar.gates.length, calm: !!boss.calm, dead: !!boss.dead, life: boss.life / boss.maxLife };
+  });
+
+  // Stand in the corridor outside the Drowned Bishop's hall, where the veil and the name over the door can be seen.
+  await page.evaluate(() => {
+    const g = (window as any).game;
+    const w = g.world;
+    w.char.level = 14;
+    w.refreshStats();
+    w.player.life = w.stats.maxLife;
+    w.enterArea('sunken_chapel', 'start');
+    w.area.monsters = w.area.monsters.filter((m: any) => m.superId || m.calm);
+    const ar = w.area.arena;
+    const gt = ar.gates[0];
+    w.player.x = gt.x + 0.5 + gt.out.x * 3;
+    w.player.y = gt.y + 0.5 + gt.out.y * 3;
+    // Light the whole place, so the hall shows from outside.
+    w.area.explored.fill(1);
+    g.renderer.cam.snap((w.player.x + ar.center.x) / 2, (w.player.y + ar.center.y) / 2);
+  });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `test-results/${info.project.name}-arena-door.png` });
+  let h = await hall();
+  expect(h.sealed).toBe(true);
+  expect(h.engaged).toBe(false);
+  expect(h.gates).toBe(2);
+  expect(h.calm).toBe(true);
+  await expect(page.locator('.bossbar')).toBeHidden();
+
+  // Nothing thrown from outside reaches him.
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const boss = w.area.monsters.find((m: any) => m.id === w.area.arena.bossId);
+    w.damageMonster(boss, { phys: 1e9, fire: 0, cold: 0, light: 0, poison: 0 });
+  });
+  expect((await hall()).life).toBe(1);
+
+  // Walk at the boss: the hero is carried through the veil, the hall wakes, and the boss is named.
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.player.invuln = 9999;
+    w.cmdMoveTo(w.area.arena.center.x + 0.5, w.area.arena.center.y + 0.5);
+  });
+  await expect.poll(async () => (await hall()).engaged, { timeout: 15000 }).toBe(true);
+  await expect(page.locator('.announce.boss .an-t')).toHaveText('The Drowned Bishop');
+  await expect(page.locator('.announce.boss .an-s')).toHaveText('Shepherd of the Sunken Chapel');
+  await expect(page.locator('.bossbar')).toBeVisible();
+  await expect(page.locator('.bossbar .bname')).toHaveText('The Drowned Bishop');
+  expect((await hall()).calm).toBe(false);
+  await page.evaluate(() => {
+    const g = (window as any).game;
+    const w = g.world;
+    w.player.invuln = 9999;
+    g.renderer.cam.snap(w.area.arena.center.x, w.area.arena.center.y);
+  });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `test-results/${info.project.name}-arena-intro.png` });
+  // The bar sits clear of the edges of the screen, phone or desk.
+  const bar = (await page.locator('.bossbar').boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(bar.x).toBeGreaterThanOrEqual(0);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(view.width);
+
+  // Hurt him and the bar follows.
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const boss = w.area.monsters.find((m: any) => m.id === w.area.arena.bossId);
+    w.player.invuln = 9999;
+    w.damageMonster(boss, { phys: boss.maxLife * 0.4, fire: 0, cold: 0, light: 0, poison: 0 });
+  });
+  await expect.poll(async () => (await hall()).life).toBeLessThan(0.75);
+  await page.waitForTimeout(2600);
+  await page.screenshot({ path: `test-results/${info.project.name}-arena-fight.png` });
+
+  // Kill him: the veil comes down and his hoard is left where he fell.
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const boss = w.area.monsters.find((m: any) => m.id === w.area.arena.bossId);
+    w.player.invuln = 9999;
+    boss.invulnT = 0;
+    w.damageMonster(boss, { phys: 1e9, fire: 0, cold: 0, light: 0, poison: 0 });
+  });
+  h = await hall();
+  expect(h.dead).toBe(true);
+  expect(h.sealed).toBe(false);
+  await expect(page.locator('.bossbar')).toBeHidden({ timeout: 10000 });
+  const before = await page.evaluate(() => (window as any).game.world.area.ground.length);
+  await page.evaluate(() => {
+    const g = (window as any).game;
+    const w = g.world;
+    g.close();
+    const o = w.area.objects.find((x: any) => x.trophy);
+    w.player.x = o.x + 1.2;
+    w.player.y = o.y + 0.8;
+    g.renderer.cam.snap(o.x, o.y);
+  });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `test-results/${info.project.name}-arena-hoard.png` });
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const o = w.area.objects.find((x: any) => x.trophy);
+    w.cmdInteract({ kind: 'object', id: o.id });
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).game.world.area.objects.find((x: any) => x.trophy).used), { timeout: 10000 }).toBe(true);
+  const after = await page.evaluate(() => (window as any).game.world.area.ground.length);
+  // Gold in heaps, and at least one thing worth wearing.
+  expect(after - before).toBeGreaterThanOrEqual(7);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `test-results/${info.project.name}-arena-loot.png` });
+  expect(errors).toEqual([]);
+});

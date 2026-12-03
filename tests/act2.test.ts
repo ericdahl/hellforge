@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS, AREA_BY_ID, DIFFICULTY_LEVELS, QUESTS } from '../src/game/areas';
 import { createCharacter } from '../src/game/character';
-import { floodDistances, idx } from '../src/game/map';
+import { idx } from '../src/game/map';
 import { MONSTERS, type MonsterDef } from '../src/game/monsters';
 import { STORIES } from '../src/game/story';
 import { elemDamage, World, type Monster } from '../src/game/world';
-import { makeWorld, run } from './helpers';
+import { floodOpen, makeWorld, run } from './helpers';
 
 const ACT2 = AREAS.filter((a) => a.act === 2);
 
@@ -66,7 +66,7 @@ describe('act 2 content', () => {
       for (const def of ACT2) {
         const a = w.getArea(def.id);
         const l = a.level;
-        const dist = floodDistances(l, l.start.x, l.start.y);
+        const dist = floodOpen(l, l.start.x, l.start.y);
         for (const e of l.exits) expect(dist[idx(l, e.x, e.y)], `${def.id} seed ${seed} exit ${e.to}`).toBeGreaterThanOrEqual(0);
         if (l.waypoint) expect(dist[idx(l, l.waypoint.x, l.waypoint.y)], `${def.id} waypoint`).toBeGreaterThanOrEqual(0);
         if (def.superUnique) expect(a.monsters.some((m) => m.superId === def.superUnique), `${def.id} boss`).toBe(true);
@@ -322,6 +322,9 @@ describe('bosses', () => {
     const b = boss(w, id);
     w.player.x = b.x - 2.5;
     w.player.y = b.y + 1.5;
+    w.enterHall();
+    // Arriving somewhere resets how long the hero cannot be hurt.
+    w.player.invuln = 999;
     b.alert = true;
     return { w, b };
   }

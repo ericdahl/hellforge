@@ -16,9 +16,9 @@ import {
 import { forgeApply, type ForgeAction, type ForgeResult } from './forge';
 import { hireCost, hirelingName, HIRELINGS, reviveCost, type HireKind } from './hireling';
 import { ERRAND_TOWN, STRANGER_NAME, WYRM_AREA, WYRM_FROM, YIELD_ANGRY, YIELD_AT, type StrangerTalk, type WyrmState, type WyrmTalk } from './wyrm';
-import { floodDistances, generateLevel, idx, isWalkable, nearestFloor, type Level, type Point } from './map';
+import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, type Level, type Point, type Rect } from './map';
 import {
-  baseDamage, baseLife, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, uniqueName,
+  baseDamage, baseLife, BOSS_CARDS, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, uniqueName,
   type BossAbility, type MonsterDef, type MonsterRarity, type MonsterShape, type Resists, type UniqueMod,
 } from './monsters';
 import { FlowField, findPath, lineOfSight } from './path';
@@ -52,7 +52,7 @@ export type GameEvent =
   /** A full-screen colour flash (boss abilities, boss deaths). */
   | { type: 'flash'; color: string; a: number }
   /** A big line across the middle of the screen: sprees, purges, ambushes. */
-  | { type: 'announce'; text: string; sub?: string; color: string };
+  | { type: 'announce'; text: string; sub?: string; color: string; boss?: boolean };
 
 export type FxKind =
   | 'blood' | 'spark' | 'nova' | 'explosion' | 'chain' | 'meteor_mark' | 'burn' | 'teleport' | 'levelup' | 'heal'
@@ -300,6 +300,8 @@ export interface WorldObject {
   shrine?: ShrineKind;
   /** Part of the Brass Wyrm's hoard: opening it is theft. */
   hoard?: boolean;
+  /** What a boss left behind: whose it was. It holds more than a chest, and one thing in it is always rare. */
+  trophy?: string;
 }
 
 export type ShrineKind = 'armor' | 'combat' | 'refill' | 'experience' | 'storm' | 'fortune' | 'haste' | 'cursed';
@@ -392,6 +394,37 @@ export interface AreaState {
   flow: FlowField;
   /** Every monster here has been killed and the reward paid. */
   purged?: boolean;
+  /** The boss's hall, while this area has one with a boss in it (or had). */
+  arena?: ArenaState;
+}
+
+/**
+ * A boss's hall. While its boss lives a veil hangs over every doorway and nothing crosses it: whatever is inside waits,
+ * untouchable, until the hero walks into the veil and is carried through. It comes down when the boss dies.
+ */
+export interface ArenaState {
+  rect: Rect;
+  center: Point;
+  /** Every doorway tile, and the way out of the hall through it. */
+  gates: { x: number; y: number; out: Point }[];
+  bossId: number;
+  /** The boss's short name and colour, for the veil and the floor. */
+  name: string;
+  color: string;
+  /** The veil is up. */
+  sealed: boolean;
+  /** The hero is inside and the fight is on. */
+  engaged: boolean;
+  /** World time the fight last began and the veil came down, for drawing. */
+  engagedAt: number;
+  openedAt: number;
+}
+
+/** How close to the middle of a veiled doorway the hero is walked, in tiles: as near as a body gets to a wall. */
+const VEIL_REACH = 0.85;
+
+function inRect(r: Rect, e: { x: number; y: number }) {
+  return e.x >= r.x && e.y >= r.y && e.x < r.x + r.w && e.y < r.y + r.h;
 }
 
 type Intent =
@@ -509,6 +542,12 @@ export class World {
   streak = { n: 0, t: 0, tier: -1 };
   /** Seconds until the dodge roll is ready again. */
   dodgeCd = 0;
+  /** The boss the hero is fighting, for the bar across the top of the screen. */
+  boss: Monster | null = null;
+  /** Bosses already announced in the fight that is going on. */
+  private introduced = new Set<number>();
+  /** Whose hall the hero last fell in, while the portal left for them has not been told of. */
+  private hallPortal = '';
   /** Cursed shrines whose ambush is still being fought, by the shrine's object id. */
   private ambushes = new Map<number, { area: AreaState; x: number; y: number; wave: number }>();
   private stormShrineT = 0;
@@ -732,9 +771,236 @@ export class World {
       if (at && (id === 'town' || id === ERRAND_TOWN)) a.npcs.push({ id: id === 'town' ? -101 : -102, kind: 'stranger', name: STRANGER_NAME, title: '', x: at.x + 0.5, y: at.y + 0.5, facing: Math.PI * 0.75 });
     } else {
       this.populate(a, rng);
+      this.raiseArena(a);
     }
     this.areas.set(id, a);
     return a;
+  }
+
+  // ---------------------------------------------------------------- boss arenas
+
+  /** Hangs the veil over the doors of a boss's hall. The Brass Wyrm keeps an open house: he would rather talk. */
+  private raiseArena(a: AreaState) {
+    const hall = a.level.arena;
+    if (!hall || a.def.id === WYRM_AREA) return;
+    const boss = a.monsters.find((m) => !m.dead && (m.warden || (m.superId && m.rarity === 'boss')) && inRect(hall.rect, m));
+    if (!boss) return;
+    const gates = hall.doors.flatMap((d) => d.tiles.map((t) => ({ x: t.x, y: t.y, out: d.out })));
+    for (const g of gates) a.level.tiles[idx(a.level, g.x, g.y)] = GATE;
+    a.flow.invalidate();
+    a.arena = {
+      rect: hall.rect, center: hall.center, gates, bossId: boss.id, name: this.bossCard(boss).name, color: boss.def.color,
+      sealed: true, engaged: false, engagedAt: -99, openedAt: -99,
+    };
+    // Whatever is inside waits for the hero, and cannot be hurt from outside.
+    for (const m of a.monsters) if (inRect(hall.rect, m)) m.calm = true;
+  }
+
+  /** A boss's short name and what it is. An elite holding an Underforge floor goes by its own name. */
+  bossCard(m: Monster): { name: string; title: string } {
+    const card = m.superId ? BOSS_CARDS[m.superId] : undefined;
+    const depth = this.area?.def.depth ?? 0;
+    if (m.warden) return { name: card?.name ?? m.name, title: card ? `Risen · Warden of Depth ${depth}` : `Warden of Depth ${depth}` };
+    return card ?? { name: m.name, title: '' };
+  }
+
+  /** Walking into the veil carries the hero through; once inside, the fight is on until someone is dead. */
+  private updateArena() {
+    const a = this.area;
+    const ar = a.arena;
+    if (!ar?.sealed) return;
+    const p = this.player;
+    const inside = inRect(ar.rect, p);
+    if (ar.engaged) {
+      if (p.dead || !inside) this.leaveArena(a);
+      return;
+    }
+    if (p.dead) return;
+    if (!inside) {
+      // Close enough to be pressing against it, from whichever side the corridor comes.
+      const g = ar.gates.find((o) => Math.max(Math.abs(o.x + 0.5 - p.x), Math.abs(o.y + 0.5 - p.y)) < VEIL_REACH + 0.07);
+      if (!g) return;
+      this.fx({ kind: 'teleport', x: p.x, y: p.y, dur: 0.4 });
+      const to = nearestFloor(a.level, { x: g.x - g.out.x * 2, y: g.y - g.out.y * 2 }, (x, y) => !inRect(ar.rect, { x, y }));
+      p.x = to.x + 0.5;
+      p.y = to.y + 0.5;
+      p.path = [];
+      p.intent = null;
+      p.action = null;
+      p.moveDir = null;
+      p.facing = Math.atan2(-g.out.y, -g.out.x);
+    }
+    this.engageArena(a, ar);
+  }
+
+  /** Carries the hero through the veil of this area's hall, as walking into it would. False if there is no sealed hall. */
+  enterHall(): boolean {
+    const a = this.area;
+    const ar = a.arena;
+    const p = this.player;
+    if (!ar?.sealed || p.dead) return false;
+    if (!ar.engaged) {
+      if (!inRect(ar.rect, p)) {
+        const g = ar.gates[0];
+        const to = nearestFloor(a.level, g ? { x: g.x - g.out.x * 2, y: g.y - g.out.y * 2 } : ar.center, (x, y) => !inRect(ar.rect, { x, y }));
+        p.x = to.x + 0.5;
+        p.y = to.y + 0.5;
+        p.path = [];
+        p.intent = null;
+        p.action = null;
+      }
+      this.engageArena(a, ar);
+    }
+    return true;
+  }
+
+  private engageArena(a: AreaState, ar: ArenaState) {
+    const p = this.player;
+    ar.engaged = true;
+    ar.engagedAt = this.time;
+    for (const m of a.monsters) {
+      if (m.dead || !inRect(ar.rect, m)) continue;
+      m.calm = false;
+      m.alert = true;
+      // A breath before anything is thrown, so the hall can be taken in.
+      m.atkCd = Math.max(m.atkCd, 0.9);
+      m.abilityCd = Math.max(m.abilityCd, 2.2);
+    }
+    // Everything that follows the hero on foot comes through too.
+    for (const mi of this.minions) {
+      if (mi.dead || mi.fixed || inRect(ar.rect, mi)) continue;
+      const s = nearestFloor(a.level, { x: p.x + this.rng.range(-1.6, 1.6), y: p.y + this.rng.range(-1.6, 1.6) }, (x, y) => !inRect(ar.rect, { x, y }));
+      mi.x = s.x + 0.5;
+      mi.y = s.y + 0.5;
+      mi.foe = undefined;
+      mi.action = null;
+      this.fx({ kind: 'raise', x: mi.x, y: mi.y, dur: 0.5 });
+    }
+    p.invuln = Math.max(p.invuln, 0.9);
+    for (const g of ar.gates) this.fx({ kind: 'spark', x: g.x + 0.5, y: g.y + 0.5, dur: 0.5, color: ar.color });
+    this.sound('thud');
+    this.sound('roar');
+    this.emit({ type: 'shake', amount: 7 });
+    this.emit({ type: 'flash', color: ar.color, a: 0.22 });
+    a.flow.invalidate();
+  }
+
+  /**
+   * The hero is dead or gone: whatever is left in the hall goes back to its post and waits, as hurt as it was. What a
+   * boss called up or split into is gone, so every attempt starts from the same hall and not from a crowd at the door.
+   */
+  private leaveArena(a: AreaState) {
+    const ar = a.arena;
+    if (!ar?.engaged) return;
+    ar.engaged = false;
+    // A phylactery stays: it is the fight, not a hanger-on.
+    a.monsters = a.monsters.filter((m) => m.dead || !inRect(ar.rect, m) || !(m.summoned || m.illusion) || m.id === ar.bossId || m.def.ai === 'totem');
+    for (const m of a.monsters) {
+      if (m.dead || !inRect(ar.rect, m)) continue;
+      m.calm = true;
+      m.alert = false;
+      m.action = null;
+      m.charge = undefined;
+      m.foe = undefined;
+      m.sub = undefined;
+      m.subStrike = undefined;
+      m.knock = { x: 0, y: 0 };
+      if (inRect(ar.rect, { x: m.homeX, y: m.homeY })) (m.x = m.homeX), (m.y = m.homeY);
+      this.introduced.delete(m.id);
+    }
+    a.rings.length = 0;
+    a.projectiles = a.projectiles.filter((pr) => pr.owner === 'player');
+    a.hazards = a.hazards.filter((h) => h.owner === 'player');
+  }
+
+  /** The boss is dead: the veil comes down for good. */
+  private openArena(a: AreaState, m: Monster) {
+    const ar = a.arena;
+    if (!ar?.sealed || ar.bossId !== m.id) return;
+    ar.sealed = false;
+    ar.engaged = false;
+    ar.openedAt = this.time;
+    for (const g of ar.gates) {
+      a.level.tiles[idx(a.level, g.x, g.y)] = FLOOR;
+      this.fx({ kind: 'shatter', x: g.x + 0.5, y: g.y + 0.5, dur: 0.7, r: 1 });
+    }
+    a.flow.invalidate();
+    for (const o of a.monsters) if (!o.dead && o.calm && !o.wyrm && inRect(ar.rect, o)) o.calm = false;
+    this.sound('shatter');
+  }
+
+  /** Where the hero should walk to reach a point inside a sealed hall: the nearest doorway, right up against the veil. */
+  private veilFor(x: number, y: number): Point | null {
+    const ar = this.area.arena;
+    const p = this.player;
+    if (!ar?.sealed || ar.engaged || !ar.gates.length || inRect(ar.rect, p)) return null;
+    if (!inRect({ x: ar.rect.x - 1, y: ar.rect.y - 1, w: ar.rect.w + 2, h: ar.rect.h + 2 }, { x, y })) return null;
+    const l = this.area.level;
+    for (const g of ar.gates.slice().sort((q, r) => Math.hypot(q.x + 0.5 - p.x, q.y + 0.5 - p.y) - Math.hypot(r.x + 0.5 - p.x, r.y + 0.5 - p.y))) {
+      // Straight out from the door if there is floor there; if the corridor runs along the wall instead, from beside it.
+      for (const d of [g.out, { x: g.out.y, y: g.out.x }, { x: -g.out.y, y: -g.out.x }]) {
+        if (isWalkable(l, g.x + d.x, g.y + d.y) && !inRect(ar.rect, { x: g.x + d.x, y: g.y + d.y })) return { x: g.x + 0.5 + d.x * VEIL_REACH, y: g.y + 0.5 + d.y * VEIL_REACH };
+      }
+    }
+    return null;
+  }
+
+  /** Works out who the hero is fighting, and announces a boss the first time it turns on them. */
+  private updateBoss() {
+    const p = this.player;
+    let boss: Monster | null = null;
+    if (!p.dead) {
+      for (const m of this.area.monsters) {
+        if (m.dead || m.calm || m.illusion || !m.alert || !(m.rarity === 'boss' || m.warden)) continue;
+        if (Math.hypot(m.x - p.x, m.y - p.y) > 22) continue;
+        if (!boss || m.maxLife > boss.maxLife) boss = m;
+      }
+    }
+    this.boss = boss;
+    if (!boss || this.introduced.has(boss.id)) return;
+    this.introduced.add(boss.id);
+    // The Wyrm announces himself when he is challenged.
+    if (boss.wyrm) return;
+    const card = this.bossCard(boss);
+    this.emit({ type: 'announce', text: card.name, sub: card.title || undefined, color: lighten(boss.color ?? boss.def.color), boss: true });
+  }
+
+  /** A boss leaves a hoard where it fell (in its hall, on the mark in the middle of the floor). */
+  private leaveHoard(m: Monster) {
+    const a = this.area;
+    const l = a.level;
+    const taken = (x: number, y: number) => a.objects.some((o) => Math.floor(o.x) === x && Math.floor(o.y) === y) || l.exits.some((e) => e.x === x && e.y === y);
+    const s = nearestFloor(l, a.arena?.bossId === m.id ? a.arena.center : m, taken);
+    const name = this.bossCard(m).name;
+    a.objects.push({ id: this.id(), x: s.x + 0.5, y: s.y + 0.5, kind: 'chest', used: false, trophy: name });
+    this.fx({ kind: 'shrine', x: s.x + 0.5, y: s.y + 0.5, dur: 1.2 });
+    this.fx({ kind: 'shout', x: s.x + 0.5, y: s.y + 0.5, dur: 0.7, r: 3, color: '#ffd070' });
+    if (!m.warden) this.emit({ type: 'announce', text: name, sub: 'has fallen · the hoard is yours', color: '#ffd070', boss: true });
+  }
+
+  private openHoard(o: WorldObject) {
+    const a = this.area;
+    o.used = true;
+    const mlvl = this.mlvl(a.def) + 2;
+    this.sound('jackpot');
+    this.emit({ type: 'shake', amount: 4 });
+    this.fx({ kind: 'coins', x: o.x, y: o.y, dur: 1.1, r: 2 });
+    const gf = 1 + this.stats.gf / 100;
+    const spin = this.luck.range(0, TAU);
+    for (let i = 0; i < 6; i++) {
+      const ang = spin + (i / 6) * TAU;
+      const r = this.luck.range(0.8, 1.8);
+      const x = o.x + Math.cos(ang) * r;
+      const y = o.y + Math.sin(ang) * r;
+      const ok = isWalkable(a.level, x, y);
+      a.ground.push({ id: this.id(), x: ok ? x : o.x, y: ok ? y : o.y, gold: Math.round((10 + mlvl * 6) * gf * this.luck.range(0.7, 1.4)), t: 0 });
+    }
+    this.spawnDrops(o.x, o.y, mlvl, 'unique');
+    // One thing in every hoard is rare, and made for the hero's hands.
+    const prize = generateItem(this.luck, mlvl, { mf: this.stats.mf + depthFortune(this.depth), bonus: 8, classId: this.char.classId });
+    const fine = prize.rarity === 'rare' || prize.rarity === 'set' || prize.rarity === 'unique';
+    this.dropToGround(fine ? prize : generateItem(this.luck, mlvl, { rarity: 'rare', classId: this.char.classId }), o.x, o.y);
+    this.sound('rare');
   }
 
   /**
@@ -1154,6 +1420,9 @@ export class World {
   enterArea(id: string, via: 'start' | 'exit' | 'waypoint' | 'portal', fromId?: string) {
     const prev = this.area;
     if (prev) prev.projectiles.length = 0;
+    if (prev) this.leaveArena(prev);
+    this.boss = null;
+    this.introduced.clear();
     const a = this.getArea(id);
     this.area = a;
     // Floors left behind on the way down are let go, apart from one a town portal still leads back to.
@@ -1360,10 +1629,16 @@ export class World {
   private repath(x: number, y: number) {
     const p = this.player;
     const l = this.area.level;
+    // Nothing inside a sealed hall can be walked to: make for its door, and the veil does the rest.
+    const veil = this.veilFor(x, y);
+    if (veil) (x = veil.x), (y = veil.y);
     p.path = findPath(l, p, { x, y });
+    // Already on the tile in front of the veil: the last step is up against it.
+    if (veil && !p.path.length) p.path = [veil];
     p.pathT = 0.4;
-    // Final step goes to the exact point when it is walkable.
-    if (isWalkable(l, x, y) && p.path.length && Math.floor(x) === Math.floor(p.path[p.path.length - 1].x - 0.5) && Math.floor(y) === Math.floor(p.path[p.path.length - 1].y - 0.5)) {
+    // Final step goes to the exact point when the hero fits there: a body's width into a wall, there would be no walking out.
+    const fits = isWalkable(l, x - 0.3, y - 0.3) && isWalkable(l, x + 0.3, y - 0.3) && isWalkable(l, x - 0.3, y + 0.3) && isWalkable(l, x + 0.3, y + 0.3);
+    if (fits && p.path.length && Math.floor(x) === Math.floor(p.path[p.path.length - 1].x - 0.5) && Math.floor(y) === Math.floor(p.path[p.path.length - 1].y - 0.5)) {
       p.path[p.path.length - 1] = { x, y };
     }
   }
@@ -1420,7 +1695,7 @@ export class World {
       }
       case 'object': {
         const o = a.objects.find((x) => x.id === t.id);
-        return o ? (o.kind === 'shrine' ? SHRINE_NAMES[o.shrine!] : o.hoard ? 'Hoard' : o.kind === 'chest' ? 'Chest' : o.kind === 'brazier' ? 'Unlit Brazier' : 'Barrel') : '';
+        return o ? (o.kind === 'shrine' ? SHRINE_NAMES[o.shrine!] : o.hoard ? 'Hoard' : o.trophy ? `${o.trophy}'s Hoard` : o.kind === 'chest' ? 'Chest' : o.kind === 'brazier' ? 'Unlit Brazier' : 'Barrel') : '';
       }
       case 'npc': {
         const n = a.npcs.find((x) => x.id === t.id);
@@ -1982,6 +2257,7 @@ export class World {
     this.focusT -= dt;
     this.runTimers(dt);
     this.updatePlayer(dt);
+    this.updateArena();
     this.updateHunt(dt);
     a.flow.update(this.player.x, this.player.y);
     this.updateMonsters(dt);
@@ -1991,6 +2267,7 @@ export class World {
     this.updateRings(dt);
     this.updateStorm(dt);
     this.updateWarmth(dt);
+    this.updateBoss();
     this.exploreT -= dt;
     if (this.exploreT <= 0) {
       this.exploreT = 0.2;
@@ -3024,6 +3301,8 @@ export class World {
     if (m.thief) this.jackpot(m);
     if (m.ambush !== undefined) this.ambushKill(m.ambush);
     if (m.warden) this.wardenSlain(m);
+    this.openArena(a, m);
+    if (m.rarity === 'boss' && !m.summoned) this.leaveHoard(m);
     if (m.mods.includes('fireEnch')) {
       this.fx({ kind: 'explosion', x: m.x, y: m.y, dur: 0.5, r: 2 });
       this.sound('boom');
@@ -3207,6 +3486,14 @@ export class World {
 
   private die() {
     const p = this.player;
+    // Falling in a boss's hall leaves a way back: a portal by its door, waiting in town.
+    const ar = this.area.arena;
+    const g = ar?.engaged ? ar.gates[0] : undefined;
+    if (ar && g && !this.char.hardcore && (!this.portal || this.portal.area === this.area.def.id)) {
+      const s = nearestFloor(this.area.level, { x: g.x + g.out.x * 3, y: g.y + g.out.y * 3 }, (x, y) => inRect(ar.rect, { x, y }));
+      this.portal = { area: this.area.def.id, x: s.x + 0.5, y: s.y + 0.5 };
+      this.hallPortal = ar.name;
+    }
     p.life = 0;
     p.dead = true;
     p.action = null;
@@ -3263,6 +3550,8 @@ export class World {
     p.mana = this.stats.maxMana;
     this.enterArea(this.homeTown, 'start');
     if (lost) this.msg(`You lost ${lost} gold`, '#ff8a6a');
+    if (this.hallPortal && this.portal) this.msg(`A portal stands open, back to the door of ${this.hallPortal.replace(/^The /, 'the ')}'s hall`, '#9ad0ff');
+    this.hallPortal = '';
     if (c.daily.run) this.msg('The Daily Descent goes on: take the waypoint back down, or end it there', '#ffb060');
   }
 
@@ -3271,6 +3560,7 @@ export class World {
   private useObject(o: WorldObject) {
     if (o.kind === 'brazier') return this.lightBrazier(o);
     if (o.hoard) return this.robHoard();
+    if (o.trophy) return this.openHoard(o);
     o.used = true;
     const p = this.player;
     const mlvl = this.mlvl(this.area.def);
@@ -3333,6 +3623,8 @@ export class World {
     const p = this.player;
     const l = a.level;
     const safe = this.inTown || p.dead;
+    // While the hero fights in a boss's hall, the veil hides them from everything left outside it.
+    const shut = a.arena?.engaged ? a.arena.rect : null;
     for (const m of a.monsters) {
       if (m.dead) {
         m.deadT += dt;
@@ -3375,6 +3667,11 @@ export class World {
       m.atkCd -= dt * slow;
       m.abilityCd -= dt * slow;
       if (m.fleeT > 0) m.fleeT -= dt;
+      if (shut && !inRect(shut, m) && !m.action && !m.charge && !m.sub && !m.thief) {
+        m.alert = false;
+        this.wander(m, dt);
+        continue;
+      }
       // Fight the player or a servant, whichever is clearly closer (or already engaged).
       const dp = Math.hypot(p.x - m.x, p.y - m.y);
       const foe = safe ? undefined : this.monsterFoe(m, dp);
@@ -5266,6 +5563,13 @@ function meleeRange(m: Monster) {
 function setTimeoutSim(w: World, t: number, fn: () => void) {
   if (t <= 0) fn();
   else w.addTimer(t, fn);
+}
+
+/** A colour pulled most of the way to white, so a dark boss still has a name that can be read. */
+export function lighten(hex: string, k = 0.6): string {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * k));
+  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
 export function elemDamage(el: Element, amount: number): Damage {

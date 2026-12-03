@@ -1,4 +1,4 @@
-import { FLOOR, type Level, type Prop } from '../game/map';
+import { FLOOR, GATE, type Level, type Prop } from '../game/map';
 import { tileHash } from '../game/rng';
 import type { AreaState } from '../game/world';
 import { TILE_H, TILE_W, type Camera } from './camera';
@@ -127,7 +127,8 @@ export class Ground {
         if (!a.explored[i] && !town) continue;
         const t = l.tiles[i];
         const pr = props.get(i);
-        if (t !== FLOOR && !(pr && BLOCKING.has(pr.kind)) && !outdoor) continue;
+        // A veiled doorway is floor with something hanging over it.
+        if (t !== FLOOR && t !== GATE && !(pr && BLOCKING.has(pr.kind)) && !outdoor) continue;
         // The tile's box: TILE_W wide, TILE_H tall, hanging from its top corner.
         const sx = (x - y) * hw + this.ox;
         const sy = (x + y) * hh + this.oy;

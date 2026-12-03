@@ -155,6 +155,7 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
     let think = 0;
     let lastPos = { x: 0, y: 0, t: 0 };
     let lastKill = { n: -1, t: 0 };
+    let lastHurt = { id: -1, life: 0, t: 0 };
     const seek = { since: -1, restUntil: 0 };
     let still = { x: 0, y: 0, t: 0 };
     while (t < maxPerArea) {
@@ -164,7 +165,11 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
       if (w.player.dead) {
         rep.deaths++;
         w.respawn();
-        w.enterArea(area, 'start');
+        // Falling in a boss's hall leaves a portal back to its door: take it, as anyone would.
+        if (w.portal?.area === area) {
+          w.enterArea(area, 'portal');
+          w.portal = null;
+        } else w.enterArea(area, 'start');
       }
       // Chasing something past the way in can carry the hero out of the area: turn round and come back.
       if (w.area.def.id !== area) w.enterArea(area, 'start');
@@ -231,17 +236,37 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
         // A boss behind a phylactery cannot be hurt: go for the phylactery.
         const warded = (m: { wardId?: number }) => m.wardId !== undefined && w.area.monsters.some((o) => o.id === m.wardId && !o.dead);
         const all = w.area.monsters.filter((m) => !m.dead);
-        const live = all.some((m) => !warded(m)) ? all.filter((m) => !warded(m)) : all;
+        // What waits in a boss's hall cannot be touched from outside: clear the rest of the level, then walk in.
+        const open = all.some((m) => !m.calm) ? all.filter((m) => !m.calm) : all;
+        const live = open.some((m) => !warded(m)) ? open.filter((m) => !warded(m)) : open;
         if (!all.length) break;
         const boss = all.find((m) => m.superId);
         const alive = live.length / Math.max(1, rep.total);
         if (alive < 0.12 && !boss) break;
         live.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
         const m = live[0];
+        // All that is left waits behind a veil: walk into it.
+        if (m.calm) {
+          lastHurt = { id: -1, life: 0, t };
+          w.cmdMoveTo(m.x, m.y);
+          w.step(dt);
+          continue;
+        }
         // Nothing has died for a while and the nearest monster is out of reach: stop shooting at walls and walk to it.
         if (all.length !== lastKill.n) lastKill = { n: all.length, t };
         if (t - lastKill.t > 8 && Math.hypot(m.x - p.x, m.y - p.y) > 10) {
           w.cmdMoveTo(m.x, m.y);
+          w.step(dt);
+          continue;
+        }
+        // Shooting at something that is not being hurt (an arrow that clips a corner on the way): walk up to it instead.
+        if (m.id !== lastHurt.id || m.life < lastHurt.life) lastHurt = { id: m.id, life: m.life, t };
+        else if (t - lastHurt.t > 6 && !warded(m) && !m.invulnT && !m.sub) {
+          lastHurt.t = t;
+          const d = Math.hypot(m.x - p.x, m.y - p.y);
+          // Stop a step short of it: standing on top of a monster leaves nothing to aim at.
+          if (d > 1.6) w.cmdMoveTo(m.x - ((m.x - p.x) / d) * 1.2, m.y - ((m.y - p.y) / d) * 1.2);
+          else if (d < 0.6) w.cmdDodge({ x: 1, y: 0.4 });
           w.step(dt);
           continue;
         }

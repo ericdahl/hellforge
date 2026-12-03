@@ -207,6 +207,12 @@ export class FlowField {
     }
   }
 
+  /** The level's tiles have changed (a boss arena's doors shut or opened): work the field out again at the next update. */
+  invalidate() {
+    this.rootX = -1;
+    this.rootY = -1;
+  }
+
   at(x: number, y: number): number {
     const tx = Math.floor(x);
     const ty = Math.floor(y);

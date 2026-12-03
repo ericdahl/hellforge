@@ -3,6 +3,8 @@ import { Rng } from './rng';
 export const VOID = 0;
 export const FLOOR = 1;
 export const WALL = 2;
+/** A sealed doorway of a boss arena: floor that nothing can cross until the veil over it comes down. */
+export const GATE = 3;
 
 export type ThemeId = 'town' | 'fields' | 'cave' | 'forest' | 'chapel' | 'crypt' | 'hell' | 'oasis' | 'desert' | 'glass' | 'mesa' | 'cistern' | 'ruins' | 'vault'
   | 'snowtown' | 'snow' | 'icemine' | 'foundry' | 'furnace' | 'heart';
@@ -42,6 +44,23 @@ export interface MapObject extends Point {
   kind: ObjectKind;
 }
 
+/** A doorway into a boss arena: its tiles (on the ring just outside the hall) and the way out of the hall through it. */
+export interface ArenaDoor {
+  tiles: Point[];
+  out: Point;
+}
+
+/** The great hall a boss waits in. */
+export interface Arena {
+  rect: Rect;
+  center: Point;
+  doors: ArenaDoor[];
+}
+
+/** Side of a boss arena, in tiles, and how much of each corner is cut off to make it eight-sided. */
+export const ARENA_SIZE = 15;
+const ARENA_CUT = 4;
+
 export interface Level {
   w: number;
   h: number;
@@ -58,6 +77,8 @@ export interface Level {
   spots: Record<string, Point>;
   /** Tile indexes of quicksand, which slows anything walking through it. */
   slow: Set<number>;
+  /** The boss's hall, on levels that have one. */
+  arena?: Arena;
 }
 
 export interface LinkSpec {
@@ -75,6 +96,8 @@ export interface LevelSpec {
   links: LinkSpec[];
   waypoint?: boolean;
   bossLair?: boolean;
+  /** With `bossLair`: the boss keeps an open den (a great room at the far end) and not a sealed hall. */
+  den?: boolean;
   density?: number;
 }
 
@@ -259,8 +282,10 @@ function center(r: Rect): Point {
   return { x: Math.floor(r.x + r.w / 2), y: Math.floor(r.y + r.h / 2) };
 }
 
-function carveCorridor(l: Level, a: Point, b: Point, horizFirst: boolean) {
-  const wide = (x: number, y: number) => setRect(l, { x, y, w: 2, h: 2 }, FLOOR);
+/** The tiles a two-wide corridor from `a` to `b` covers, going along x first or y first. */
+function corridorTiles(a: Point, b: Point, horizFirst: boolean): Point[] {
+  const out: Point[] = [];
+  const wide = (x: number, y: number) => out.push({ x, y }, { x: x + 1, y }, { x, y: y + 1 }, { x: x + 1, y: y + 1 });
   let x = a.x;
   let y = a.y;
   const stepX = () => {
@@ -278,24 +303,90 @@ function carveCorridor(l: Level, a: Point, b: Point, horizFirst: boolean) {
   if (horizFirst) stepX(), stepY();
   else stepY(), stepX();
   wide(x, y);
+  return out;
+}
+
+function carveCorridor(l: Level, a: Point, b: Point, horizFirst: boolean) {
+  for (const t of corridorTiles(a, b, horizFirst)) if (t.x >= 0 && t.y >= 0 && t.x < l.w && t.y < l.h) l.tiles[idx(l, t.x, t.y)] = FLOOR;
+}
+
+function inRect(r: Rect, x: number, y: number, pad = 0) {
+  return x >= r.x - pad && y >= r.y - pad && x < r.x + r.w + pad && y < r.y + r.h + pad;
+}
+
+/** Whether a tile is on the one-tile ring just outside `r`: the arena's wall, and where its doors are. */
+function onRing(r: Rect, x: number, y: number) {
+  return inRect(r, x, y, 1) && !inRect(r, x, y);
+}
+
+/** Whether a tile of the arena's square is cut away to make the hall eight-sided. */
+function arenaCut(r: Rect, x: number, y: number) {
+  const dx = Math.min(x - r.x, r.x + r.w - 1 - x);
+  const dy = Math.min(y - r.y, r.y + r.h - 1 - y);
+  return dx + dy < ARENA_CUT;
+}
+
+/** The doorways of an arena: each run of floor along the ring around it, with the way out through it. */
+function arenaDoors(l: Level, r: Rect): ArenaDoor[] {
+  const doors: ArenaDoor[] = [];
+  const side = (out: Point, tiles: Point[]) => {
+    let run: Point[] = [];
+    for (const t of [...tiles, null]) {
+      if (t && l.tiles[idx(l, t.x, t.y)] === FLOOR) run.push(t);
+      else if (run.length) (doors.push({ tiles: run, out }), (run = []));
+    }
+  };
+  const xs = Array.from({ length: r.w + 2 }, (_, i) => r.x - 1 + i);
+  const ys = Array.from({ length: r.h }, (_, i) => r.y + i);
+  side({ x: 0, y: -1 }, xs.map((x) => ({ x, y: r.y - 1 })));
+  side({ x: 0, y: 1 }, xs.map((x) => ({ x, y: r.y + r.h })));
+  side({ x: -1, y: 0 }, ys.map((y) => ({ x: r.x - 1, y })));
+  side({ x: 1, y: 0 }, ys.map((y) => ({ x: r.x + r.w, y })));
+  return doors;
 }
 
 function genRooms(spec: LevelSpec, rng: Rng): Level {
   const l = newLevel(spec.w, spec.h, spec.theme, WALL);
   const rooms: Rect[] = [];
   const target = Math.floor((spec.w * spec.h) / 170);
-  for (let tries = 0; tries < 600 && rooms.length < target; tries++) {
-    const big = spec.bossLair && rooms.length === 1;
+  // The boss's hall goes down first, so it always finds room: an eight-sided arena with one way in.
+  let lair: Rect | null = null;
+  if (spec.bossLair && !spec.den) {
+    lair = { x: rng.int(4, l.w - ARENA_SIZE - 5), y: rng.int(4, l.h - ARENA_SIZE - 5), w: ARENA_SIZE, h: ARENA_SIZE };
+  }
+  for (let tries = 0; tries < 600 && rooms.length < target - (lair ? 1 : 0); tries++) {
+    const big = !!spec.den && rooms.length === 1;
     const w = big ? rng.int(13, 16) : rng.int(5, 11);
     const h = big ? rng.int(13, 16) : rng.int(5, 11);
     const r = { x: rng.int(3, l.w - w - 4), y: rng.int(3, l.h - h - 4), w, h };
-    if (rooms.some((o) => rectsOverlap(o, r, 3))) continue;
+    if (rooms.some((o) => rectsOverlap(o, r, 3)) || (lair && rectsOverlap(lair, r, 4))) continue;
     rooms.push(r);
   }
   for (const r of rooms) setRect(l, r, FLOOR);
+  if (lair) {
+    for (let y = lair.y; y < lair.y + lair.h; y++)
+      for (let x = lair.x; x < lair.x + lair.w; x++) if (!arenaCut(lair, x, y)) l.tiles[idx(l, x, y)] = FLOOR;
+  }
+  /** How much of the arena and its wall a corridor would cut through. Corridors between other rooms go round the hall. */
+  const breach = (a: Point, b: Point, horizFirst: boolean) => (lair ? corridorTiles(a, b, horizFirst).filter((t) => inRect(lair!, t.x, t.y, 1)).length : 0);
+  /** Joins two rooms the way that stays clear of the hall. With `must`, joins them even if no way does. */
+  const link = (a: Point, b: Point, must: boolean): boolean => {
+    let horizFirst = rng.chance(0.5);
+    if (breach(a, b, horizFirst) > breach(a, b, !horizFirst)) horizFirst = !horizFirst;
+    if (!must && breach(a, b, horizFirst)) return false;
+    carveCorridor(l, a, b, horizFirst);
+    return true;
+  };
   // Incremental spanning tree: each room links to its nearest already-linked room, plus a few loops.
   for (let i = 1; i < rooms.length; i++) {
     const c = center(rooms[i]);
+    if (lair) {
+      // Nearest first, but a room that can only be reached through the hall is passed over for the next nearest.
+      const linked = rooms.slice(0, i).sort((p, q) => Math.abs(center(p).x - c.x) + Math.abs(center(p).y - c.y) - (Math.abs(center(q).x - c.x) + Math.abs(center(q).y - c.y)));
+      if (!linked.some((r) => link(c, center(r), false))) link(c, center(linked[0]), true);
+      if (i > 2 && rng.chance(0.2)) link(c, center(rooms[rng.int(0, i - 1)]), false);
+      continue;
+    }
     let best = 0;
     let bd = Infinity;
     for (let j = 0; j < i; j++) {
@@ -306,29 +397,64 @@ function genRooms(spec: LevelSpec, rng: Rng): Level {
     carveCorridor(l, c, center(rooms[best]), rng.chance(0.5));
     if (i > 2 && rng.chance(0.2)) carveCorridor(l, c, center(rooms[rng.int(0, i - 1)]), rng.chance(0.5));
   }
-  l.rooms = rooms;
-  const entry = center(rooms[0]);
+  let entryRoom = rooms[0];
+  if (lair) {
+    // The hall hangs off the nearest room by a single corridor, cut the way that leaves the smallest doorway.
+    const c = center(lair);
+    const near = rooms.slice().sort((p, q) => Math.abs(center(p).x - c.x) + Math.abs(center(p).y - c.y) - (Math.abs(center(q).x - c.x) + Math.abs(center(q).y - c.y)))[0];
+    const ring = (horizFirst: boolean) => corridorTiles(c, center(near), horizFirst).filter((t) => onRing(lair!, t.x, t.y)).length;
+    const first = rng.chance(0.5);
+    carveCorridor(l, c, center(near), ring(first) <= ring(!first) ? first : !first);
+    // The way in to the level is the room furthest from the boss.
+    const fromLair = floodDistances(l, c.x, c.y);
+    entryRoom = rooms.slice().sort((p, q) => fromLair[idx(l, center(q).x, center(q).y)] - fromLair[idx(l, center(p).x, center(p).y)])[0];
+    l.arena = { rect: lair, center: c, doors: arenaDoors(l, lair) };
+  }
+  l.rooms = lair ? [...rooms, lair] : rooms;
+  const entry = center(entryRoom);
   const dist = floodDistances(l, entry.x, entry.y);
-  // Exits go in the rooms furthest from the entrance (the boss lair is room 1 if requested).
+  // Exits go in the rooms furthest from the entrance. The first way onward is in the boss's hall, across from its door.
   const order = rooms
     .map((r, i) => ({ i, d: dist[idx(l, center(r).x, center(r).y)] }))
-    .filter((o) => o.i !== 0)
+    .filter((o) => rooms[o.i] !== entryRoom)
     .sort((a, b) => b.d - a.d);
   const exitPts: Point[] = [];
   for (let k = 0; k < spec.links.length - 1; k++) {
-    const room = rooms[order[k % order.length].i];
+    if (lair && k === 0) {
+      const out = l.arena!.doors[0]?.out ?? { x: 0, y: 1 };
+      const c = center(lair);
+      exitPts.push({ x: c.x - out.x * (Math.floor(lair.w / 2) - 1), y: c.y - out.y * (Math.floor(lair.h / 2) - 1) });
+      continue;
+    }
+    const room = rooms[order[(lair ? k - 1 : k) % order.length].i];
     exitPts.push({ x: room.x + 1 + k, y: room.y + 1 });
   }
-  if (spec.bossLair) {
-    const lair = order[0] ? rooms[order[0].i] : rooms[rooms.length - 1];
+  if (lair) {
     l.spots.boss = center(lair);
+    // A brazier burns in each of the four slanted corners. They are far enough apart that no one spot is warmed by
+    // two: in the cold a boss that snuffs the fire a hero shelters at takes one of them, never the lot.
+    const fires: Point[] = [[-5, -5], [5, -5], [-5, 5], [5, 5]].map(([dx, dy]) => ({ x: l.spots.boss.x + dx, y: l.spots.boss.y + dy }));
+    // In the cold they are real ones: out until the hero lights them, and the only shelter in the fight.
+    if (COLD_THEMES.has(spec.theme)) for (const c of fires) l.objects.push({ ...c, kind: 'brazier' });
+    else for (const c of fires) l.props.push({ ...c, kind: 'brazier' });
+    // Four pillars stand round the mark on the floor: something to put between the hero and whatever is thrown.
+    for (const [dx, dy] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) {
+      const px = l.spots.boss.x + dx;
+      const py = l.spots.boss.y + dy;
+      l.tiles[idx(l, px, py)] = WALL;
+      l.props.push({ x: px, y: py, kind: 'pillar' });
+    }
+  }
+  if (spec.bossLair && spec.den) {
+    // A den is the room furthest from the way in, with a brazier in each corner.
+    const den = order[0] ? rooms[order[0].i] : rooms[rooms.length - 1];
+    l.spots.boss = center(den);
     const corners: Point[] = [
-      { x: lair.x + 1, y: lair.y + 1 },
-      { x: lair.x + lair.w - 2, y: lair.y + 1 },
-      { x: lair.x + 1, y: lair.y + lair.h - 2 },
-      { x: lair.x + lair.w - 2, y: lair.y + lair.h - 2 },
+      { x: den.x + 1, y: den.y + 1 },
+      { x: den.x + den.w - 2, y: den.y + 1 },
+      { x: den.x + 1, y: den.y + den.h - 2 },
+      { x: den.x + den.w - 2, y: den.y + den.h - 2 },
     ];
-    // In the cold the lair's braziers are real ones: out until the hero lights them, and the only shelter in the fight.
     if (COLD_THEMES.has(spec.theme)) for (const c of corners) l.objects.push({ ...c, kind: 'brazier' });
     else for (const c of corners) l.props.push({ ...c, kind: 'brazier' });
   }
@@ -357,6 +483,8 @@ function finishLevel(l: Level, spec: LevelSpec, rng: Rng, entry: Point, exitPts:
   for (let y = 2; y < l.h - 2; y++)
     for (let x = 2; x < l.w - 2; x++) if (l.tiles[idx(l, x, y)] === FLOOR) floors.push({ x, y });
   const nearExit = (p: Point, r: number) => l.exits.some((e) => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) < r);
+  // The boss's hall is kept clear: no packs of its own, nothing to loot, and no clutter on its floor.
+  const inHall = (p: Point, pad: number) => !!l.arena && inRect(l.arena.rect, p.x, p.y, pad);
   if (spec.waypoint) {
     const cands = floors.filter((p) => {
       const d = dist[idx(l, p.x, p.y)];
@@ -365,7 +493,7 @@ function finishLevel(l: Level, spec: LevelSpec, rng: Rng, entry: Point, exitPts:
     l.waypoint = cands.length ? rng.pick(cands) : { x: entry.x + 1, y: entry.y };
   }
   // Spawn spots for monster packs: spread out, away from the entrance.
-  const shuffled = rng.shuffle(floors.filter((p) => dist[idx(l, p.x, p.y)] > 14 && wallNeighbors(l, p.x, p.y) <= 1));
+  const shuffled = rng.shuffle(floors.filter((p) => dist[idx(l, p.x, p.y)] > 14 && wallNeighbors(l, p.x, p.y) <= 1 && !inHall(p, 4)));
   for (const p of shuffled) {
     if (l.spawns.every((s) => Math.abs(s.x - p.x) + Math.abs(s.y - p.y) > 9)) l.spawns.push(p);
   }
@@ -384,7 +512,7 @@ function finishLevel(l: Level, spec: LevelSpec, rng: Rng, entry: Point, exitPts:
     : l.theme === 'heart' ? ['icicle', 'rubble', 'bell', 'bones']
     : ['bones', 'torch'];
   for (const p of rng.shuffle(floors.slice()).slice(0, Math.floor(floors.length / 45))) {
-    if (nearExit(p, 3)) continue;
+    if (nearExit(p, 3) || inHall(p, 1)) continue;
     l.props.push({ x: p.x, y: p.y, kind: rng.pick(decorKinds) });
   }
   if (l.theme === 'desert' || l.theme === 'glass') addQuicksand(l, rng, floors, nearExit);
@@ -393,7 +521,7 @@ function finishLevel(l: Level, spec: LevelSpec, rng: Rng, entry: Point, exitPts:
   let shrines = 0;
   for (const p of rng.shuffle(floors.filter((f) => wallNeighbors(l, f.x, f.y) >= 2 && dist[idx(l, f.x, f.y)] > 6)).slice(0, objCount)) {
     if (nearExit(p, 4) || (l.waypoint && Math.abs(l.waypoint.x - p.x) + Math.abs(l.waypoint.y - p.y) < 3)) continue;
-    if (l.objects.some((o) => Math.abs(o.x - p.x) + Math.abs(o.y - p.y) < 3)) continue;
+    if (l.objects.some((o) => Math.abs(o.x - p.x) + Math.abs(o.y - p.y) < 3) || inHall(p, 1)) continue;
     const kind: ObjectKind = shrines < 2 && rng.chance(0.15) ? 'shrine' : rng.chance(0.35) ? 'chest' : 'barrel';
     if (kind === 'shrine') shrines++;
     l.objects.push({ ...p, kind });
@@ -419,6 +547,11 @@ function addBraziers(l: Level, rng: Rng, floors: Point[], dist: Int32Array, near
     n++;
   };
   if (first.length) put(rng.pick(first));
+  // A level with a boss's hall starts in its furthest room, which can be a small one: the first fire is then the nearest open floor.
+  else if (l.arena) {
+    const near = open.filter((p) => dist[idx(l, p.x, p.y)] >= 3).sort((p, q) => dist[idx(l, p.x, p.y)] - dist[idx(l, q.x, q.y)])[0];
+    if (near && dist[idx(l, near.x, near.y)] <= 10) put(near);
+  }
   for (const p of rng.shuffle(open.slice())) {
     if (n >= max) break;
     if (far(p, l.theme === 'snow' ? 17 : 13) && !l.objects.some((o) => o.kind !== 'brazier' && Math.abs(o.x - p.x) + Math.abs(o.y - p.y) < 2)) put(p);

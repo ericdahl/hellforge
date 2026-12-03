@@ -92,6 +92,22 @@ export interface MonsterDef {
   flies?: boolean;
 }
 
+/** How a boss is announced when the fight begins: the short name it goes by, and what it is. */
+export const BOSS_CARDS: Record<string, { name: string; title: string }> = {
+  glutton: { name: 'Gorvath', title: 'The Glutton of the Hollow Cave' },
+  bishop: { name: 'The Drowned Bishop', title: 'Shepherd of the Sunken Chapel' },
+  warden: { name: 'Warden Krell', title: 'Keeper of the Ossuary' },
+  mother: { name: 'Vhorza', title: 'Mother of Cinders' },
+  wyrm: { name: 'Tyriach', title: 'The Brass Wyrm' },
+  skarn: { name: 'Skarn', title: 'Tyrant of the Cistern' },
+  karrik: { name: 'Karrik', title: 'The Carrion King' },
+  embalmer: { name: 'Vizier Ohm-Tet', title: 'The Embalmer of Imhara' },
+  corvin: { name: 'Old Corvin', title: 'Corvane, High Dialist of Imhara' },
+  frostwright: { name: 'The Frostwright', title: 'Smith of the Drowned Mines' },
+  echo: { name: 'Echo of Old Corvin', title: 'The Last Phylactery' },
+  unlit: { name: 'The Unlit', title: 'The Winter at the Heart' },
+};
+
 const D = (d: Omit<MonsterDef, 'res' | 'scale'> & { res?: Partial<Resists>; scale?: number }): MonsterDef => ({ res: {}, scale: 1, ...d });
 
 export const MONSTERS: Record<string, MonsterDef> = {

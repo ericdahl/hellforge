@@ -58,6 +58,7 @@ Panels pause the game
 
 Areas are randomly generated. Activate waypoints to fast-travel, and cast Town Portal to restock and come back. Every town has a healer, blacksmith and forge, sage, gambler and stash. Killing Vhorza opens the caravan south, killing Old Corvin opens the road back north, and finishing Act 3 unlocks the next difficulty.
 
+- **Boss halls.** A boss that keeps a dungeon waits in an eight-sided hall with one door, sealed by a veil that nothing can be seen through, shot through or woken through. Walk into the veil to be carried in, servants and all, and the fight begins: the boss is named across the screen and its life is on a bar at the top, notched where its phases begin. Dying or leaving resets the hall (the boss keeps its wounds) and leaves a free portal in town back to the door. Killing the boss breaks the veil for good and leaves a hoard: gold, a unique monster's drops and one item that is always rare or better and made for your class. Bosses out in the open (Gorvath, Karrik) are named and leave hoards too.
 - **Act 2.** Sandstorms and quicksand change how the desert plays, and the four bosses change phase as they are wounded.
 - **Act 3: Warmth.** The ember Vhorza left is dying, and Emberwatch lies under snow. In the cold the ember burns down (faster in a whiteout) and its light shrinks; once it is out, frostbite builds, slowing and then wounding. Touch a brazier to light it and stand in its glow to refill the ember. Fire skills, burning weapons and burning monsters help too.
 
@@ -175,6 +176,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.29.0 | | Boss arenas: every boss of a `rooms` level (and of Underforge room floors) waits in an eight-sided hall with one door, sealed by a veil (`GATE` tiles) until the hero walks into it; a name card and a boss life bar with phase notches for every boss; the hall resets on death and leaves a free portal back to its door; a hoard chest with a guaranteed rare for the hero's class; lair levels are 8 tiles larger each way and start in the room furthest from the hall |
 | 0.28.1 | | The Hunter drawn as a man (short hair, beard, standard build); Multishot damage −10% + 10% a rank (was −25% + 8%), Critical Eye `dim(16, 5, l, 75)` (was `dim(12, 5, l, 70)`), Hunter life 55 + 2.5 a level + 4 per Vitality (was 50 + 2 + 3) |
 | 0.28.0 | | The Huntress is renamed the Hunter (class id `hunter`; old saves, items and `?class=huntress` links are converted) and gets a new skill tree: Archery, Arcane and Venom. Arcane damage ignores part of resistances; the Hunter's poison stacks (others' still replaces a weaker dose); venom clouds, a beam, a marked quarry; save version 5 refunds Hunter skill points |
 | 0.27.0 | | Exceptional (Emberforged) and elite (Hellforged) tiers of every weapon and armor base for Nightmare and Hell, new affix tiers past level 36, 26 new uniques, and Reforge at the forge to move an item up a tier, growing a unique's properties with it |

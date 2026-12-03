@@ -1,0 +1,305 @@
+import { describe, expect, it } from 'vitest';
+import { AREAS } from '../src/game/areas';
+import { ARENA_SIZE, FLOOR, GATE, WALL, floodDistances, generateLevel, idx } from '../src/game/map';
+import { Rng } from '../src/game/rng';
+import { BRAZIER_RADIUS, elemDamage, type World } from '../src/game/world';
+import { floodOpen, makeWorld, nextToMonster, run } from './helpers';
+
+const HALLS = AREAS.filter((a) => a.spec.bossLair && !a.spec.den);
+const bossOf = (w: World) => w.area.monsters.find((m) => m.id === w.area.arena!.bossId)!;
+const inHall = (w: World, p: { x: number; y: number }) => {
+  const r = w.area.arena!.rect;
+  return p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
+};
+
+/** A hero strong enough to stand in a hall, at the start of a level with one. */
+function at(area: string, cls: Parameters<typeof makeWorld>[0] = 'reaver') {
+  const w = makeWorld(cls);
+  w.char.level = 30;
+  w.refreshStats();
+  w.enterArea(area, 'start');
+  w.player.life = w.stats.maxLife;
+  return w;
+}
+
+describe('boss halls in the level', () => {
+  it('there is a hall for every boss that keeps a dungeon', () => {
+    expect(HALLS.map((a) => a.id)).toEqual(['sunken_chapel', 'catacombs2', 'hellforge', 'whisper_cistern', 'hall_of_dials', 'noon_vault', 'drowned_mines', 'bellfounders_halls', 'hellforge_heart']);
+  });
+
+  for (const area of HALLS) {
+    it(`${area.id}: an eight-sided hall with one door, far from the way in`, () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const l = generateLevel(area.spec, new Rng(seed * 977));
+        const ar = l.arena!;
+        const where = `${area.id} seed ${seed}`;
+        expect(ar, where).toBeTruthy();
+        expect(ar.rect.w).toBe(ARENA_SIZE);
+        expect(ar.rect.h).toBe(ARENA_SIZE);
+        // One doorway, two tiles wide.
+        expect(ar.doors.length, where).toBe(1);
+        expect(ar.doors[0].tiles.length, where).toBe(2);
+        // The corners are cut off and the middle is open.
+        const { x, y, w, h } = ar.rect;
+        for (const [cx, cy] of [[x, y], [x + w - 1, y], [x, y + h - 1], [x + w - 1, y + h - 1]]) expect(l.tiles[idx(l, cx, cy)], where).toBe(WALL);
+        expect(l.tiles[idx(l, ar.center.x, ar.center.y)]).toBe(FLOOR);
+        expect(l.spots.boss).toEqual(ar.center);
+        // Four pillars to fight around.
+        const pillars = l.props.filter((p) => p.kind === 'pillar' && Math.abs(p.x - ar.center.x) === 3 && Math.abs(p.y - ar.center.y) === 3);
+        expect(pillars.length, where).toBe(4);
+        for (const p of pillars) expect(l.tiles[idx(l, p.x, p.y)]).toBe(WALL);
+        // The way on is inside, and the way in is a long walk off.
+        const dist = floodDistances(l, l.start.x, l.start.y);
+        expect(dist[idx(l, ar.center.x, ar.center.y)], where).toBeGreaterThan(30);
+        if (l.exits.length > 1) {
+          const e = l.exits[1];
+          expect(e.x >= x && e.y >= y && e.x < x + w && e.y < y + h, where).toBe(true);
+        }
+        // Nothing else lives in it, and nothing is left lying on its floor to trip over.
+        for (const s of l.spawns) expect(s.x >= x - 4 && s.y >= y - 4 && s.x < x + w + 4 && s.y < y + h + 4, where).toBe(false);
+      }
+    });
+  }
+
+  it('the Wyrm keeps his open den', () => {
+    const roost = AREAS.find((a) => a.id === 'wyrm_roost')!;
+    for (let seed = 1; seed <= 6; seed++) expect(generateLevel(roost.spec, new Rng(seed)).arena).toBeUndefined();
+  });
+});
+
+describe('the veil', () => {
+  it('seals the hall: nothing inside can be reached, hurt or woken from outside', () => {
+    const w = at('sunken_chapel');
+    const a = w.area;
+    const ar = a.arena!;
+    const l = a.level;
+    expect(ar.sealed).toBe(true);
+    expect(ar.engaged).toBe(false);
+    expect(ar.name).toBe('The Drowned Bishop');
+    for (const g of ar.gates) expect(l.tiles[idx(l, g.x, g.y)]).toBe(GATE);
+    const boss = bossOf(w);
+    expect(boss.superId).toBe('bishop');
+    expect(boss.calm).toBe(true);
+    // Shut from the level, but part of it once the veil is down.
+    expect(floodDistances(l, l.start.x, l.start.y)[idx(l, ar.center.x, ar.center.y)]).toBe(-1);
+    expect(floodOpen(l, l.start.x, l.start.y)[idx(l, ar.center.x, ar.center.y)]).toBeGreaterThan(0);
+    w.damageMonster(boss, elemDamage('phys', 1e9));
+    expect(boss.life).toBe(boss.maxLife);
+    // Standing right outside the door for a while changes nothing.
+    const g = ar.gates[0];
+    w.player.x = g.x + 0.5 + g.out.x * 3;
+    w.player.y = g.y + 0.5 + g.out.y * 3;
+    w.player.invuln = 999;
+    run(w, 3);
+    expect(ar.engaged).toBe(false);
+    expect(boss.calm).toBe(true);
+    expect(boss.alert).toBeFalsy();
+    expect(w.boss).toBeNull();
+  });
+
+  it('carries a hero who walks into it through, and the fight begins', () => {
+    const w = at('sunken_chapel');
+    const ar = w.area.arena!;
+    w.area.monsters = w.area.monsters.filter((m) => inHall(w, m));
+    w.player.invuln = 999;
+    // Told to walk to the boss, the hero walks to the veil.
+    w.cmdMoveTo(ar.center.x + 0.5, ar.center.y + 0.5);
+    let t = 0;
+    run(w, 120, () => {
+      if (!ar.engaged) t += 1 / 30;
+      w.player.invuln = 999;
+    });
+    expect(ar.engaged).toBe(true);
+    expect(t).toBeLessThan(110);
+    expect(inHall(w, w.player)).toBe(true);
+    const boss = bossOf(w);
+    expect(boss.calm).toBeFalsy();
+    expect(boss.alert).toBe(true);
+    // He is named as the fight starts, and his bar is up.
+    const card = w.events.find((e) => e.type === 'announce' && e.boss);
+    expect(card && card.type === 'announce' && card.text).toBe('The Drowned Bishop');
+    expect(card && card.type === 'announce' && card.sub).toBe('Shepherd of the Sunken Chapel');
+    expect(w.boss).toBe(boss);
+  });
+
+  it('hides the hero from whatever chased them to the door', () => {
+    const w = at('sunken_chapel');
+    const ar = w.area.arena!;
+    const g = ar.gates[0];
+    const chaser = w.spawnMonster(w.area, 'skeleton', g.x + 0.5 + g.out.x * 2, g.y + 0.5 + g.out.y * 2, 'normal', {});
+    chaser.alert = true;
+    w.enterHall();
+    w.player.invuln = 999;
+    run(w, 2);
+    expect(chaser.alert).toBe(false);
+    expect(inHall(w, chaser)).toBe(false);
+  });
+
+  it('gives a breath on the way in before anything can hurt', () => {
+    const w = at('hellforge');
+    expect(w.enterHall()).toBe(true);
+    expect(w.player.invuln).toBeGreaterThan(0.5);
+    for (const m of w.area.monsters) if (inHall(w, m)) expect(m.atkCd).toBeGreaterThanOrEqual(0.9);
+    // Asking again changes nothing.
+    const { x, y } = w.player;
+    expect(w.enterHall()).toBe(true);
+    expect([w.player.x, w.player.y]).toEqual([x, y]);
+  });
+
+  it('takes the hero\'s followers through with them', () => {
+    const w = at('catacombs2', 'necromancer');
+    w.char.skills.raise_skeleton = 1;
+    w.refreshStats();
+    w.player.mana = w.stats.maxMana;
+    const dead = nextToMonster(w);
+    w.damageMonster(dead, elemDamage('phys', 1e6));
+    w.player.invuln = 999;
+    w.cmdSkill('raise_skeleton', dead.x, dead.y);
+    run(w, 1);
+    const walkers = w.minions.filter((m) => !m.dead && !m.fixed);
+    expect(walkers.length).toBeGreaterThan(0);
+    w.enterHall();
+    for (const m of walkers) expect(inHall(w, m), 'minion inside').toBe(true);
+  });
+});
+
+describe('falling in a hall', () => {
+  function fall() {
+    const w = at('hellforge');
+    w.enterHall();
+    const boss = bossOf(w);
+    const ar = w.area.arena!;
+    w.player.invuln = 999;
+    w.damageMonster(boss, elemDamage('phys', boss.maxLife * 0.2));
+    const hurt = boss.life;
+    expect(hurt).toBeLessThan(boss.maxLife);
+    // Something she called up, and the boss well away from her mark.
+    const add = w.spawnMonster(w.area, 'imp', ar.center.x + 2.5, ar.center.y + 0.5, 'normal', {});
+    add.summoned = true;
+    boss.x = ar.center.x - 2.5;
+    w.player.invuln = 0;
+    w.damagePlayer(elemDamage('fire', 1e9), { level: 99 });
+    expect(w.player.dead).toBe(true);
+    return { w, boss, ar, add, hurt };
+  }
+
+  it('resets the hall, but the boss keeps its wounds', () => {
+    const { w, boss, ar, add, hurt } = fall();
+    run(w, 0.1);
+    expect(ar.engaged).toBe(false);
+    expect(ar.sealed).toBe(true);
+    expect(boss.calm).toBe(true);
+    expect(boss.alert).toBe(false);
+    // Back on her mark, give or take the jostling of her own guard.
+    expect(Math.hypot(boss.x - boss.homeX, boss.y - boss.homeY)).toBeLessThan(1.5);
+    expect(boss.life).toBe(hurt);
+    expect(w.area.monsters.includes(add)).toBe(false);
+    expect(w.boss).toBeNull();
+  });
+
+  it('leaves a portal in town, back to the door', () => {
+    const { w, ar } = fall();
+    const area = w.area.def.id;
+    expect(w.portal?.area).toBe(area);
+    w.respawn();
+    expect(w.inTown).toBe(true);
+    expect(w.events.some((e) => e.type === 'msg' && /portal stands open/.test(e.text))).toBe(true);
+    w.enterArea(area, 'portal');
+    // Outside the hall, a few steps from its veil, and the fight is not on until the hero walks in again.
+    expect(inHall(w, w.player)).toBe(false);
+    const g = ar.gates[0];
+    expect(Math.hypot(w.player.x - g.x - 0.5, w.player.y - g.y - 0.5)).toBeLessThan(6);
+    run(w, 0.2);
+    expect(ar.engaged).toBe(false);
+  });
+
+  it('leaves none for the hardcore, who do not come back', () => {
+    const w = at('hellforge');
+    w.char.hardcore = true;
+    w.enterHall();
+    w.player.invuln = 0;
+    w.damagePlayer(elemDamage('fire', 1e9), { level: 99 });
+    expect(w.player.dead).toBe(true);
+    expect(w.portal).toBeNull();
+  });
+});
+
+describe('winning a hall', () => {
+  it('brings the veil down for good and leaves a hoard worth opening', () => {
+    const w = at('sunken_chapel', 'hunter');
+    const a = w.area;
+    const ar = a.arena!;
+    const l = a.level;
+    w.enterHall();
+    w.player.invuln = 999;
+    const boss = bossOf(w);
+    w.damageMonster(boss, elemDamage('phys', 1e9));
+    expect(boss.dead).toBe(true);
+    expect(ar.sealed).toBe(false);
+    for (const g of ar.gates) expect(l.tiles[idx(l, g.x, g.y)]).toBe(FLOOR);
+    expect(floodDistances(l, l.start.x, l.start.y)[idx(l, ar.center.x, ar.center.y)]).toBeGreaterThan(0);
+    const fell = w.events.find((e) => e.type === 'announce' && e.boss && e.sub?.includes('hoard'));
+    expect(fell && fell.type === 'announce' && fell.text).toBe('The Drowned Bishop');
+    const hoard = a.objects.find((o) => o.trophy)!;
+    expect(hoard.trophy).toBe('The Drowned Bishop');
+    expect(hoard.used).toBe(false);
+    expect(w.interactLabel({ kind: 'object', id: hoard.id })).toBe("The Drowned Bishop's Hoard");
+    // Open it: gold in heaps, and something rare.
+    const before = a.ground.length;
+    const wealth = () => w.char.gold + a.ground.reduce((n, g) => n + (g.gold ?? 0), 0);
+    const gold = wealth();
+    w.player.x = hoard.x + 1;
+    w.player.y = hoard.y + 0.6;
+    w.cmdInteract({ kind: 'object', id: hoard.id });
+    run(w, 1.5);
+    expect(hoard.used).toBe(true);
+    const loot = a.ground.slice(before);
+    // Six heaps of gold, some of them already in the purse of a hero standing this close.
+    expect(wealth() - gold).toBeGreaterThan(200);
+    expect(loot.some((g) => g.item && ['rare', 'set', 'unique'].includes(g.item.rarity))).toBe(true);
+    // Coming back later, the hall stays open and the chest stays empty.
+    w.enterArea('town', 'start');
+    w.enterArea('sunken_chapel', 'start');
+    expect(w.area.arena!.sealed).toBe(false);
+    expect(w.area.objects.find((o) => o.trophy)!.used).toBe(true);
+  });
+
+  it('a boss out in the open has no veil, but is named and leaves a hoard all the same', () => {
+    const w = at('hollow_cave');
+    expect(w.area.arena).toBeUndefined();
+    const boss = w.area.monsters.find((m) => m.superId === 'glutton')!;
+    w.area.monsters = [boss];
+    w.player.x = boss.x - 2;
+    w.player.y = boss.y;
+    w.player.invuln = 999;
+    boss.alert = true;
+    run(w, 0.2);
+    const card = w.events.find((e) => e.type === 'announce' && e.boss);
+    expect(card && card.type === 'announce' && card.text).toBe('Gorvath');
+    expect(w.boss).toBe(boss);
+    w.damageMonster(boss, elemDamage('phys', 1e9));
+    expect(boss.dead).toBe(true);
+    expect(w.area.objects.some((o) => o.trophy === 'Gorvath')).toBe(true);
+    run(w, 0.2);
+    expect(w.boss).toBeNull();
+  });
+});
+
+describe('fires in a cold hall', () => {
+  it('stand in its four corners, too far apart for one spot to be sheltered by two', () => {
+    for (const id of ['drowned_mines', 'bellfounders_halls', 'hellforge_heart']) {
+      const w = at(id);
+      const ar = w.area.arena!;
+      const l = w.area.level;
+      const fires = w.area.objects.filter((o) => o.kind === 'brazier' && inHall(w, o));
+      expect(fires.length, id).toBe(4);
+      for (const o of fires) {
+        expect(l.tiles[idx(l, Math.floor(o.x), Math.floor(o.y))], id).toBe(FLOOR);
+        expect(o.used).toBe(false);
+        // Walkable up to, from inside the hall.
+        expect(floodOpen(l, ar.center.x, ar.center.y)[idx(l, Math.floor(o.x), Math.floor(o.y))], id).toBeGreaterThan(0);
+      }
+      for (const a of fires) for (const b of fires) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y), id).toBeGreaterThan(2 * (BRAZIER_RADIUS + 0.3));
+    }
+  });
+});

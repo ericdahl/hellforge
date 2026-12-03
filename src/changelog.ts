@@ -1,6 +1,19 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.29.0',
+    date: '2026-12-03',
+    notes: [
+      'Bosses now wait in great eight-sided halls. Each hall has one door, a glowing mark on its floor, four pillars to fight around and four braziers. The Drowned Bishop, Warden Krell, Vhorza, Skarn, Vizier Ohm-Tet, Old Corvin, the Frostwright, the Echo and the Unlit each have one, and so do the wardens and bosses of Underforge floors that are built of rooms.',
+      'A veil of light seals the door, and the boss\'s name hangs over it. Nothing inside can be woken or hurt from outside. Walk into the veil and you are carried through with your servants, and the fight begins.',
+      'Every boss is named across the screen as its fight starts. While you fight, its life is shown on a wide bar at the top of the screen, with a notch at each point where the boss changes.',
+      'If you die or leave, the hall resets. The boss goes back to its mark and keeps its wounds, and whatever it called up is gone. When you wake in town a portal back to the hall\'s door is waiting, and it costs no scroll.',
+      'Killing the boss breaks the veil for good and leaves its hoard, a gilded chest. Open it for heaps of gold, the drops of a unique monster, and one item that is always rare or better and made for your class.',
+      'Gorvath and Karrik, who fight in the open, get the name and the life bar too and leave hoards of their own. The Brass Wyrm gets the life bar.',
+      'Levels with a hall are a little larger to make room for it, and you now come in at the room furthest from the boss.',
+    ],
+  },
+  {
     version: '0.28.1',
     date: '2026-11-27',
     notes: [
