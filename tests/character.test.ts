@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   addPotion, addToInventory, addXp, allocStat, canLearn, choosePotion, computeStats, createCharacter, equipFromInventory, findSpace,
-  learnSkill, migrateCharacter, potionCount, skillLevel, sortGrid, takePotion, xpForLevel, INV_COLS, INV_ROWS, SAVE_VERSION, type Character,
+  learnSkill, migrateCharacter, potionCount, skillLevel, sortGrid, takePotion, xpForLevel, INV_COLS, INV_ROWS, SAVE_VERSION, STASH_COLS, STASH_ROWS, type Character, type GridEntry,
   placeOnHotbar
 } from '../src/game/character';
-import { baseOf, makeItem } from '../src/game/items';
+import { baseOf, makeItem, type Rarity } from '../src/game/items';
 import { SKILL_BY_ID } from '../src/game/skills';
 import { World } from '../src/game/world';
 import v1Save from './fixtures/save-v1.json';
@@ -136,17 +136,99 @@ describe('character', () => {
       expect(addToInventory(c, makeItem('quilted_armor'))).toBe(false);
       expect(c.inventory).toEqual(before);
     });
+  });
 
-    it('sorts into a compact layout and keeps every item', () => {
-      const c = scattered();
-      c.inventory.push({ item: makeItem('quilted_armor'), x: 3, y: 2 } as never);
-      c.inventory[5].y = 2;
-      expect(sortGrid(c.inventory, INV_COLS, INV_ROWS)).toBe(true);
-      expect(c.inventory.length).toBe(6);
-      expectValidLayout(c);
-      expect(baseOf(c.inventory[0].item).id).toBe('quilted_armor');
-      expect(c.inventory[0]).toMatchObject({ x: 0, y: 0 });
-      expect(c.inventory.slice(1).map((e) => [e.x, e.y])).toEqual([[0, 3], [1, 3], [2, 0], [2, 1], [2, 2]]);
+  describe('sorting a grid', () => {
+    type Placed = [base: string, x: number, y: number, rarity?: Rarity];
+    const layout = (list: Placed[]): GridEntry[] => list.map(([base, x, y, rarity]) => ({ item: makeItem(base, 1, rarity), x, y }));
+    /** A bit of everything, picked up in no particular order: an armour, a helm, a sword, a belt and four small things. */
+    const scattered = () => layout([
+      ['gem_ruby_1', 0, 0], ['quilted_armor', 1, 1], ['ring', 4, 0, 'magic'], ['short_sword', 5, 1],
+      ['cap', 7, 0], ['hp1', 9, 3], ['amulet', 3, 3, 'rare'], ['sash', 7, 3],
+    ]);
+    const ids = (g: GridEntry[]) => g.map((e) => e.item.uid).sort((a, b) => a - b);
+    const cellsOf = (g: GridEntry[]) => g.flatMap((e) => {
+      const b = baseOf(e.item);
+      const cells: string[] = [];
+      for (let x = e.x; x < e.x + b.w; x++) for (let y = e.y; y < e.y + b.h; y++) cells.push(`${x},${y}`);
+      return cells;
+    });
+
+    it('keeps the same items, and the same item objects', () => {
+      const g = scattered();
+      const before = structuredClone(g);
+      const sorted = sortGrid(g, INV_COLS, INV_ROWS)!;
+      expect(sorted).not.toBeNull();
+      expect(ids(sorted)).toEqual(ids(g));
+      for (const e of sorted) expect(g.some((o) => o.item === e.item)).toBe(true);
+      // Only positions, in a new list: the grid passed in and its items are untouched.
+      expect(g).toEqual(before);
+    });
+
+    it('never lets two items overlap or hang off the grid', () => {
+      const sorted = sortGrid(scattered(), INV_COLS, INV_ROWS)!;
+      const cells = cellsOf(sorted);
+      expect(new Set(cells).size).toBe(cells.length);
+      for (const c of cells) {
+        const [x, y] = c.split(',').map(Number);
+        expect(x >= 0 && x < INV_COLS && y >= 0 && y < INV_ROWS, c).toBe(true);
+      }
+    });
+
+    it('puts the largest first, top left, then like with like', () => {
+      const sorted = sortGrid(scattered(), INV_COLS, INV_ROWS)!;
+      expect(sorted.map((e) => [e.item.base, e.x, e.y])).toEqual([
+        ['quilted_armor', 0, 0], ['cap', 2, 0], ['short_sword', 4, 0], ['sash', 5, 0],
+        // Among the small things: jewellery (the rare one first), then gems, then the rest.
+        ['amulet', 7, 0], ['ring', 8, 0], ['gem_ruby_1', 9, 0], ['hp1', 5, 1],
+      ]);
+    });
+
+    it('orders same-sized items by kind, then rarity, then name', () => {
+      const g = layout([
+        ['quilted_armor', 0, 0], ['mace', 2, 0], ['gem_topaz_1', 4, 0], ['tp_scroll', 5, 0], ['gem_emerald_1', 6, 0],
+        ['ring', 7, 0, 'magic'], ['ring', 8, 0, 'unique'], ['amulet', 9, 0, 'magic'],
+      ]);
+      const sorted = sortGrid(g, INV_COLS, INV_ROWS)!;
+      expect(sorted.map((e) => `${e.item.rarity} ${e.item.base}`)).toEqual([
+        'normal mace', 'normal quilted_armor', 'unique ring', 'magic amulet', 'magic ring', 'normal gem_emerald_1', 'normal gem_topaz_1', 'normal tp_scroll',
+      ]);
+    });
+
+    it('sorting twice gives the same layout as sorting once', () => {
+      const once = sortGrid(scattered(), INV_COLS, INV_ROWS)!;
+      const twice = sortGrid(once, INV_COLS, INV_ROWS)!;
+      expect(twice.map((e) => [e.item.uid, e.x, e.y])).toEqual(once.map((e) => [e.item.uid, e.x, e.y]));
+      // The order things were picked up in makes no difference either.
+      const again = sortGrid(once.slice().reverse(), INV_COLS, INV_ROWS)!;
+      expect(again.map((e) => [e.item.uid, e.x, e.y])).toEqual(once.map((e) => [e.item.uid, e.x, e.y]));
+    });
+
+    it('a full grid that no tidy layout can hold stays exactly as it was', () => {
+      // Every cell is taken, but in a way that packing largest-first can't rebuild.
+      const g = layout([
+        ['dagger', 0, 0], ['gnarled_staff', 1, 0], ['cap', 2, 0], ['short_sword', 4, 0], ['sash', 5, 0], ['cap', 7, 0],
+        ['dagger', 9, 0], ['dagger', 5, 1], ['short_sword', 6, 1], ['dagger', 0, 2], ['sash', 2, 2], ['dagger', 7, 2],
+        ['sash', 8, 2], ['sash', 2, 3], ['sash', 4, 3], ['sash', 8, 3],
+      ]);
+      expect(new Set(cellsOf(g)).size).toBe(INV_COLS * INV_ROWS);
+      const before = structuredClone(g);
+      expect(sortGrid(g, INV_COLS, INV_ROWS)).toBeNull();
+      expect(g).toEqual(before);
+    });
+
+    it('a full grid that is already tidy stays exactly as it was', () => {
+      const all = Array.from({ length: INV_COLS * INV_ROWS }, (_, i): Placed => [i % 3 ? 'gem_ruby_1' : 'ring', 0, 0]);
+      const g = sortGrid(layout(all), INV_COLS, INV_ROWS)!;
+      expect(g).toHaveLength(INV_COLS * INV_ROWS);
+      expect(sortGrid(g, INV_COLS, INV_ROWS)).toEqual(g);
+    });
+
+    it('rolls no dice', () => {
+      const spy = vi.spyOn(Math, 'random');
+      sortGrid(scattered(), STASH_COLS, STASH_ROWS);
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
     });
   });
 

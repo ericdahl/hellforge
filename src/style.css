@@ -691,6 +691,8 @@ button {
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: center; }
 .goldrow { font-size: 13px; }
 .sub-row { display: flex; justify-content: space-between; align-items: center; }
+/* On a phone a finger needs a bigger target; the negative margin keeps the heading, and the grid under it, where they were. */
+@media (pointer: coarse), (max-width: 560px), (max-height: 460px) { .btn.tiny.sort-btn { min-height: 36px; padding: 2px 14px; margin: -6px 0 -4px; } }
 
 .vendor { display: flex; flex-direction: column; gap: 3px; max-height: 62vh; overflow: auto; }
 .vrow {
