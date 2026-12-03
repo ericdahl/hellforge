@@ -150,7 +150,7 @@ Forge mastery grows with use, improves costs and odds, and teaches socket punchi
 | **Killing sprees** | Kills within four seconds of each other build a spree: Killing Spree at 5, then Rampage, Massacre, Slaughter, Annihilation, Hell Unleashed. Each rank adds run speed and experience per kill, and restores some life and mana |
 | **Soul orbs** | Restore life or mana when walked over |
 | **Tithe Imp** | May hide in any area but the Hollow Cave. It flees, drops gold when struck, and escapes through a portal unless killed |
-| **Shrines** | Armor, Combat, Experience, Storm, Fortune or Fleet blessings, refill life and mana, or (Cursed) a three-wave ambush with a hoard at the end |
+| **Shrines** | Armor, Combat, Experience, Storm, Fortune, Fleet, Clarity (skills cost no mana) or Echo (every skill goes off twice) blessings, refill life and mana, a burst of three gems, or (Cursed) a three-wave ambush with a hoard at the end |
 | **Chests and barrels** | Scattered around; some barrels explode |
 | **Area purge** | Killing everything in an area purges it for experience and loot |
 

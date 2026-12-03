@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AREAS } from '../src/game/areas';
 import { isWalkable } from '../src/game/map';
+import { baseOf } from '../src/game/items';
 import { MOD_LABEL, UNIQUE_MODS } from '../src/game/monsters';
 import { lineOfSight } from '../src/game/path';
-import { DODGE_COOLDOWN, elemDamage, SPREE_TIERS, SPREE_WINDOW, type World } from '../src/game/world';
+import { DODGE_COOLDOWN, ECHO_DELAY, elemDamage, SHRINE_KINDS, SPREE_TIERS, SPREE_WINDOW, type ShrineKind, type World } from '../src/game/world';
 import { makeWorld, nextToMonster, run } from './helpers';
 
 const BIG = elemDamage('phys', 1e7);
@@ -164,7 +165,7 @@ describe('the Tithe Imp', () => {
 });
 
 describe('shrines', () => {
-  function shrine(w: World, kind: 'cursed' | 'storm' | 'haste' | 'fortune') {
+  function shrine(w: World, kind: ShrineKind) {
     const m = nextToMonster(w);
     const o = { id: 99990, x: w.player.x, y: w.player.y, kind: 'shrine' as const, used: false, shrine: kind };
     w.area.objects.push(o);
@@ -212,6 +213,114 @@ describe('shrines', () => {
     const speed = w.stats.moveSpeed;
     shrine(w, 'haste');
     expect(w.stats.moveSpeed).toBeGreaterThan(speed);
+  });
+
+  /** An arcanist next to a monster that stands still and cannot die, with a Fire Bolt ready and full mana. */
+  function arcanist(kind: ShrineKind, seed = 1234) {
+    const w = makeWorld('arcanist', seed);
+    w.enterArea('cinder_fields', 'start');
+    w.player.invuln = 1e6;
+    const { o, m } = shrine(w, kind);
+    m.life = m.maxLife = 1e6;
+    m.stun = 1e6;
+    w.player.mana = w.stats.maxMana;
+    return { w, o, m };
+  }
+
+  /** Casts a Fire Bolt at a monster and waits for it to go off. */
+  function bolt(w: World, m: { x: number; y: number; id: number }) {
+    w.player.action = null;
+    w.cmdSkill('fire_bolt', m.x, m.y, m.id);
+    w.step(1 / 30);
+  }
+
+  it('there are eleven shrines, and the new ones can turn up in a level', () => {
+    expect(SHRINE_KINDS).toEqual(expect.arrayContaining(['clarity', 'gem', 'echo']));
+    expect(SHRINE_KINDS).toHaveLength(11);
+  });
+
+  it('a clarity shrine makes skills free for forty seconds', () => {
+    const { w, m } = arcanist('clarity');
+    const p = w.player;
+    expect(p.buffs.shrine_clarity.t).toBeGreaterThan(39);
+    const max = w.stats.maxMana;
+    bolt(w, m);
+    expect(p.action?.skill).toBe('fire_bolt');
+    expect(p.mana).toBe(max);
+    // Even with an empty pool.
+    run(w, 1);
+    p.mana = 0;
+    bolt(w, m);
+    expect(p.action?.skill).toBe('fire_bolt');
+    run(w, 40, () => (p.life = w.stats.maxLife));
+    expect(p.buffs.shrine_clarity).toBeUndefined();
+    p.mana = max;
+    bolt(w, m);
+    expect(p.action?.skill).toBe('fire_bolt');
+    expect(p.mana).toBeLessThan(max - 2);
+  });
+
+  it('a gem shrine leaves exactly three gems, as fine as the area allows, the same for the same seed', () => {
+    const gems = (seed: number) => {
+      const w = makeWorld('reaver', seed);
+      w.enterArea('cinder_fields', 'start');
+      w.player.invuln = 1e6;
+      const before = w.area.ground.length;
+      shrine(w, 'gem');
+      const added = w.area.ground.slice(before);
+      expect(added).toHaveLength(3);
+      expect(added.every((g) => g.item && baseOf(g.item).kind === 'gem')).toBe(true);
+      expect(w.player.buffs.shrine_gem).toBeUndefined();
+      return added.map((g) => g.item!.base);
+    };
+    const a = gems(7);
+    // Cinder Fields is a low area: chipped or flawed gems, never better.
+    for (const id of a) expect(Number(id.split('_')[2])).toBeLessThanOrEqual(2);
+    expect(gems(7)).toEqual(a);
+  });
+
+  it('an echo shrine casts each skill again 0.4 s later, free and at half damage, and never echoes an echo', () => {
+    const { w, m } = arcanist('echo');
+    const p = w.player;
+    // Every roll lands in the middle, so the two bolts can be compared.
+    vi.spyOn(w.rng, 'range').mockImplementation((a: number, b: number) => (a + b) / 2);
+    const bolts: { t: number; fire: number }[] = [];
+    const spawn = w.spawnProjectile.bind(w);
+    w.spawnProjectile = (o) => {
+      spawn(o);
+      const pr = w.area.projectiles[w.area.projectiles.length - 1];
+      if (pr.owner === 'player') bolts.push({ t: w.time, fire: pr.dmg.fire });
+    };
+    const hits: number[] = [];
+    let life = m.life;
+    const max = w.stats.maxMana;
+    bolt(w, m);
+    expect(p.mana).toBeLessThan(max - 2);
+    // The echo is free: it goes off with nothing in the pool.
+    p.mana = 0;
+    run(w, 2, () => {
+      p.life = w.stats.maxLife;
+      if (m.life < life) hits.push(life - m.life), (life = m.life);
+    });
+    if (m.life < life) hits.push(life - m.life);
+    expect(bolts).toHaveLength(2);
+    expect(bolts[1].t - bolts[0].t).toBeCloseTo(ECHO_DELAY, 1);
+    expect(bolts[1].fire).toBeCloseTo(bolts[0].fire / 2);
+    expect(hits).toHaveLength(2);
+    expect(hits[1]).toBeCloseTo(hits[0] / 2);
+  });
+
+  it('an echo shrine does not copy the dodge roll, a town portal or a plain attack', () => {
+    const { w, m } = arcanist('echo');
+    const queued = () => (w as unknown as { echoes: unknown[] }).echoes.length;
+    expect(w.cmdDodge({ x: 1, y: 0 })).toBe(true);
+    run(w, 1);
+    expect(queued()).toBe(0);
+    expect(w.castTownPortal()).toBe(true);
+    run(w, 0.2);
+    expect(queued()).toBe(0);
+    w.cmdSkill('attack', m.x, m.y, m.id);
+    run(w, 0.2, () => expect(queued()).toBe(0));
   });
 });
 

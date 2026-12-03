@@ -571,7 +571,8 @@ export class Game implements PanelHost {
       H.skills.classList.toggle('town', w.inTown);
     }
     // Greyed out: not enough mana, or (for Slag Burst) not enough Heat.
-    const manaKey = c.hotbar.map((id) => (id && (SKILL_BY_ID[id].mana(Math.max(1, c.skills[id] ?? 1)) > p.mana || (SKILL_BY_ID[id].kind === 'vent' && p.heat < HEAT_VENT)) ? 1 : 0)).join('');
+    const free = !!p.buffs.shrine_clarity;
+    const manaKey = c.hotbar.map((id) => (id && ((!free && SKILL_BY_ID[id].mana(Math.max(1, c.skills[id] ?? 1)) > p.mana) || (SKILL_BY_ID[id].kind === 'vent' && p.heat < HEAT_VENT)) ? 1 : 0)).join('');
     if (this.hudCache.mk !== manaKey) {
       this.hudCache.mk = manaKey;
       H.skills.querySelectorAll<HTMLElement>('.sbtn').forEach((el, i) => el.classList.toggle('nomana', manaKey[i] === '1'));
@@ -684,7 +685,7 @@ export class Game implements PanelHost {
       }
     }
     // Shrine blessings and how long they have left.
-    const names: Record<string, string> = { shrine_armor: 'Armor', shrine_combat: 'Combat', shrine_experience: 'Experience', shrine_storm: 'Storm', shrine_fortune: 'Fortune', shrine_haste: 'Fleet' };
+    const names: Record<string, string> = { shrine_armor: 'Armor', shrine_combat: 'Combat', shrine_experience: 'Experience', shrine_storm: 'Storm', shrine_fortune: 'Fortune', shrine_haste: 'Fleet', shrine_clarity: 'Clarity', shrine_echo: 'Echo' };
     const chips = Object.entries(p.buffs).filter(([k]) => names[k]).map(([k, b]) => `${k}:${names[k]} ${Math.ceil(b.t)}s`);
     // The hired companion sits with the blessings: how hurt they are, or that they have fallen.
     const hired = c.hireling;

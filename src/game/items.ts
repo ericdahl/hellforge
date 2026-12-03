@@ -286,6 +286,13 @@ for (const t of GEM_TYPES)
     });
   }
 
+/** A gem of any type, of the best grade a monster level allows or the one below it. Returns its base id. */
+export function rollGem(rng: Rng, mlvl: number): string {
+  const grades = GEM_QLVL.filter((q) => q <= mlvl).length;
+  const grade = Math.max(1, rng.int(Math.max(1, grades - 1), grades));
+  return `gem_${rng.pick(GEM_TYPES)}_${grade}`;
+}
+
 export const BASE_BY_ID: Record<string, BaseItem> = Object.fromEntries(BASES.map((b) => [b.id, b]));
 export function baseOf(item: Item | string): BaseItem {
   const b = BASE_BY_ID[typeof item === 'string' ? item : item.base];
@@ -1337,9 +1344,7 @@ export function rollDrops(rng: Rng, mlvl: number, tier: DropTier, opts: { mf?: n
     } else if (what === 'tp') {
       out.push({ kind: 'item', item: makeItem('tp_scroll') });
     } else if (what === 'gem') {
-      const grades = GEM_QLVL.filter((q) => q <= mlvl).length;
-      const grade = Math.max(1, rng.int(Math.max(1, grades - 1), grades));
-      out.push({ kind: 'item', item: makeItem(`gem_${rng.pick(GEM_TYPES)}_${grade}`) });
+      out.push({ kind: 'item', item: makeItem(rollGem(rng, mlvl)) });
     } else {
       const forceMagic = guaranteedMagic > 0;
       guaranteedMagic--;

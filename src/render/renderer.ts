@@ -496,7 +496,7 @@ export class Renderer {
       }
       ctx.restore();
     }
-    for (const [id, rgb] of [['shrine_storm', '170,200,255'], ['shrine_fortune', '255,190,40'], ['shrine_haste', '110,255,170']] as const) {
+    for (const [id, rgb] of [['shrine_storm', '170,200,255'], ['shrine_fortune', '255,190,40'], ['shrine_haste', '110,255,170'], ['shrine_clarity', '235,245,255'], ['shrine_echo', '190,155,255']] as const) {
       if (!p.buffs[id]) continue;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -1948,6 +1948,7 @@ export class Renderer {
     const col = {
       armor: '90,160,255', combat: '255,90,60', refill: '255,80,160', experience: '255,220,90',
       storm: '170,200,255', fortune: '255,190,40', haste: '110,255,170', cursed: '170,60,230',
+      clarity: '235,245,255', gem: '60,235,210', echo: '190,155,255',
     }[kind] ?? '200,200,200';
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1955,6 +1956,31 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(s.x, s.y - 46 * z, 7 * z, 0, Math.PI * 2);
     ctx.fill();
+    if (kind === 'echo' && !used) {
+      // An echo shrine rings: its light goes out in widening circles, again and again.
+      ctx.lineWidth = 1.5 * z;
+      for (let i = 0; i < 2; i++) {
+        const k = (this.time * 0.8 + i * 0.5) % 1;
+        ctx.strokeStyle = `rgba(${col},${0.6 * (1 - k)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y - 46 * z, (7 + k * 14) * z, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (kind === 'gem' && !used) {
+      // A gem shrine glints: points of light turn about its orb.
+      ctx.fillStyle = `rgba(${col},0.85)`;
+      for (let i = 0; i < 3; i++) {
+        const a = this.time * 1.6 + (i * Math.PI * 2) / 3;
+        const gx = s.x + Math.cos(a) * 11 * z;
+        const gy = s.y - 46 * z + Math.sin(a) * 5 * z;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy - 3 * z);
+        ctx.lineTo(gx + 2 * z, gy);
+        ctx.lineTo(gx, gy + 3 * z);
+        ctx.lineTo(gx - 2 * z, gy);
+        ctx.fill();
+      }
+    }
     if (kind === 'cursed' && !used) {
       // A cursed shrine smoulders: dark motes rise off it.
       for (let i = 0; i < 4; i++) {

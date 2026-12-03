@@ -6,7 +6,7 @@ import {
 } from './character';
 import { addPoison, applyResists, arcaneResists, hitChance, reducePhysical, roll, scaleDamage, ZERO_DAMAGE, type Damage } from './combat';
 import {
-  baseOf, buyPrice, displayName, gamble, gamblePrice, generateItem, itemColor, makeItem, nextUid, potionFor, rollDrops,
+  baseOf, buyPrice, displayName, gamble, gamblePrice, generateItem, itemColor, makeItem, nextUid, potionFor, rollDrops, rollGem,
   sellPrice, type DropTier, type Item, type ItemKind, type Slot,
 } from './items';
 import {
@@ -305,13 +305,19 @@ export interface WorldObject {
   trophy?: string;
 }
 
-export type ShrineKind = 'armor' | 'combat' | 'refill' | 'experience' | 'storm' | 'fortune' | 'haste' | 'cursed';
-export const SHRINE_KINDS: ShrineKind[] = ['armor', 'combat', 'refill', 'experience', 'storm', 'fortune', 'haste', 'cursed'];
-const SHRINE_NAMES: Record<ShrineKind, string> = {
+export type ShrineKind = 'armor' | 'combat' | 'refill' | 'experience' | 'storm' | 'fortune' | 'haste' | 'cursed' | 'clarity' | 'gem' | 'echo';
+export const SHRINE_KINDS: ShrineKind[] = ['armor', 'combat', 'refill', 'experience', 'storm', 'fortune', 'haste', 'cursed', 'clarity', 'gem', 'echo'];
+export const SHRINE_NAMES: Record<ShrineKind, string> = {
   armor: 'Armor Shrine', combat: 'Combat Shrine', refill: 'Refilling Shrine', experience: 'Experience Shrine',
   storm: 'Storm Shrine', fortune: 'Fortune Shrine', haste: 'Fleet Shrine', cursed: 'Cursed Shrine',
+  clarity: 'Clarity Shrine', gem: 'Gem Shrine', echo: 'Echo Shrine',
 };
-const SHRINE_TIME: Partial<Record<ShrineKind, number>> = { storm: 45, fortune: 120, haste: 60 };
+export const SHRINE_TIME: Partial<Record<ShrineKind, number>> = { storm: 45, fortune: 120, haste: 60, clarity: 40, echo: 30 };
+/** How long after a skill its Echo Shrine copy goes off, and how hard that copy hits. */
+export const ECHO_DELAY = 0.4;
+export const ECHO_DAMAGE = 0.5;
+/** Skills whose echo would do nothing worth having, or too much: buffs, summons, blinks, heals and the smith's vent. */
+const NO_ECHO = new Set<SkillDef['kind']>(['buff', 'summon', 'construct', 'teleport', 'mend', 'vent', 'curse']);
 
 export type NpcKind = 'healer' | 'smith' | 'sage' | 'fence' | 'caravan' | 'captain' | 'stranger';
 export interface Npc {
@@ -531,7 +537,8 @@ const TAU = Math.PI * 2;
 const SHRINE_TEXT: Record<ShrineKind, string> = {
   armor: 'your armor hardens', combat: 'your blows land harder', refill: 'life and mana restored', experience: 'you learn faster',
   storm: 'lightning hunts your foes', fortune: 'the dead give up more treasure', haste: 'you move and strike faster',
-  cursed: 'they are coming for you!',
+  cursed: 'they are coming for you!', clarity: 'your skills cost no mana', gem: 'it bursts into gems',
+  echo: 'your skills ring out twice',
 };
 
 export class World {
@@ -2276,6 +2283,7 @@ export class World {
     if (a.orbs.length) a.orbs = a.orbs.filter((o) => o.t < ORB_LIFE);
     this.focusT -= dt;
     this.runTimers(dt);
+    this.updateEchoes();
     this.updatePlayer(dt);
     this.updateArena();
     this.updateHunt(dt);
@@ -2545,7 +2553,8 @@ export class World {
       if (!this.findCorpse(tx, ty, 2.5) && !this.findCorpse(p.x, p.y, 10)) return this.msg('No corpse nearby', '#c8b890', 'corpse');
     }
     if (def.kind === 'vent' && p.heat < HEAT_VENT) return this.msg('Not enough Heat', '#ff9a5a', 'heat');
-    const cost = def.mana(lvl);
+    // A Clarity Shrine pays for everything while it lasts.
+    const cost = p.buffs.shrine_clarity ? 0 : def.mana(lvl);
     if (p.mana < cost) {
       this.msg('Not enough mana', '#7f9fff', 'mana');
       this.sound('nomana');
@@ -2597,6 +2606,15 @@ export class World {
     p.action = { ...base, kind: 'cast', dur: castDur, hitAt: castDur * 0.55 };
   }
 
+  /** Where a leap comes down, everything close is struck. An echoed leap only slams the ground again. */
+  private leapSlam(def: SkillDef, lvl: number, x: number, y: number) {
+    const pr = def.params(lvl);
+    this.fx({ kind: 'slam', x, y, dur: 0.5, r: pr.radius });
+    this.emit({ type: 'shake', amount: 6 });
+    this.sound('boom');
+    for (const m of this.monstersNear(x, y, pr.radius! + 0.4)) this.playerWeaponHit(m, def, pr, { knock: 1.4 });
+  }
+
   private updateAction(dt: number) {
     const p = this.player;
     const act = p.action!;
@@ -2627,11 +2645,8 @@ export class World {
         p.action = null;
         // Only the middle of the landing spot is sure to be floor.
         this.unstick(p, 0.3);
-        const pr = def.params(lvl);
-        this.fx({ kind: 'slam', x: p.x, y: p.y, dur: 0.5, r: pr.radius });
-        this.emit({ type: 'shake', amount: 6 });
-        this.sound('boom');
-        for (const m of this.monstersNear(p.x, p.y, pr.radius! + 0.4)) this.playerWeaponHit(m, def, pr, { knock: 1.4 });
+        this.leapSlam(def, lvl, p.x, p.y);
+        this.queueEcho({ ...act, x: p.x, y: p.y }, def);
       }
       return;
     }
@@ -2675,20 +2690,73 @@ export class World {
     } else if (!act.done && act.t >= act.hitAt) {
       act.done = true;
       this.resolveAction(act, def, lvl);
+      this.queueEcho(act, def);
     }
     if (act.t >= act.dur) p.action = null;
   }
 
-  private timers: { t: number; fn: () => void }[] = [];
+  /** A timer set up by an echoed skill keeps the echo's weaker hand when it goes off. */
+  private timers: { t: number; fn: () => void; scale: number }[] = [];
   addTimer(t: number, fn: () => void) {
-    this.timers.push({ t, fn });
+    this.timers.push({ t, fn, scale: this.echoScale });
   }
   private runTimers(dt: number) {
     if (!this.timers.length) return;
     for (const tm of this.timers) tm.t -= dt;
     const due = this.timers.filter((tm) => tm.t <= 0);
     this.timers = this.timers.filter((tm) => tm.t > 0);
-    for (const tm of due) tm.fn();
+    for (const tm of due) this.withScale(tm.scale, tm.fn);
+  }
+
+  // ---------------------------------------------------------------- echo shrine
+
+  /** Skills the Echo Shrine will cast again. */
+  private echoes: { at: number; area: AreaState; act: PlayerAction }[] = [];
+  /** What the hero's damage is multiplied by right now: less than 1 only while an echo is going off. */
+  private echoScale = 1;
+
+  private withScale(scale: number, fn: () => void) {
+    const was = this.echoScale;
+    this.echoScale = scale;
+    try {
+      fn();
+    } finally {
+      this.echoScale = was;
+    }
+  }
+
+  /** Under an Echo Shrine a skill goes off again a moment later, at the same target. An echo never echoes. */
+  private queueEcho(act: PlayerAction, def: SkillDef) {
+    if (!this.player.buffs.shrine_echo || this.echoScale !== 1 || def.id === 'attack' || NO_ECHO.has(def.kind)) return;
+    this.echoes.push({ at: this.time + ECHO_DELAY, area: this.area, act: { ...act } });
+  }
+
+  private updateEchoes() {
+    if (!this.echoes.length) return;
+    const due = this.echoes.filter((e) => e.at <= this.time);
+    if (!due.length) return;
+    this.echoes = this.echoes.filter((e) => e.at > this.time);
+    for (const e of due) {
+      if (e.area !== this.area || this.player.dead) continue;
+      const act = e.act;
+      // Aim at the same monster if it still stands, wherever it has got to.
+      const m = act.targetId !== undefined ? this.area.monsters.find((o) => o.id === act.targetId && !o.dead) : undefined;
+      if (m) (act.x = m.x), (act.y = m.y);
+      const def = SKILL_BY_ID[act.skill];
+      const lvl = skillLevel(this.char, act.skill);
+      if (!lvl) continue;
+      const hazards = this.area.hazards.length;
+      this.withScale(ECHO_DAMAGE, () => {
+        if (act.kind === 'leap') this.leapSlam(def, lvl, act.x, act.y);
+        else this.resolveAction(act, def, lvl);
+      });
+      // Meteors and anvils fall later, so they carry the echo's weakness with them.
+      for (const h of this.area.hazards.slice(hazards)) {
+        if (h.owner !== 'player') continue;
+        h.dmg = scaleDamage(h.dmg, ECHO_DAMAGE);
+        h.burnDps *= ECHO_DAMAGE;
+      }
+    }
   }
 
   private resolveAction(act: PlayerAction, def: SkillDef, lvl: number) {
@@ -3152,6 +3220,9 @@ export class World {
     srcLevel: number; srcId?: number; sap?: number; servant?: Monster;
     arcane?: number; knock?: number; stack?: number; cloud?: Projectile['cloud'];
   }) {
+    if (o.owner === 'player' && this.echoScale !== 1) {
+      o = { ...o, dmg: scaleDamage(o.dmg, this.echoScale), cloud: o.cloud && { ...o.cloud, dps: o.cloud.dps * this.echoScale } };
+    }
     this.area.projectiles.push({
       id: this.id(), x: o.x + Math.cos(o.ang) * 0.3, y: o.y + Math.sin(o.ang) * 0.3, vx: Math.cos(o.ang) * o.speed, vy: Math.sin(o.ang) * o.speed,
       ttl: o.ttl, owner: o.owner, dmg: o.dmg, radius: o.radius, kind: o.kind, ar: o.ar, pierce: o.pierce, explode: o.explode,
@@ -3172,6 +3243,7 @@ export class World {
     quiet?: boolean;
   } = {}): boolean {
     if (m.dead || m.sub || m.calm || m.invulnT) return false;
+    if (this.echoScale !== 1 && !o.minion) d = scaleDamage(d, this.echoScale);
     if (m.wardId !== undefined) {
       if (this.area.monsters.some((o) => o.id === m.wardId && !o.dead)) {
         if (!o.minion) this.floatText(m.x, m.y, 'Warded', '#8ac8ff');
@@ -3608,6 +3680,10 @@ export class World {
       this.msg(`${SHRINE_NAMES[k]}: ${SHRINE_TEXT[k]}`, k === 'cursed' ? '#d080ff' : '#9fd8ff');
       if (k === 'cursed') {
         this.startAmbush(o);
+      } else if (k === 'gem') {
+        // Three gems spill out, as fine as the area's level allows.
+        for (let i = 0; i < 3; i++) this.dropToGround(makeItem(rollGem(this.rng, mlvl)), o.x, o.y);
+        this.sound('chest');
       } else if (k === 'refill') {
         p.life = this.stats.maxLife;
         p.mana = this.stats.maxMana;
