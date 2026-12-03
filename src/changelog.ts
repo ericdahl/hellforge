@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.34.0',
+    date: '2026-12-03',
+    notes: [
+      'On phones that can vibrate, the game now buzzes in your hand: a short tap when a blow takes a big bite of your life, a double pulse as your life drops below a quarter, a thump when a boss\'s great attack lands on you, and a long rumble when a boss dies.',
+      'Levelling up, a unique or set item dropping, and pressing the Dodge button each have a buzz of their own, so you can feel them with the sound off.',
+      'A flurry of hits never becomes a buzz storm: only one buzz starts at a time.',
+      'The Game Menu has a Vibration switch, on to begin with. It only appears on phones that can vibrate (iPhones cannot).',
+    ],
+  },
+  {
     version: '0.33.0',
     date: '2026-12-03',
     notes: [
