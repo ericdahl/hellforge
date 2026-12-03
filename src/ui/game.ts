@@ -10,10 +10,11 @@ import { Renderer } from '../render/renderer';
 import { Audio } from './audio';
 import { h, isTouch } from './dom';
 import { forgeKey, resetForgeUi } from './forge';
+import { BUZZ, Haptics } from './haptics';
 import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
 import { resetSkillUi } from './skilltree';
 import { dailyCard } from './daily';
-import { loadSettings, loadShared, saveCharacter, saveSettings, saveShared, type Settings } from './save';
+import { loadSettings, loadShared, saveCharacter, saveSettings, saveShared, type Settings, type ToggleSetting } from './save';
 
 const TOUCH_JOY_ZONE = 0.42;
 
@@ -21,6 +22,7 @@ export class Game implements PanelHost {
   world: World;
   renderer: Renderer;
   audio = new Audio();
+  haptics = new Haptics();
   settings: Settings = loadSettings();
   sel: Selection | null = null;
   panel: PanelKind | null = null;
@@ -65,6 +67,11 @@ export class Game implements PanelHost {
   /** The `?fps` overlay, refreshed a few times a second. */
   private fpsEl: HTMLElement | null = null;
   private fpsT = 0;
+  /** The hero's life as a share of its maximum last frame, to feel it dropping below a quarter. */
+  private lifeFrac = 1;
+  /** Since the last frame, a blow landed on the hero, and one took at least 15% of its life. */
+  private hitLanded = false;
+  private heavyHit = false;
 
   constructor(root: HTMLElement, char: Character, onExit: () => void, seed?: number) {
     this.root = root;
@@ -80,6 +87,9 @@ export class Game implements PanelHost {
     this.renderer.automap = this.settings.automap === 'full' ? 'mini' : this.settings.automap;
     this.audio.setEnabled(this.settings.sound);
     this.audio.setMusic(this.settings.music);
+    this.haptics.enabled = this.settings.vibration;
+    this.feelHits();
+    this.lifeFrac = this.world.player.life / Math.max(1, this.world.stats.maxLife);
     this.buildHud();
     this.bindInput();
     // Debug switches for checking performance on a real device: ?fps shows frame timing, ?dpr=<n> holds the pixel ratio.
@@ -233,6 +243,21 @@ export class Game implements PanelHost {
     return boss;
   }
 
+  /** Notes each blow on the hero as it lands, and how much it took: the world's events only say that a hit was loud. */
+  private feelHits() {
+    const w = this.world;
+    const damagePlayer = w.damagePlayer.bind(w);
+    w.damagePlayer = (d, o) => {
+      const before = w.player.life;
+      const landed = damagePlayer(d, o);
+      if (landed) {
+        this.hitLanded = true;
+        if (before - w.player.life >= w.stats.maxLife * 0.15) this.heavyHit = true;
+      }
+      return landed;
+    };
+  }
+
   /** Feed the score how hard the fight is and how close to death the player is. */
   private updateMusic() {
     const w = this.world;
@@ -272,10 +297,17 @@ export class Game implements PanelHost {
 
   private drainEvents() {
     const w = this.world;
+    // Several moments can come in one frame and only one buzz can start, so the one that matters most is felt.
+    let rank = 0;
+    let pattern: number | number[] = 0;
+    const want = (r: number, pt: number | number[]) => {
+      if (r > rank) (rank = r), (pattern = pt);
+    };
     for (const e of w.events) {
       switch (e.type) {
         case 'sound':
           this.audio.play(e.id);
+          if (e.id === 'unique') want(1, BUZZ.bigDrop);
           break;
         case 'msg':
           this.toast(e.text, e.color);
@@ -304,11 +336,16 @@ export class Game implements PanelHost {
         case 'levelup':
           this.flashButton('char');
           this.flashButton('skills');
+          want(3, BUZZ.levelUp);
           break;
         case 'shake':
           if (this.settings.screenFx) this.renderer.cam.shake = Math.max(this.renderer.cam.shake, e.amount);
+          // Only a boss's heaviest blows shake the screen this hard; the hero's own skills stay below it.
+          if (e.amount >= 10 && this.hitLanded) want(4, BUZZ.bossBlow);
           break;
         case 'hitstop':
+          // Nothing holds the action as long as a boss dying.
+          if (e.t >= 0.3) want(6, BUZZ.bossDeath);
           // Small freezes need a gap between them, or rapid crits would stutter; big ones always land.
           if (this.settings.screenFx && (e.t >= 0.2 || this.freezeGap <= 0)) {
             this.freeze = Math.min(0.4, Math.max(this.freeze, e.t));
@@ -329,6 +366,13 @@ export class Game implements PanelHost {
       }
     }
     w.events.length = 0;
+    const p = w.player;
+    const frac = p.life / Math.max(1, w.stats.maxLife);
+    if (frac < 0.25 && this.lifeFrac >= 0.25 && !p.dead) want(5, BUZZ.lowLife);
+    this.lifeFrac = frac;
+    if (this.heavyHit) want(2, BUZZ.heavyHit);
+    this.hitLanded = this.heavyHit = false;
+    if (rank) this.haptics.buzz(pattern);
     if (!this.settings.numbers) w.area.fx = w.area.fx.filter((f) => f.kind !== 'text' || /[A-Za-z]/.test(f.text ?? ''));
   }
 
@@ -387,6 +431,7 @@ export class Game implements PanelHost {
       e.stopPropagation();
       e.preventDefault();
       this.audio.unlock();
+      this.haptics.buzz(BUZZ.dodge);
       this.dodge();
     });
     dodge.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -781,7 +826,7 @@ export class Game implements PanelHost {
   }
 
   /** Flips a switch, or steps the item labels to their next level. */
-  toggleSetting(k: 'sound' | 'music' | 'weather' | 'screenFx' | 'labels' | 'numbers') {
+  toggleSetting(k: ToggleSetting) {
     if (k === 'labels') {
       this.settings.labels = nextLabelLevel(this.settings.labels);
       this.renderer.labelLevel = this.settings.labels;
@@ -790,6 +835,7 @@ export class Game implements PanelHost {
     if (k === 'music') this.audio.setMusic(this.settings.music);
     if (k === 'weather') this.renderer.showWeather = this.settings.weather;
     if (k === 'screenFx') this.renderer.screenFx = this.settings.screenFx;
+    if (k === 'vibration') this.haptics.enabled = this.settings.vibration;
     saveSettings(this.settings);
   }
 
