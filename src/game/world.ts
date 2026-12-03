@@ -444,6 +444,13 @@ function inRect(r: Rect, e: { x: number; y: number }) {
   return e.x >= r.x && e.y >= r.y && e.x < r.x + r.w && e.y < r.y + r.h;
 }
 
+/** Bodies closer than this, in tiles, are as good as on one spot: there is no direction between them to push along. */
+const OVERLAP = 0.05;
+/** The ways a body on another's spot is nudged out, tried in order: fixed, so runs stay reproducible. */
+const NUDGE: readonly (readonly [number, number])[] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+/** Turning by this much again and again never comes back round to the same way. */
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
 type Intent =
   | { kind: 'move'; x: number; y: number }
   | { kind: 'skill'; skill: string; x: number; y: number; targetId?: number }
@@ -3884,11 +3891,13 @@ export class World {
         const dy = b.y - a.y;
         const min = a.def.radius + b.def.radius;
         const d2 = dx * dx + dy * dy;
-        if (d2 >= min * min || d2 === 0) continue;
+        if (d2 >= min * min) continue;
         const d = Math.sqrt(d2);
         const push = (min - d) / 2;
-        const ux = dx / d;
-        const uy = dy / d;
+        // Two on the very same point have no line between them: part them along one fixed by who they are, so a heap spreads out rather than into a row.
+        const ang = d ? 0 : (a.id + b.id) * GOLDEN_ANGLE;
+        const ux = d ? dx / d : Math.cos(ang);
+        const uy = d ? dy / d : Math.sin(ang);
         // Whatever is bolted down stays put, and the other one gives all the way.
         if (!a.fixed) this.moveEntity(a, -ux * push * (b.fixed ? 2 : 1), -uy * push * (b.fixed ? 2 : 1), a.def.radius);
         if (!b.fixed) this.moveEntity(b, ux * push * (a.fixed ? 2 : 1), uy * push * (a.fixed ? 2 : 1), b.def.radius);
@@ -3899,7 +3908,10 @@ export class World {
       const dy = a.y - p.y;
       const min = a.def.radius + 0.3;
       const d = Math.hypot(dx, dy);
-      if (d < min && d > 0 && !p.dead) this.moveEntity(a, (dx / d) * (min - d), (dy / d) * (min - d), a.def.radius);
+      if (d >= min || p.dead) continue;
+      if (d >= OVERLAP) this.moveEntity(a, (dx / d) * (min - d), (dy / d) * (min - d), a.def.radius);
+      // On the hero's own spot (or near enough) there is no way out to push along, and an arrow loosed from there flies past it: step out a fixed way, the first one a wall leaves open.
+      else for (const [ux, uy] of NUDGE) if (this.moveEntity(a, ux * (min - d), uy * (min - d), a.def.radius)) break;
     }
   }
 
