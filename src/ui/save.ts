@@ -12,6 +12,11 @@ export interface SharedStashes {
   hard: SharedStash;
 }
 
+/** The settings the Game Menu switches on and off. */
+export type ToggleSetting = 'sound' | 'music' | 'weather' | 'screenFx' | 'labels' | 'numbers' | 'vibration';
+/** The settings that are plain on/off switches (labels have levels). */
+export type SwitchSetting = Exclude<ToggleSetting, 'labels'>;
+
 export interface Settings {
   sound: boolean;
   music: boolean;
@@ -20,6 +25,8 @@ export interface Settings {
   /** Which ground items get a label. Older versions saved a boolean: true loads as 'all', false as 'off'. */
   labels: LabelLevel;
   numbers: boolean;
+  /** Short vibrations on phones that can. Missing in settings saved before it existed, which means on. */
+  vibration: boolean;
   automap: 'off' | 'mini' | 'full';
 }
 
@@ -102,7 +109,7 @@ export function saveSharedStashes(all: SharedStashes) {
 export const sharedIsEmpty = (s?: SharedStash) => !s || (!s.items.length && !s.gold);
 
 export function loadSettings(): Settings {
-  const s: Settings = { sound: true, music: true, weather: true, screenFx: true, labels: 'all', numbers: true, automap: 'mini', ...read<Partial<Settings>>(SETTINGS, {}) };
+  const s: Settings = { sound: true, music: true, weather: true, screenFx: true, labels: 'all', numbers: true, vibration: true, automap: 'mini', ...read<Partial<Settings>>(SETTINGS, {}) };
   // Labels were an on/off switch before they had levels.
   const l: unknown = s.labels;
   s.labels = l === false ? 'off' : LABEL_LEVELS.includes(l as LabelLevel) ? (l as LabelLevel) : 'all';

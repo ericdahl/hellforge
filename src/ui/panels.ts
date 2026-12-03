@@ -16,6 +16,8 @@ import { itemTooltip } from './tooltip';
 import { STRANGER_LINES, STRANGER_NAME, WYRM_LINES, WYRM_NAME, WYRM_OFFERS } from '../game/wyrm';
 import { skillsPanel } from './skilltree';
 import { dailyPanel, dailyWaypoint } from './daily';
+import { Haptics } from './haptics';
+import type { SwitchSetting, ToggleSetting } from './save';
 
 export type PanelKind = 'inventory' | 'character' | 'skills' | 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily' | 'menu' | 'help';
 
@@ -34,8 +36,8 @@ export interface PanelHost {
   open(p: PanelKind): void;
   toast(text: string, color?: string): void;
   quitToMenu(): void;
-  settings: { sound: boolean; music: boolean; weather: boolean; screenFx: boolean; labels: LabelLevel; numbers: boolean };
-  toggleSetting(k: 'sound' | 'music' | 'weather' | 'screenFx' | 'labels' | 'numbers'): void;
+  settings: Record<SwitchSetting, boolean> & { labels: LabelLevel };
+  toggleSetting(k: ToggleSetting): void;
 }
 
 const SLOT_LAYOUT: { slot: Slot; label: string; area: string }[] = [
@@ -670,7 +672,7 @@ function fencePanel(host: PanelHost) {
 
 function menuPanel(host: PanelHost) {
   const s = host.settings;
-  const tog = (k: 'sound' | 'music' | 'weather' | 'screenFx' | 'numbers', label: string) => h('button', { class: `btn ${s[k] ? 'on' : ''}`, onclick: () => { host.toggleSetting(k); host.refresh(); } }, `${label}: ${s[k] ? 'On' : 'Off'}`);
+  const tog = (k: SwitchSetting, label: string) => h('button', { class: `btn ${s[k] ? 'on' : ''}`, onclick: () => { host.toggleSetting(k); host.refresh(); } }, `${label}: ${s[k] ? 'On' : 'Off'}`);
   const labels = h('button', { class: `btn labels ${s.labels !== 'off' ? 'on' : ''}`, onclick: () => { host.toggleSetting('labels'); host.refresh(); } }, `Item labels: ${LABEL_LEVEL_NAMES[s.labels]}`);
   return h(
     'div',
@@ -684,6 +686,7 @@ function menuPanel(host: PanelHost) {
       tog('screenFx', 'Shake & flashes'),
       labels,
       tog('numbers', 'Damage numbers'),
+      Haptics.supported ? tog('vibration', 'Vibration') : null,
       h('button', { class: 'btn', onclick: () => host.open('help') }, 'How to Play'),
       host.world.char.daily.run ? h('button', { class: 'btn daily-end', onclick: () => { host.world.endDaily(); host.open('daily'); } }, 'End the Daily Descent') : null,
       h('button', { class: 'btn danger', onclick: () => host.quitToMenu() }, 'Save and Exit')),
