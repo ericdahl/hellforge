@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.31.0',
+    date: '2026-12-03',
+    notes: [
+      'Sort now packs the biggest things into the top left first, so the free space in your pack or stash ends up in one block.',
+      'Sorted items sit with their own kind: weapons, then armour, jewellery, gems and everything else, with the best of each first.',
+      'Sort is on the pack, the stash and the shared stash, and is easier to tap on a phone.',
+      'If a full pack can\'t be laid out more tidily, Sort leaves it exactly as it was.',
+    ],
+  },
+  {
     version: '0.30.0',
     date: '2026-12-03',
     notes: [

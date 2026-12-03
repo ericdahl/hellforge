@@ -1,6 +1,6 @@
 import {
-  BASES, baseOf, itemDefense, itemMods, LEGACY_HUNTER, makeItem, renameLegacyMods, SET_BY_ID, weaponBaseDamage,
-  type BaseItem, type ClassId, type Item, type Mod, type PotionInfo, type Slot, type StatKey,
+  BASES, baseOf, displayName, itemDefense, itemMods, LEGACY_HUNTER, makeItem, renameLegacyMods, SET_BY_ID, weaponBaseDamage,
+  type BaseItem, type ClassId, type Item, type ItemKind, type Mod, type PotionInfo, type Rarity, type Slot, type StatKey,
   isTreeStat, treeOf,
 } from './items';
 import type { HirelingState } from './hireling';
@@ -583,11 +583,52 @@ export function addToGrid(entries: GridEntry[], cols: number, rows: number, item
   return true;
 }
 
-export function sortGrid(entries: GridEntry[], cols: number, rows: number): boolean {
-  const packed = packGrid(entries.map((e) => e.item), cols, rows);
-  if (!packed) return false;
-  entries.splice(0, entries.length, ...packed);
-  return true;
+/** Weapons, armour, jewellery, gems, then everything else. */
+const SORT_KINDS: ItemKind[][] = [['weapon'], ['armor', 'shield', 'helm', 'gloves', 'boots', 'belt'], ['ring', 'amulet'], ['gem']];
+const kindRank = (b: BaseItem) => {
+  const i = SORT_KINDS.findIndex((ks) => ks.includes(b.kind));
+  return i < 0 ? SORT_KINDS.length : i;
+};
+const RARITY_RANK: Record<Rarity, number> = { unique: 0, set: 1, rare: 2, magic: 3, normal: 4 };
+
+/** Like with like: kind, then the best rarity, then name. The base and uid only make the order total. */
+function sortOrder(a: Item, b: Item): number {
+  const ba = baseOf(a);
+  const bb = baseOf(b);
+  return kindRank(ba) - kindRank(bb) || RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity]
+    || displayName(a).localeCompare(displayName(b)) || a.base.localeCompare(b.base) || a.uid - b.uid;
+}
+
+/** Largest first. If that leaves something out, the packing orders that addToGrid falls back on. */
+const SORT_SIZES: ((a: BaseItem, b: BaseItem) => number)[] = [(a, b) => b.w * b.h - a.w * a.h, ...PACK_ORDERS];
+
+/**
+ * The grid tidied: largest items first, each at the first free cell scanning rows top to bottom and
+ * columns left to right, so the free space ends up in one block. Returns new entries holding the same
+ * item objects, or null if they can't all be placed. Pure and deterministic: the result depends only on
+ * which items are in the grid, so sorting a sorted grid changes nothing.
+ */
+export function sortGrid(entries: GridEntry[], cols: number, rows: number): GridEntry[] | null {
+  const items = entries.map((e) => e.item);
+  for (const byColumn of [false, true]) {
+    for (const size of SORT_SIZES) {
+      const sorted = items.slice().sort((a, b) => size(baseOf(a), baseOf(b)) || sortOrder(a, b));
+      const placed: GridEntry[] = [];
+      for (const item of sorted) {
+        const b = baseOf(item);
+        const at = byColumn ? findSpace(placed, cols, rows, b.w, b.h) : firstFreeByRow(placed, cols, rows, b.w, b.h);
+        if (!at) break;
+        placed.push({ item, ...at });
+      }
+      if (placed.length === items.length) return placed;
+    }
+  }
+  return null;
+}
+
+function firstFreeByRow(entries: GridEntry[], cols: number, rows: number, w: number, h: number): { x: number; y: number } | null {
+  for (let y = 0; y <= rows - h; y++) for (let x = 0; x <= cols - w; x++) if (fitsAt(entries, cols, rows, w, h, x, y)) return { x, y };
+  return null;
 }
 
 export function removeFromGrid(entries: GridEntry[], uid: number): Item | null {

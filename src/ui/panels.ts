@@ -286,10 +286,13 @@ export function goldRow(host: PanelHost) {
 
 export function gridHeading(host: PanelHost, title: string, entries: GridEntry[], cols: number, rows: number) {
   const sort = () => {
-    if (!sortGrid(entries, cols, rows)) host.toast("Couldn't sort these items", '#ff8a6a');
+    const sorted = sortGrid(entries, cols, rows);
+    if (!sorted) return host.toast("Couldn't sort these items", '#ff8a6a');
+    entries.splice(0, entries.length, ...sorted);
+    host.world.sound('item');
     host.refresh();
   };
-  return h('div', { class: 'sub sub-row' }, title, h('button', { class: 'btn tiny', onclick: sort }, 'Sort'));
+  return h('div', { class: 'sub sub-row' }, title, h('button', { class: 'btn tiny sort-btn', onclick: sort }, 'Sort'));
 }
 
 function inventoryPanel(host: PanelHost) {
