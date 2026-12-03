@@ -320,7 +320,7 @@ function onRing(r: Rect, x: number, y: number) {
 }
 
 /** Whether a tile of the arena's square is cut away to make the hall eight-sided. */
-function arenaCut(r: Rect, x: number, y: number) {
+export function arenaCut(r: Rect, x: number, y: number) {
   const dx = Math.min(x - r.x, r.x + r.w - 1 - x);
   const dy = Math.min(y - r.y, r.y + r.h - 1 - y);
   return dx + dy < ARENA_CUT;
