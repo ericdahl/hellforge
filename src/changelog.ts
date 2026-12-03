@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.36.0',
+    date: '2026-12-03',
+    notes: [
+      'Three new shrines can turn up in the wilds. A white Clarity Shrine makes your skills cost no mana for 40 seconds.',
+      'A turquoise Gem Shrine bursts into three gems on the spot, finer the deeper into the world you are.',
+      'A lilac Echo Shrine makes every attack skill and spell you use go off a second time a moment later, at the same target, for free and at half the damage, for 30 seconds. It does not copy dodges, potions, town portals, plain attacks, buffs, summons, curses or heals.',
+      'Clarity and Echo show their time left beside your other shrine blessings, and ring your hero while they last.',
+    ],
+  },
+  {
     version: '0.35.0',
     date: '2026-12-03',
     notes: [
