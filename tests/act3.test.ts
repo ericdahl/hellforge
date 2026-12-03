@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { AREAS, AREA_BY_ID, DIFFICULTY_LEVELS, QUESTS } from '../src/game/areas';
 import { createCharacter } from '../src/game/character';
 import { BASE_BY_ID, SETS, UNIQUES } from '../src/game/items';
-import { COLD_THEMES, floodDistances, idx } from '../src/game/map';
+import { COLD_THEMES, idx } from '../src/game/map';
 import { MONSTERS, type MonsterDef } from '../src/game/monsters';
 import { STORIES } from '../src/game/story';
 import { BRAZIER_RADIUS, DODGE_COOLDOWN, elemDamage, EMBER_TIME, FROST_TIME, SLAG_BRITTLE, SLAG_MOLTEN, World, type Monster, type WorldObject } from '../src/game/world';
-import { makeWorld, run } from './helpers';
+import { floodOpen, makeWorld, run } from './helpers';
 
 const ACT3 = AREAS.filter((a) => a.act === 3);
 
@@ -78,7 +78,7 @@ describe('act 3 content', () => {
       for (const def of ACT3) {
         const a = w.getArea(def.id);
         const l = a.level;
-        const dist = floodDistances(l, l.start.x, l.start.y);
+        const dist = floodOpen(l, l.start.x, l.start.y);
         for (const e of l.exits) expect(dist[idx(l, e.x, e.y)], `${def.id} seed ${seed} exit ${e.to}`).toBeGreaterThanOrEqual(0);
         if (l.waypoint) expect(dist[idx(l, l.waypoint.x, l.waypoint.y)], `${def.id} waypoint`).toBeGreaterThanOrEqual(0);
         if (def.superUnique) expect(a.monsters.some((m) => m.superId === def.superUnique), `${def.id} boss`).toBe(true);
@@ -439,6 +439,12 @@ describe('monster rules', () => {
 
   it('rolling through the toll avoids it', () => {
     const w = atFirst('bellfounders_halls', false);
+    // Out on the open floor of the Echo's hall, with room to roll.
+    w.player.x = w.area.arena!.center.x + 0.5;
+    w.player.y = w.area.arena!.center.y + 2.5;
+    // Walking in starts the fight, and with it a moment in which nothing can hurt: let that pass.
+    run(w, 0.05);
+    w.player.invuln = 0;
     const m = spawnNear(w, 'bellwarden', 4);
     m.stun = 99;
     priv(w).ringBell(m);
@@ -447,7 +453,7 @@ describe('monster rules', () => {
     let rolled = false;
     run(w, 1.2, () => {
       const g = w.area.rings[0];
-      if (!rolled && g && Math.hypot(w.player.x - g.x, w.player.y - g.y) - g.r < 0.8) rolled = w.cmdDodge({ x: -1, y: 0 });
+      if (!rolled && g && Math.hypot(w.player.x - g.x, w.player.y - g.y) - g.r < 0.8) rolled = w.cmdDodge({ x: 1, y: 0 });
     });
     expect(rolled).toBe(true);
     expect(w.player.life).toBe(life);

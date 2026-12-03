@@ -1,8 +1,8 @@
 import { hasEmber } from '../game/forge';
 import { baseOf, type Item } from '../game/items';
-import { FLOOR, WALL, type Level, type Prop } from '../game/map';
+import { FLOOR, GATE, WALL, type Level, type Prop } from '../game/map';
 import { tileHash } from '../game/rng';
-import { BRAZIER_RADIUS, LOOT_BOUNCE, ORB_LIFE, SLAG_BRITTLE, SLAG_MOLTEN, type AreaState, type Fx, type Monster, type Npc, type Orb, type Projectile, type World } from '../game/world';
+import { BRAZIER_RADIUS, lighten, LOOT_BOUNCE, ORB_LIFE, SLAG_BRITTLE, SLAG_MOLTEN, type AreaState, type Fx, type Monster, type Npc, type Orb, type Projectile, type World } from '../game/world';
 import { Camera, TILE_H, TILE_W } from './camera';
 import { baseIconCanvas } from './icons';
 import { Weather } from './weather';
@@ -62,7 +62,7 @@ export class Renderer {
   private ember = false;
   private propIndex = new WeakMap<Level, Map<number, Prop>>();
   private ground = new Ground();
-  private mapCache = new WeakMap<AreaState, { canvas: HTMLCanvasElement; rev: number; ox: number; oy: number }>();
+  private mapCache = new WeakMap<AreaState, { canvas: HTMLCanvasElement; rev: number; sealed: boolean; ox: number; oy: number }>();
   /** Corpses that have settled, drawn once and stamped from then on. Rebaked if the zoom changes. */
   private corpses = new WeakMap<Monster, { baked: Baked; zoom: number }>();
   private time = 0;
@@ -189,6 +189,22 @@ export class Renderer {
     const add = (depth: number, draw: () => void) => items.push({ depth, draw });
     const near = (x: number, y: number, r = visR) => Math.hypot(x - p.x, y - p.y) <= r || town;
 
+    // A boss's hall: the mark on its floor, and the veil over its doors while the boss lives.
+    const hall = l.arena;
+    if (hall && hall.center.x >= b.x0 - 6 && hall.center.x <= b.x1 + 6 && hall.center.y >= b.y0 - 6 && hall.center.y <= b.y1 + 6) {
+      const ar = a.arena;
+      const c = { x: hall.center.x + 0.5, y: hall.center.y + 0.5 };
+      if (a.explored[hall.center.y * l.w + hall.center.x]) this.drawSigil(c.x, c.y, ar ? ar.color : '#c8a050', !!ar?.sealed, !!ar?.engaged, ar ? this.time - (w.time - ar.engagedAt) : -99);
+      if (ar?.sealed) {
+        lights.push({ x: c.x, y: c.y, r: ar.engaged ? 6 : 4, a: ar.engaged ? 0.55 : 0.3 });
+        for (const g of ar.gates) {
+          if (!a.explored[g.y * l.w + g.x]) continue;
+          add(g.x + g.y + 1, () => this.drawVeil(g.x, g.y, g.out, ar.color, ar.engaged));
+          lights.push({ x: g.x + 0.5, y: g.y + 0.5, r: 2.6, a: 0.7 });
+        }
+      }
+    }
+
     // Walls, trees and blocking props.
     const pScreen = cam.toScreen(p.x, p.y);
     for (let y = Math.max(0, b.y0); y <= Math.min(l.h - 1, b.y1); y++)
@@ -261,12 +277,14 @@ export class Renderer {
       if (!near(o.x, o.y)) continue;
       add(o.x + o.y, () => {
         if (o.kind === 'chest' && o.hoard) this.drawHoard(o.x, o.y, o.used);
-        if (o.kind === 'chest') this.drawChest(o.x, o.y, o.used, false);
+        if (o.trophy) this.drawTrophy(o.x, o.y, o.used);
+        else if (o.kind === 'chest') this.drawChest(o.x, o.y, o.used, false);
         else if (o.kind === 'barrel') this.drawBarrel(o.x, o.y, o.used);
         else if (o.kind === 'brazier') this.drawBrazier(o.x, o.y, o.used);
         else this.drawShrine(o.x, o.y, o.used, o.shrine!);
       });
       if (o.kind === 'shrine' && !o.used) lights.push({ x: o.x, y: o.y, r: 2.5, a: 0.5 });
+      if (o.trophy && !o.used) lights.push({ x: o.x, y: o.y, r: 3.5, a: 0.8 });
       if (o.kind === 'brazier' && o.used) lights.push({ x: o.x, y: o.y, r: BRAZIER_RADIUS + 1.5, a: 0.9 });
     }
 
@@ -354,6 +372,14 @@ export class Renderer {
     for (const n of a.npcs) {
       const s = cam.toScreen(n.x, n.y);
       this.text(n.name, s.x, s.y - 62 * z, '#e8c860', 12);
+    }
+    if (a.arena?.sealed && !a.arena.engaged && hall) {
+      for (const d of hall.doors) {
+        const mid = d.tiles[Math.floor((d.tiles.length - 1) / 2)];
+        if (!a.explored[mid.y * l.w + mid.x] || !near(mid.x, mid.y, visR + 2)) continue;
+        const s = cam.toScreen(d.tiles.reduce((n, t) => n + t.x, 0) / d.tiles.length + 0.5, d.tiles.reduce((n, t) => n + t.y, 0) / d.tiles.length + 0.5);
+        this.text(`Hall of ${a.arena.name.replace(/^The /, 'the ')}`, s.x, s.y - 64 * z, lighten(a.arena.color, 0.65), 12);
+      }
     }
     if (l.spots.forge) {
       const s = cam.toScreen(l.spots.forge.x + 0.5, l.spots.forge.y + 0.5);
@@ -1664,6 +1690,189 @@ export class Renderer {
   }
 
   /** A heap of coin under one of the Brass Wyrm's chests. Less of it once it has been robbed. */
+  /**
+   * The mark on the floor of a boss's hall: two rings and an eight-pointed star, drawn flat on the ground. It smoulders
+   * while the boss waits, burns while the fight is on (flaring as the veil closes), and is a dull trace once the boss is dead.
+   */
+  private drawSigil(x: number, y: number, color: string, sealed: boolean, engaged: boolean, since: number) {
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    const s = this.cam.toScreen(x, y);
+    const t = this.time;
+    const flare = engaged ? Math.max(0, 1 - (t - since) / 1.4) : 0;
+    const alpha = !sealed ? 0.16 : engaged ? 0.5 + 0.12 * Math.sin(t * 3) + 0.4 * flare : 0.24 + 0.08 * Math.sin(t * 1.6);
+    // A circle of r tiles on the ground is an ellipse this wide and half as tall on screen.
+    const k = Math.SQRT2 * (TILE_W / 2) * z;
+    const pt = (r: number, ang: number) => ({ x: s.x + (Math.cos(ang) - Math.sin(ang)) * r * (TILE_W / 2) * z, y: s.y + (Math.cos(ang) + Math.sin(ang)) * r * (TILE_H / 2) * z });
+    const spin = engaged ? t * 0.25 : 0;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = lighten(color, sealed ? 0.35 : 0.2);
+    ctx.lineJoin = 'round';
+    for (const [r, wdt, al] of [[4.7, 5, 0.35], [4.7, 1.6, 1], [4.2, 1, 0.7], [2.1, 1.4, 0.9]] as const) {
+      ctx.globalAlpha = alpha * al;
+      ctx.lineWidth = wdt * z;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, r * k, (r * k) / 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // The star: every third point of eight, joined, so two squares cross.
+    ctx.globalAlpha = alpha * 0.8;
+    ctx.lineWidth = 1.3 * z;
+    ctx.beginPath();
+    for (let i = 0; i <= 8; i++) {
+      const q = pt(4.2, spin + (i * 3 * Math.PI) / 4);
+      if (i) ctx.lineTo(q.x, q.y);
+      else ctx.moveTo(q.x, q.y);
+    }
+    ctx.stroke();
+    // Ticks round the rim, like the hours on a dial.
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 2 * z;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const ang = -spin * 2 + (i * Math.PI) / 8;
+      const q0 = pt(4.7, ang);
+      const q1 = pt(i % 2 ? 4.95 : 5.25, ang);
+      ctx.moveTo(q0.x, q0.y);
+      ctx.lineTo(q1.x, q1.y);
+    }
+    ctx.stroke();
+    if (sealed) {
+      const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 2.1 * k);
+      g.addColorStop(0, lighten(color, 0.3));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = alpha * 0.35;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, 2.1 * k, (2.1 * k) / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** One doorway tile of the veil over a boss's hall: a curtain of light across the door, brighter once it has shut behind the hero. */
+  private drawVeil(x: number, y: number, out: { x: number; y: number }, color: string, engaged: boolean) {
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    const t = this.time;
+    // The curtain hangs across the tile, square to the way through it.
+    const a = out.x ? this.cam.toScreen(x + 0.5, y) : this.cam.toScreen(x, y + 0.5);
+    const b = out.x ? this.cam.toScreen(x + 0.5, y + 1) : this.cam.toScreen(x + 1, y + 0.5);
+    const H = WALL_H * z * 1.15;
+    const hi = lighten(color, 0.55);
+    const lo = lighten(color, 0.15);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(0, Math.max(a.y, b.y), 0, Math.min(a.y, b.y) - H);
+    g.addColorStop(0, hi);
+    g.addColorStop(0.35, lo);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.globalAlpha = (engaged ? 0.8 : 0.6) + 0.1 * Math.sin(t * 4 + x + y);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(b.x, b.y - H);
+    ctx.lineTo(a.x, a.y - H);
+    ctx.closePath();
+    ctx.fill();
+    // Strands that waver as they rise.
+    ctx.strokeStyle = hi;
+    ctx.lineWidth = 1.5 * z;
+    for (let i = 0; i < 4; i++) {
+      const f = (i + 0.5) / 4;
+      const bx = a.x + (b.x - a.x) * f;
+      const by = a.y + (b.y - a.y) * f;
+      const ph = t * (2.2 + i * 0.3) + i * 1.9 + x * 0.7 + y * 1.3;
+      ctx.globalAlpha = 0.35 + 0.3 * Math.sin(ph * 1.3);
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.bezierCurveTo(bx + Math.sin(ph) * 5 * z, by - H * 0.35, bx - Math.sin(ph + 1) * 5 * z, by - H * 0.65, bx + Math.sin(ph + 2) * 3 * z, by - H * (0.8 + 0.15 * Math.sin(ph * 0.7)));
+      ctx.stroke();
+    }
+    // Motes climbing out of it.
+    ctx.fillStyle = hi;
+    for (let i = 0; i < 3; i++) {
+      const u = (t * (0.5 + i * 0.13) + tileHash(x, y, i)) % 1;
+      const f = tileHash(x, y, i + 9);
+      ctx.globalAlpha = 0.9 * (1 - u);
+      ctx.fillRect(a.x + (b.x - a.x) * f - z, a.y + (b.y - a.y) * f - u * H * 1.1, 2 * z, 2 * z);
+    }
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = 2.2 * z;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** What a boss leaves behind: a strongbox bound in gold, lit from inside until it is opened. */
+  private drawTrophy(x: number, y: number, open: boolean) {
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    const s = this.cam.toScreen(x, y);
+    const w = 21 * z;
+    const h = 14 * z;
+    if (!open) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const pulse = 0.5 + 0.2 * Math.sin(this.time * 3);
+      const g = ctx.createRadialGradient(s.x, s.y - h, 0, s.x, s.y - h, 46 * z);
+      g.addColorStop(0, `rgba(255,214,110,${0.55 * pulse})`);
+      g.addColorStop(1, 'rgba(255,170,40,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y - h, 46 * z, 0, Math.PI * 2);
+      ctx.fill();
+      // A shaft of light standing on the lid, so it can be found across the hall.
+      const beam = ctx.createLinearGradient(0, s.y - h * 2, 0, s.y - 120 * z);
+      beam.addColorStop(0, `rgba(255,220,130,${0.4 * pulse})`);
+      beam.addColorStop(1, 'rgba(255,220,130,0)');
+      ctx.fillStyle = beam;
+      ctx.fillRect(s.x - 5 * z, s.y - 120 * z, 10 * z, 120 * z - h * 2);
+      ctx.restore();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(s.x, s.y, w * 1.15, h * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4a2c14';
+    ctx.fillRect(s.x - w, s.y - h * 1.6, w * 2, h * 1.6);
+    ctx.fillStyle = '#6a4220';
+    ctx.fillRect(s.x - w, s.y - h * 1.6, w * 2, h * 0.5);
+    // Gold bands, corners and lock.
+    ctx.fillStyle = '#e0b040';
+    ctx.fillRect(s.x - w, s.y - h * 1.6, w * 2, 2.5 * z);
+    ctx.fillRect(s.x - w, s.y - 2.5 * z, w * 2, 2.5 * z);
+    for (const dx of [-w, -w * 0.45, w * 0.45 - 3 * z, w - 3 * z]) ctx.fillRect(s.x + dx, s.y - h * 1.6, 3 * z, h * 1.6);
+    ctx.fillStyle = '#ffe08a';
+    ctx.fillRect(s.x - 3 * z, s.y - h * 1.25, 6 * z, 7 * z);
+    if (open) {
+      ctx.fillStyle = '#140c06';
+      ctx.fillRect(s.x - w, s.y - h * 2.7, w * 2, h * 1.1);
+      ctx.fillStyle = '#e0b040';
+      ctx.fillRect(s.x - w, s.y - h * 2.7, w * 2, 2.5 * z);
+    } else {
+      ctx.fillStyle = '#7a4c24';
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y - h * 1.6, w, h * 0.75, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.strokeStyle = '#e0b040';
+      ctx.lineWidth = 2.5 * z;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y - h * 1.6, w, h * 0.75, 0, Math.PI, 0);
+      ctx.stroke();
+      for (const dx of [-w * 0.45, w * 0.45]) {
+        ctx.beginPath();
+        ctx.moveTo(s.x + dx, s.y - h * 1.6);
+        ctx.lineTo(s.x + dx, s.y - h * 1.6 - h * 0.75 * Math.sqrt(1 - 0.45 * 0.45));
+        ctx.stroke();
+      }
+    }
+  }
+
   private drawHoard(x: number, y: number, robbed: boolean) {
     const ctx = this.ctx;
     const z = this.cam.zoom;
@@ -2336,15 +2545,17 @@ export class Renderer {
     let c = this.mapCache.get(a);
     const S = 6;
     // Only what has been explored is drawn, so the map changes only when more is.
-    if (c && c.rev === a.exploredRev) return { ...c, S };
+    const sealed = !!a.arena?.sealed;
+    if (c && c.rev === a.exploredRev && c.sealed === sealed) return { ...c, S };
     if (!c) {
       const canvas = document.createElement('canvas');
       canvas.width = (l.w + l.h) * (S / 2) + S;
       canvas.height = (l.w + l.h) * (S / 4) + S;
-      c = { canvas, rev: -1, ox: l.h * (S / 2), oy: 0 };
+      c = { canvas, rev: -1, sealed, ox: l.h * (S / 2), oy: 0 };
       this.mapCache.set(a, c);
     }
     c.rev = a.exploredRev;
+    c.sealed = sealed;
     const ctx = c.canvas.getContext('2d')!;
     ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
     const town = !!a.def.town;
@@ -2358,6 +2569,10 @@ export class Renderer {
         if (l.tiles[i] === FLOOR) {
           ctx.fillStyle = 'rgba(200,190,160,0.10)';
           ctx.fillRect(px - S / 4, py, S / 2, S / 2);
+        } else if (l.tiles[i] === GATE) {
+          // The veil over a boss's door, in the boss's colour.
+          ctx.fillStyle = lighten(a.arena?.color ?? '#c04020', 0.4);
+          ctx.fillRect(px - S / 2, py - 1, S, S / 2 + 2);
         } else if (touchesFloor(l, x, y)) {
           ctx.fillStyle = 'rgba(220,210,180,0.85)';
           ctx.fillRect(px - S / 4, py, S / 2, S / 2);

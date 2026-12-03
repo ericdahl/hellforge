@@ -129,7 +129,8 @@ export function depthDef(depth: number, rng: Rng): AreaDef {
     afflictions: rng.shuffle(AFFLICTIONS.slice()).slice(0, afflictionCount(depth)),
     superUnique: boss ? DEPTH_BOSSES[(depth / DEPTH_STRIDE - 1) % DEPTH_BOSSES.length] : undefined,
     spec: {
-      gen: lay.gen, w: size, h: size, theme: lay.theme, density: 0.4, bossLair: lay.gen === 'rooms',
+      // A floor of rooms is rolled a little larger than its size, to make room for the warden's hall.
+      gen: lay.gen, w: size + (lay.gen === 'rooms' ? 8 : 0), h: size + (lay.gen === 'rooms' ? 8 : 0), theme: lay.theme, density: 0.4, bossLair: lay.gen === 'rooms',
       links: [
         { to: DEPTHS_TOWN, label: 'Climb out to Emberwatch Ruins', kind: 'up' },
         { to: depthId(depth + 1), label: `Descend to Depth ${depth + 1}`, kind: 'down' },

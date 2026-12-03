@@ -144,6 +144,7 @@ describe('respec in the world', () => {
     expect(respecsLeft(w.char)).toBe(0);
     const boss = w.area.monsters.find((m) => m.superId === 'unlit')!;
     w.player.invuln = 999;
+    w.enterHall();
     w.damageMonster(boss, elemDamage('phys', boss.maxLife * 50));
     run(w, 0.2);
     expect(respecsLeft(w.char)).toBe(1);

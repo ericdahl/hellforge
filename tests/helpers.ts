@@ -1,5 +1,6 @@
 import { createCharacter } from '../src/game/character';
 import type { ClassId } from '../src/game/items';
+import { FLOOR, GATE, floodDistances, type Level } from '../src/game/map';
 import { World } from '../src/game/world';
 
 export function makeWorld(classId: ClassId = 'reaver', seed = 1234) {
@@ -15,7 +16,7 @@ export function run(w: World, seconds: number, each?: () => void) {
 
 /** Puts the player on a floor tile right next to a live monster in the current area. */
 export function nextToMonster(w: World) {
-  const m = w.area.monsters.find((x) => !x.dead && !x.superId)!;
+  const m = w.area.monsters.find((x) => !x.dead && !x.superId && !x.calm)!;
   w.player.x = m.x;
   w.player.y = m.y;
   // Step off the monster onto a walkable neighbour.
@@ -30,4 +31,9 @@ export function nextToMonster(w: World) {
   }
   w.player.invuln = 0;
   return m;
+}
+
+/** Walking distances from a tile as they are once every boss's veil is down: a sealed hall is still part of its level. */
+export function floodOpen(l: Level, x: number, y: number) {
+  return floodDistances({ ...l, tiles: l.tiles.map((t) => (t === GATE ? FLOOR : t)) }, x, y);
 }

@@ -3,7 +3,7 @@ import { POTION_POOLS, potionCount, potionSummary, potionTiers, type Character, 
 import { MOD_LABEL } from '../game/monsters';
 import { SKILL_BY_ID } from '../game/skills';
 import { STORIES, type StoryBeat } from '../game/story';
-import { DODGE_COOLDOWN, HEAT_MAX, HEAT_SLAG, HEAT_VENT, SPREE_TIERS, SPREE_WINDOW, World, type Interactable } from '../game/world';
+import { DODGE_COOLDOWN, HEAT_MAX, HEAT_SLAG, HEAT_VENT, lighten, SPREE_TIERS, SPREE_WINDOW, World, type Interactable, type Monster } from '../game/world';
 import { baseIconUrl, skillIconUrl } from '../render/icons';
 import { Renderer } from '../render/renderer';
 import { Audio } from './audio';
@@ -56,6 +56,8 @@ export class Game implements PanelHost {
   private hudCache: Record<string, string> = {};
   private paused = false;
   private storyOpen = false;
+  /** A boss's name that arrived while a story beat was up, shown when the beat is dismissed. */
+  private heldAnnounce: { text: string; sub?: string; color: string } | null = null;
   private onExit: () => void;
   /** The `?fps` overlay, refreshed a few times a second. */
   private fpsEl: HTMLElement | null = null;
@@ -301,7 +303,9 @@ export class Game implements PanelHost {
           this.renderer.flash(e.color, e.a);
           break;
         case 'announce':
-          this.announce(e.text, e.sub, e.color);
+          // A boss's name waits for any story beat in front of it to be read.
+          if (e.boss && this.storyOpen) this.heldAnnounce = e;
+          else this.announce(e.text, e.sub, e.color, e.boss);
           break;
         case 'quest':
           this.save();
@@ -381,12 +385,18 @@ export class Game implements PanelHost {
       h('div', { class: 'heat-txt' }));
     const ctxBtn = h('button', { class: 'ctxbtn hidden', onpointerdown: (e: Event) => e.stopPropagation(), onclick: (e: Event) => { e.stopPropagation(); this.useContext(); } });
     const target = h('div', { class: 'target hidden' }, h('div', { class: 'tname' }), h('div', { class: 'tbar' }, h('div', { class: 'tfill' })), h('div', { class: 'tmods' }));
+    // A boss's life, across the top of the screen for as long as the fight lasts, with a mark where each phase begins.
+    const bossBar = h('div', { class: 'bossbar hidden', role: 'meter', 'aria-label': 'Boss life' },
+      h('div', { class: 'bname' }),
+      h('div', { class: 'bbar' }, h('div', { class: 'bfill' }), h('div', { class: 'bticks' })),
+      h('div', { class: 'bmods' }));
     const msgs = h('div', { class: 'msgs' });
     const xp = h('div', { class: 'xpbar' }, h('div', { class: 'xpfill' }));
     const hud = h(
       'div',
       { class: `hud ${isTouch() ? 'touch' : 'mouse'}` },
       target,
+      bossBar,
       msgs,
       h('div', { class: 'topbtns' }, btn('map', '◈', 'Automap (Tab)', () => this.toggleMap()), btn('menu', '≡', 'Menu (Esc)', () => this.open('menu'))),
       h('div', { class: 'area-name' }),
@@ -429,6 +439,7 @@ export class Game implements PanelHost {
     const q = (s: string) => hud.querySelector(s) as HTMLElement;
     this.hud = {
       root: hud, target, tname: q('.tname'), tfill: q('.tfill'), tmods: q('.tmods'), msgs, xp: q('.xpfill'),
+      boss: bossBar, bname: q('.bname'), bfill: q('.bfill'), bticks: q('.bticks'), bmods: q('.bmods'),
       life: q('.orb.life'), mana: q('.orb.mana'), belt, skills, ctx: ctxBtn, area: q('.area-name'), joy: q('.joy'), knob: q('.joy-knob'),
       tp: q('.hb-tp'), skillsBtn: q('.hb-skills'), charBtn: q('.hb-char'),
       dodge, spree, spreeN: q('.spree-n'), spreeT: q('.spree-t'), spreeFill: q('.spree-fill'), buffs,
@@ -520,20 +531,47 @@ export class Game implements PanelHost {
     this.setText('tp', H.tp, `◎${c.tpCharges}`);
     H.skillsBtn.classList.toggle('badge', c.skillPoints > 0);
     H.charBtn.classList.toggle('badge', c.statPoints > 0);
-    // Target bar
-    const m = w.focusMonster() ?? (this.renderer.hoverId >= 0 ? w.area.monsters.find((x) => x.id === this.renderer.hoverId && !x.dead) ?? null : null);
+    // What a monster is, for the line under its life bar.
+    const modsOf = (m: Monster) => {
+      const mods = [...m.mods.map((x) => MOD_LABEL[x])];
+      if (m.def.undead) mods.unshift('Undead');
+      if (m.def.rises && !m.rose) mods.push('Rises Again');
+      if (m.def.support) mods.push('Wards Allies');
+      for (const [k, n] of [['fire', 'Fire'], ['cold', 'Cold'], ['light', 'Lightning'], ['poison', 'Poison'], ['phys', 'Physical']] as const) if (m.res[k] >= 100) mods.push(`Immune to ${n}`);
+      return mods;
+    };
+    // Boss bar
+    const boss = w.boss;
+    if (this.hudCache.boss !== String(boss?.id ?? '')) {
+      this.hudCache.boss = String(boss?.id ?? '');
+      H.boss.classList.toggle('hidden', !boss);
+      H.root.classList.toggle('bossfight', !!boss);
+      H.bticks.replaceChildren(...(boss?.def.phases ?? []).map((ph) => h('div', { class: 'btick', style: { left: `${ph.at * 100}%` } })));
+      if (boss) H.boss.style.setProperty('--boss', lighten(boss.def.color, 0.45));
+    }
+    if (boss) {
+      this.setText('bn', H.bname, boss.name);
+      const pct = Math.max(0, (boss.life / boss.maxLife) * 100);
+      H.bfill.style.width = `${pct}%`;
+      H.boss.setAttribute('aria-valuenow', String(Math.round(pct)));
+      // Behind a phylactery, or between phases, nothing gets through: the bar says so.
+      const warded = (boss.wardId !== undefined && w.area.monsters.some((o) => o.id === boss.wardId && !o.dead)) || !!boss.invulnT;
+      if (this.hudCache.bw !== String(warded)) {
+        this.hudCache.bw = String(warded);
+        H.boss.classList.toggle('warded', warded);
+      }
+      this.setText('bm', H.bmods, (boss.wardId !== undefined && warded ? ['Warded: break the phylactery'] : modsOf(boss)).join(' · '));
+    }
+    // Target bar (the boss has its own, so the target bar is for whatever else is being fought)
+    const tm = w.focusMonster() ?? (this.renderer.hoverId >= 0 ? w.area.monsters.find((x) => x.id === this.renderer.hoverId && !x.dead) ?? null : null);
+    const m = tm && tm.id === boss?.id ? null : tm;
     if (m) {
       H.target.classList.remove('hidden');
       const col = m.rarity === 'champion' ? '#7f9cff' : m.rarity === 'unique' || m.rarity === 'boss' ? '#d8b878' : '#e8e2d0';
       this.setText('tn', H.tname, m.name);
       H.tname.style.color = col;
       H.tfill.style.width = `${Math.max(0, (m.life / m.maxLife) * 100)}%`;
-      const mods = [...m.mods.map((x) => MOD_LABEL[x])];
-      if (m.def.undead) mods.unshift('Undead');
-      if (m.def.rises && !m.rose) mods.push('Rises Again');
-      if (m.def.support) mods.push('Wards Allies');
-      for (const [k, n] of [['fire', 'Fire'], ['cold', 'Cold'], ['light', 'Lightning'], ['poison', 'Poison'], ['phys', 'Physical']] as const) if (m.res[k] >= 100) mods.push(`Immune to ${n}`);
-      this.setText('tm', H.tmods, mods.join(' · '));
+      this.setText('tm', H.tmods, modsOf(m).join(' · '));
     } else H.target.classList.add('hidden');
     // Dodge cooldown sweeps round the button.
     const cd = Math.max(0, Math.ceil((w.dodgeCd / DODGE_COOLDOWN) * 20));
@@ -644,11 +682,11 @@ export class Game implements PanelHost {
   }
 
   /** A big line mid-screen for sprees, purges and ambushes. A new one replaces the last. */
-  private announce(text: string, sub: string | undefined, color: string) {
+  private announce(text: string, sub: string | undefined, color: string, boss = false) {
     this.root.querySelectorAll('.announce, .banner').forEach((b) => b.remove());
-    const el = h('div', { class: 'announce', style: { color } }, h('div', { class: 'an-t' }, text), sub ? h('div', { class: 'an-s' }, sub) : null);
+    const el = h('div', { class: boss ? 'announce boss' : 'announce', style: { color } }, h('div', { class: 'an-t' }, text), sub ? h('div', { class: 'an-s' }, sub) : null);
     this.root.append(el);
-    setTimeout(() => el.remove(), 2400);
+    setTimeout(() => el.remove(), boss ? 3400 : 2400);
   }
 
   /** Roll toward the cursor with a mouse; with a joystick, the way it is pushed. */
@@ -788,7 +826,16 @@ export class Game implements PanelHost {
         { class: 'ov-box victory story' },
         h('div', { class: 'ov-title' }, beat.title),
         ...beat.lines.map((line) => h('div', { class: 'ov-sub' }, line)),
-        h('button', { class: 'btn primary', onclick: () => { this.storyOpen = false; this.overlayEl.classList.add('hidden'); } }, 'Continue'),
+        h('button', {
+          class: 'btn primary',
+          onclick: () => {
+            this.storyOpen = false;
+            this.overlayEl.classList.add('hidden');
+            const held = this.heldAnnounce;
+            this.heldAnnounce = null;
+            if (held) this.announce(held.text, held.sub, held.color, true);
+          },
+        }, 'Continue'),
       ),
     );
   }

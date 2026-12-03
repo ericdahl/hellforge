@@ -4,11 +4,11 @@ import {
   afflictionCount, AFFLICTIONS, dailyBetter, dailyDay, DEPTH_BASE_LEVEL, DEPTH_BOSSES, depthCinders, depthDef, depthFortune, depthId, depthOf,
   depthStarts, DEPTHS_TOWN, isBossDepth, isDepthId,
 } from '../src/game/depths';
-import { floodDistances, idx } from '../src/game/map';
+import { idx } from '../src/game/map';
 import { MONSTERS } from '../src/game/monsters';
 import { Rng } from '../src/game/rng';
 import { elemDamage, type World } from '../src/game/world';
-import { makeWorld, run } from './helpers';
+import { floodOpen, makeWorld, run } from './helpers';
 
 /** A hero strong enough to stand in the Underforge, with it open. */
 function deepWorld(seed = 1234) {
@@ -23,6 +23,7 @@ function deepWorld(seed = 1234) {
 
 function slay(w: World, m = w.wardenAlive()!) {
   w.player.invuln = 999;
+  w.enterHall();
   m.shield = 0;
   w.damageMonster(m, elemDamage('phys', m.maxLife * 50));
   return m;
@@ -111,7 +112,7 @@ describe('descending', () => {
       expect(w.act).toBe(3);
       expect(w.homeTown).toBe(DEPTHS_TOWN);
       const l = w.area.level;
-      const dist = floodDistances(l, Math.floor(w.player.x), Math.floor(w.player.y));
+      const dist = floodOpen(l, Math.floor(w.player.x), Math.floor(w.player.y));
       const stairs = l.exits[downStairs(w)];
       expect(dist[idx(l, stairs.x, stairs.y)], `seed ${seed}`).toBeGreaterThan(0);
       const warden = w.wardenAlive()!;

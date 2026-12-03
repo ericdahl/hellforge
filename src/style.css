@@ -121,6 +121,40 @@ button {
 .tfill { height: 100%; background: linear-gradient(#c02a1a, #6a0e08); width: 100%; transition: width 0.1s; }
 .tmods { font-size: 11px; color: #b8a888; margin-top: 2px; }
 
+/* A boss's life bar: wider than the target bar and in the boss's own colour, with a notch where each phase begins. */
+.hud .bossbar { pointer-events: none; }
+.bossbar {
+  --boss: #ff7a5a;
+  position: absolute;
+  top: calc(6px + var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, 56vw);
+  text-align: center;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000;
+  animation: bossbar-in 0.5s ease-out;
+}
+.bname { font-size: 15px; font-weight: bold; letter-spacing: 0.08em; color: var(--boss); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bbar {
+  position: relative;
+  height: 12px;
+  margin-top: 3px;
+  background: rgba(24, 4, 4, 0.85);
+  border: 1px solid #a88a50;
+  box-shadow: 0 0 0 1px #000, 0 0 10px rgba(0, 0, 0, 0.7);
+}
+.bfill { height: 100%; width: 100%; background: linear-gradient(#e0402a, #7a120a); transition: width 0.15s; }
+.bossbar.warded .bfill { background: linear-gradient(#8ac8ff, #2a5a9a); }
+.bticks { position: absolute; inset: 0; }
+.btick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #e8c860; box-shadow: 0 0 2px #000; }
+.bmods { font-size: 11px; color: #b8a888; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes bossbar-in {
+  0% { opacity: 0; transform: translateX(-50%) scaleX(0.3); }
+  100% { opacity: 1; transform: translateX(-50%) scaleX(1); }
+}
+/* Whatever else is targeted during a boss fight goes under the boss's bar. */
+.hud.bossfight .target { top: calc(54px + var(--safe-t)); }
+
 .area-name {
   position: absolute;
   top: calc(6px + var(--safe-t));
@@ -439,6 +473,17 @@ button {
   text-shadow: 0 2px 6px #000, 0 0 22px currentColor;
   animation: announce 2.4s ease-out forwards;
 }
+/* A boss's name: held longer, with a rule under it, and allowed to wrap on a narrow screen. */
+.announce.boss { animation: announce-boss 3.4s ease-out forwards; white-space: normal; width: 94vw; }
+.announce.boss .an-t { letter-spacing: 0.16em; }
+.announce.boss .an-t::after { content: ''; display: block; height: 2px; width: min(360px, 70vw); margin: 6px auto 5px; background: linear-gradient(90deg, transparent, currentColor, transparent); }
+.announce.boss .an-s { font-size: clamp(13px, 2.6vw, 18px); font-style: italic; letter-spacing: 0.1em; }
+@keyframes announce-boss {
+  0% { opacity: 0; transform: translateX(-50%) scale(1.5); letter-spacing: 0.3em; }
+  12% { opacity: 1; transform: translateX(-50%) scale(1); }
+  80% { opacity: 1; transform: translateX(-50%) scale(1.02); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.05) translateY(-10px); }
+}
 .an-t { font-size: clamp(22px, min(6vw, 9vh), 44px); font-weight: bold; letter-spacing: 0.1em; text-transform: uppercase; }
 .an-s { font-size: clamp(12px, 2.4vw, 16px); color: #e8e2d0; letter-spacing: 0.06em; text-shadow: 0 1px 3px #000; }
 @keyframes announce {
@@ -728,6 +773,22 @@ button {
   .touch .skillbar { bottom: calc(var(--orb) + 64px + var(--safe-b)); }
   .touch .ctxbtn { bottom: calc(var(--orb) + 80px + var(--safe-b)); }
   .touch .dbtn { bottom: calc(var(--orb) + 134px + var(--safe-b)); }
+  /* Upright there is no room in the middle of the top edge: the boss's bar goes under the area's name, beside the map. */
+  .bossbar {
+    top: calc(26px + var(--safe-t));
+    left: calc(10px + var(--safe-l));
+    width: calc(70vw - 28px - var(--safe-l));
+    transform: none;
+    transform-origin: left center;
+    text-align: left;
+    animation-name: bossbar-in-left;
+  }
+  .hud.bossfight .target { top: calc(78px + var(--safe-t)); }
+  .hud.bossfight .msgs { top: calc(74px + var(--safe-t)); }
+}
+@keyframes bossbar-in-left {
+  0% { opacity: 0; transform: scaleX(0.3); }
+  100% { opacity: 1; transform: scaleX(1); }
 }
 
 .banner {
