@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.35.0',
+    date: '2026-12-03',
+    notes: [
+      'Every boss hall now has its own floor, so you can tell whose room it is from the door. The Drowned Bishop and Warden Krell keep cracked flagstones and a faded red carpet from the door to the middle. Vhorza\'s hall and the forges of the Ember Road have glowing cracks running out from a scorched ring. Skarn and Old Corvin have sand drifted into the corners and a dry channel across the floor. The Frostwright has frost creeping in from the walls and a frozen pool in the middle. Vizier Ohm-Tet\'s tomb is hung with old webs and egg sacs.',
+      'The painting is only on the floor. Nothing on it gets in your way or hurts you, and it costs nothing extra to draw on a phone.',
+      'Underforge floors built of rooms paint their wardens\' halls the same way, to match the kind of floor they are.',
+    ],
+  },
+  {
     version: '0.34.0',
     date: '2026-12-03',
     notes: [
