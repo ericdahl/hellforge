@@ -423,6 +423,23 @@ export interface ArenaState {
 /** How close to the middle of a veiled doorway the hero is walked, in tiles: as near as a body gets to a wall. */
 const VEIL_REACH = 0.85;
 
+/** A body of radius r at (x, y) stands only on floor: every tile under its box. A veil counts as a wall. */
+function fits(l: Level, x: number, y: number, r: number): boolean {
+  // No wider than a tile, its four corners are on every tile it covers.
+  if (r <= 0.5) return isWalkable(l, x - r, y - r) && isWalkable(l, x + r, y - r) && isWalkable(l, x - r, y + r) && isWalkable(l, x + r, y + r);
+  // Wider, a pillar could stand between them.
+  const x1 = Math.floor(x + r);
+  const y1 = Math.floor(y + r);
+  for (let ty = Math.floor(y - r); ty <= y1; ty++) for (let tx = Math.floor(x - r); tx <= x1; tx++) if (!isWalkable(l, tx, ty)) return false;
+  return true;
+}
+
+/** The ways a body stuck in a wall is tried out of it, a tenth of a tile at a time: straight, then diagonally. */
+const UNSTICK_DIRS: readonly (readonly [number, number])[] = [
+  [1, 0], [-1, 0], [0, 1], [0, -1],
+  [Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2], [-Math.SQRT1_2, -Math.SQRT1_2],
+];
+
 function inRect(r: Rect, e: { x: number; y: number }) {
   return e.x >= r.x && e.y >= r.y && e.x < r.x + r.w && e.y < r.y + r.h;
 }
@@ -822,8 +839,7 @@ export class World {
       if (!g) return;
       this.fx({ kind: 'teleport', x: p.x, y: p.y, dur: 0.4 });
       const to = nearestFloor(a.level, { x: g.x - g.out.x * 2, y: g.y - g.out.y * 2 }, (x, y) => !inRect(ar.rect, { x, y }));
-      p.x = to.x + 0.5;
-      p.y = to.y + 0.5;
+      this.placeEntity(p, to.x + 0.5, to.y + 0.5, 0.3);
       p.path = [];
       p.intent = null;
       p.action = null;
@@ -843,8 +859,7 @@ export class World {
       if (!inRect(ar.rect, p)) {
         const g = ar.gates[0];
         const to = nearestFloor(a.level, g ? { x: g.x - g.out.x * 2, y: g.y - g.out.y * 2 } : ar.center, (x, y) => !inRect(ar.rect, { x, y }));
-        p.x = to.x + 0.5;
-        p.y = to.y + 0.5;
+        this.placeEntity(p, to.x + 0.5, to.y + 0.5, 0.3);
         p.path = [];
         p.intent = null;
         p.action = null;
@@ -870,8 +885,7 @@ export class World {
     for (const mi of this.minions) {
       if (mi.dead || mi.fixed || inRect(ar.rect, mi)) continue;
       const s = nearestFloor(a.level, { x: p.x + this.rng.range(-1.6, 1.6), y: p.y + this.rng.range(-1.6, 1.6) }, (x, y) => !inRect(ar.rect, { x, y }));
-      mi.x = s.x + 0.5;
-      mi.y = s.y + 0.5;
+      this.placeEntity(mi, s.x + 0.5, s.y + 0.5, mi.def.radius);
       mi.foe = undefined;
       mi.action = null;
       this.fx({ kind: 'raise', x: mi.x, y: mi.y, dur: 0.5 });
@@ -905,7 +919,7 @@ export class World {
       m.sub = undefined;
       m.subStrike = undefined;
       m.knock = { x: 0, y: 0 };
-      if (inRect(ar.rect, { x: m.homeX, y: m.homeY })) (m.x = m.homeX), (m.y = m.homeY);
+      if (inRect(ar.rect, { x: m.homeX, y: m.homeY })) this.placeEntity(m, m.homeX, m.homeY, m.def.radius);
       this.introduced.delete(m.id);
     }
     a.rings.length = 0;
@@ -1446,8 +1460,7 @@ export class World {
       pos = this.arrivalNear(l, l.start);
     }
     const p = this.player;
-    p.x = Math.floor(pos.x) + 0.5;
-    p.y = Math.floor(pos.y) + 0.5;
+    this.placeEntity(p, Math.floor(pos.x) + 0.5, Math.floor(pos.y) + 0.5, 0.3);
     p.path = [];
     p.intent = null;
     p.action = null;
@@ -1637,8 +1650,7 @@ export class World {
     if (veil && !p.path.length) p.path = [veil];
     p.pathT = 0.4;
     // Final step goes to the exact point when the hero fits there: a body's width into a wall, there would be no walking out.
-    const fits = isWalkable(l, x - 0.3, y - 0.3) && isWalkable(l, x + 0.3, y - 0.3) && isWalkable(l, x - 0.3, y + 0.3) && isWalkable(l, x + 0.3, y + 0.3);
-    if (fits && p.path.length && Math.floor(x) === Math.floor(p.path[p.path.length - 1].x - 0.5) && Math.floor(y) === Math.floor(p.path[p.path.length - 1].y - 0.5)) {
+    if (fits(l, x, y, 0.3) && p.path.length && Math.floor(x) === Math.floor(p.path[p.path.length - 1].x - 0.5) && Math.floor(y) === Math.floor(p.path[p.path.length - 1].y - 0.5)) {
       p.path[p.path.length - 1] = { x, y };
     }
   }
@@ -2442,8 +2454,7 @@ export class World {
     const d = Math.hypot(dx, dy);
     const stepLen = speed * dt;
     if (d <= stepLen) {
-      p.x = next.x;
-      p.y = next.y;
+      this.placeEntity(p, next.x, next.y, 0.3);
       p.path.shift();
     } else {
       this.moveEntity(p, (dx / d) * stepLen, (dy / d) * stepLen, 0.3);
@@ -2606,6 +2617,8 @@ export class World {
       p.y = act.fromY! + (act.y - act.fromY!) * k;
       if (k >= 1) {
         p.action = null;
+        // Only the middle of the landing spot is sure to be floor.
+        this.unstick(p, 0.3);
         const pr = def.params(lvl);
         this.fx({ kind: 'slam', x: p.x, y: p.y, dur: 0.5, r: pr.radius });
         this.emit({ type: 'shake', amount: 6 });
@@ -2923,8 +2936,7 @@ export class World {
         }
         if (dest) {
           this.fx({ kind: 'teleport', x: p.x, y: p.y, dur: 0.4 });
-          p.x = dest.x;
-          p.y = dest.y;
+          this.placeEntity(p, dest.x, dest.y, 0.3);
           this.fx({ kind: 'teleport', x: p.x, y: p.y, dur: 0.4 });
           this.sound('portal');
         }
@@ -4795,8 +4807,7 @@ export class World {
     const p = this.player;
     const ang = this.rng.range(0, TAU);
     const s = nearestFloor(this.area.level, { x: p.x + Math.cos(ang) * 1.2, y: p.y + Math.sin(ang) * 1.2 });
-    mi.x = s.x + 0.5;
-    mi.y = s.y + 0.5;
+    this.placeEntity(mi, s.x + 0.5, s.y + 0.5, mi.def.radius);
     mi.foe = undefined;
     mi.action = null;
     mi.knock = { x: 0, y: 0 };
@@ -5446,8 +5457,7 @@ export class World {
         const to = { x: tgt.x + Math.cos(ang) * 1.4, y: tgt.y + Math.sin(ang) * 1.4 };
         if (isWalkable(l, to.x, to.y) && lineOfSight(l, to, tgt)) {
           this.fx({ kind: 'teleport', x: m.x, y: m.y, dur: 0.4 });
-          m.x = to.x;
-          m.y = to.y;
+          this.placeEntity(m, to.x, to.y, m.def.radius);
           this.fx({ kind: 'teleport', x: m.x, y: m.y, dur: 0.4 });
           this.sound('portal');
           // A beat to react before it swings.
@@ -5517,12 +5527,46 @@ export class World {
   /** Axis-separated movement against walls. Returns false if fully blocked. */
   moveEntity(e: { x: number; y: number }, dx: number, dy: number, r: number): boolean {
     const l = this.area.level;
-    const free = (x: number, y: number) =>
-      isWalkable(l, x - r, y - r) && isWalkable(l, x + r, y - r) && isWalkable(l, x - r, y + r) && isWalkable(l, x + r, y + r);
     let moved = false;
-    if (dx && free(e.x + dx, e.y)) (e.x += dx), (moved = true);
-    if (dy && free(e.x, e.y + dy)) (e.y += dy), (moved = true);
-    return moved;
+    if (dx && fits(l, e.x + dx, e.y, r)) (e.x += dx), (moved = true);
+    if (dy && fits(l, e.x, e.y + dy, r)) (e.y += dy), (moved = true);
+    if (moved) return true;
+    // A step only lands where the body fits, so only a blocked one can be a body caught in a wall, unable to step anywhere.
+    if (!this.unstick(e, r)) return false;
+    if (dx && fits(l, e.x + dx, e.y, r)) e.x += dx;
+    if (dy && fits(l, e.x, e.y + dy, r)) e.y += dy;
+    return true;
+  }
+
+  /**
+   * A body overlapping a wall or a veil can't take a single step: every spot it could step to overlaps too. Pushes it to
+   * the nearest spot no more than a tile away where it fits, and never past a wall. True if it moved.
+   */
+  private unstick(e: { x: number; y: number }, r: number): boolean {
+    const l = this.area.level;
+    if (fits(l, e.x, e.y, r)) return false;
+    // With its middle in the open, only spots in plain sight of it: a push never carries a body through a wall.
+    const open = isWalkable(l, e.x, e.y);
+    for (let i = 1; i <= 10; i++) {
+      const d = i / 10;
+      for (const [ux, uy] of UNSTICK_DIRS) {
+        const x = e.x + ux * d;
+        const y = e.y + uy * d;
+        if (fits(l, x, y, r) && (!open || lineOfSight(l, e, { x, y }))) {
+          e.x = x;
+          e.y = y;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** Puts a body down somewhere other than by walking (a blink, a landing, a door), out of any wall it would overlap. */
+  private placeEntity(e: { x: number; y: number }, x: number, y: number, r: number) {
+    e.x = x;
+    e.y = y;
+    this.unstick(e, r);
   }
 
   // ---------------------------------------------------------------- queries for the UI
