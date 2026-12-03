@@ -825,6 +825,8 @@ button {
 .victory .ov-title { color: #f0c860; text-shadow: 0 0 20px #a60, 0 2px 4px #000; }
 .ov-sub { color: #d8c8a8; font-size: 15px; }
 .ov-box.story { max-height: 92vh; overflow-y: auto; padding: 0 16px; }
+/* Two ways back after falling in a boss's hall: the same width, and big enough for a thumb. */
+.ov-box.death.hall .btn { min-width: 220px; min-height: 44px; font-size: 15px; }
 
 /* ------------------------------------------------------------------ title menu */
 

@@ -802,14 +802,30 @@ export class Game implements PanelHost {
     this.overlayEl.innerHTML = '';
     this.overlayEl.classList.remove('hidden');
     const hc = c.hardcore;
+    // Fallen in a boss's hall: the portal left at its door can be taken straight away.
+    const hall = hc ? '' : this.world.diedInHall;
+    const sub = hc
+      ? `${c.name} has fallen forever. Hardcore heroes do not return.`
+      : hall
+        ? `${hall} waits. A portal will take you back to the door of the hall. Some of your gold has been lost.`
+        : `You will awaken in ${AREA_BY_ID[this.world.homeTown].name}. Some of your gold has been lost.`;
     this.overlayEl.append(
       h(
         'div',
-        { class: 'ov-box death' },
+        { class: hall ? 'ov-box death hall' : 'ov-box death' },
         h('div', { class: 'ov-title' }, 'You have died'),
-        h('div', { class: 'ov-sub' }, hc ? `${c.name} has fallen forever. Hardcore heroes do not return.` : `You will awaken in ${AREA_BY_ID[this.world.homeTown].name}. Some of your gold has been lost.`),
+        h('div', { class: 'ov-sub' }, sub),
+        hall
+          ? h('button', {
+            class: 'btn primary', onclick: () => {
+              this.overlayEl.classList.add('hidden');
+              this.world.returnToHall();
+              this.save();
+            },
+          }, 'Return to the hall')
+          : null,
         h('button', {
-          class: 'btn primary', onclick: () => {
+          class: hall ? 'btn' : 'btn primary', onclick: () => {
             this.overlayEl.classList.add('hidden');
             if (hc) this.quitToMenu();
             else {

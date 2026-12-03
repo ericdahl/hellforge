@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS } from '../src/game/areas';
+import { xpForLevel } from '../src/game/character';
 import { ARENA_SIZE, FLOOR, GATE, WALL, floodDistances, generateLevel, idx } from '../src/game/map';
 import { Rng } from '../src/game/rng';
 import { BRAZIER_RADIUS, elemDamage, type World } from '../src/game/world';
@@ -213,6 +214,47 @@ describe('falling in a hall', () => {
     expect(ar.engaged).toBe(false);
   });
 
+  it('can be gone back to at once, paying what a respawn costs', () => {
+    const { w, boss, ar, hurt } = fall();
+    run(w, 0.1);
+    const area = w.area.def.id;
+    expect(w.diedInHall).toBe('Vhorza');
+    w.char.gold = 1000;
+    w.char.difficulty = 1;
+    w.char.xp = xpForLevel(w.char.level) + 500;
+    const xp = w.char.xp;
+    w.events.length = 0;
+    expect(w.returnToHall()).toBe(true);
+    expect(w.player.dead).toBe(false);
+    expect(w.player.life).toBe(w.stats.maxLife);
+    expect(w.char.gold).toBe(800);
+    expect(w.char.xp).toBeLessThan(xp);
+    // At the door, outside the hall, with the portal used up and nobody told it is waiting in town.
+    expect(w.area.def.id).toBe(area);
+    expect(inHall(w, w.player)).toBe(false);
+    const g = ar.gates[0];
+    expect(Math.hypot(w.player.x - g.x - 0.5, w.player.y - g.y - 0.5)).toBeLessThan(6);
+    expect(w.portal).toBeNull();
+    expect(w.events.some((e) => e.type === 'msg' && /portal stands open/.test(e.text))).toBe(false);
+    expect(w.diedInHall).toBe('');
+    // The hall waits as it was left: sealed, its boss calm and still wounded.
+    run(w, 0.2);
+    expect(ar.sealed).toBe(true);
+    expect(ar.engaged).toBe(false);
+    expect(boss.calm).toBe(true);
+    expect(boss.life).toBe(hurt);
+  });
+
+  it('is not offered after a death anywhere else', () => {
+    const w = at('hellforge');
+    w.player.invuln = 0;
+    w.damagePlayer(elemDamage('fire', 1e9), { level: 99 });
+    expect(w.player.dead).toBe(true);
+    expect(w.diedInHall).toBe('');
+    expect(w.returnToHall()).toBe(false);
+    expect(w.player.dead).toBe(true);
+  });
+
   it('leaves none for the hardcore, who do not come back', () => {
     const w = at('hellforge');
     w.char.hardcore = true;
@@ -221,6 +263,7 @@ describe('falling in a hall', () => {
     w.damagePlayer(elemDamage('fire', 1e9), { level: 99 });
     expect(w.player.dead).toBe(true);
     expect(w.portal).toBeNull();
+    expect(w.diedInHall).toBe('');
   });
 });
 

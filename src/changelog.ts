@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.32.0',
+    date: '2026-12-03',
+    notes: [
+      'Fall in a boss\'s hall and the death screen now has a Return to the hall button. One press wakes you at the hall\'s door with full life, so there is no long walk back.',
+      'The usual price of dying still applies: you lose the same gold (and experience on higher difficulties) as respawning in town.',
+      'Hardcore deaths, and deaths anywhere else, show the death screen as before.',
+    ],
+  },
+  {
     version: '0.31.0',
     date: '2026-12-03',
     notes: [
