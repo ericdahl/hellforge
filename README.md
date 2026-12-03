@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.33.0 | | Boss mood in the score (96 bpm Phrygian, heavy drone, drums forward) while `world.boss` is set, intensity held at 1; `bossfall` sting when the boss under the bar dies |
 | 0.32.2 | | Bodies on one spot are parted: a monster within 0.05 tiles of the hero is nudged out along a fixed order of directions (east, south, west, north, the first a wall leaves open), and two monsters on the very same point part along an angle fixed by their ids (`separate` in `world.ts`); the monster-from-hero push previously skipped d = 0 and the monster-pair push skipped d² = 0 |
 | 0.32.1 | | `moveEntity` pushes a body that overlaps an unwalkable tile (walls and `GATE` veils) to the nearest spot within a tile where it fits, in eight directions at 0.1-tile steps and only in line of sight of its centre; blinks, leap landings, doorways and minion placement go through `placeEntity`, which does the same; a body wider than a tile (r > 0.5) is checked on every tile under its box, not just its four corners |
 | 0.32.0 | | The death screen after a softcore death in a boss hall gets a **Return to the hall** button (`World.diedInHall`, `World.returnToHall()`: `respawn()` then the town portal's `takePortal()`), with the boss's name in the text; respawn penalties and the hall reset are unchanged |

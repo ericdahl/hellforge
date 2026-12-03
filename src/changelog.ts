@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.33.0',
+    date: '2026-12-03',
+    notes: [
+      'Walking through a boss\'s veil changes the music: a faster, darker theme with a low drone and the drums driving, played at full force for as long as the boss bar shows.',
+      'When the boss falls, a short rising call sounds, and the area\'s own music comes back.',
+      'Dying in a hall or leaving it mid-fight brings the area\'s music back too; the Music switch still silences all of it.',
+    ],
+  },
+  {
     version: '0.32.2',
     date: '2026-12-03',
     notes: [
