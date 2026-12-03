@@ -122,3 +122,77 @@ test('a boss hall is sealed by a veil, the fight starts on walking in, and the b
   await page.screenshot({ path: `test-results/${info.project.name}-arena-loot.png` });
   expect(errors).toEqual([]);
 });
+
+// Falling in a hall offers the way straight back: one press respawns the hero and takes the portal to the hall's door.
+test('dying in a boss hall offers a return to the hall', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/?autostart&seed=17&class=reaver');
+  await page.waitForFunction(() => !!(window as any).game);
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.char.level = 14;
+    w.char.gold = 500;
+    w.refreshStats();
+    w.enterArea('sunken_chapel', 'start');
+    w.area.monsters = w.area.monsters.filter((m: any) => m.superId || m.calm);
+    w.enterHall();
+    w.player.invuln = 9999;
+  });
+  // Let the level's name fade, so the death screen is seen as a player sees it.
+  await expect(page.locator('.announce')).toHaveCount(0, { timeout: 10000 });
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.player.invuln = 0;
+    // A hit that leaves nothing.
+    w.damagePlayer({ phys: 1e9, fire: 0, cold: 0, light: 0, poison: 0 }, { level: 99 });
+  });
+  const back = page.getByRole('button', { name: 'Return to the hall' });
+  const town = page.getByRole('button', { name: 'Respawn in Town' });
+  await expect(back).toBeVisible({ timeout: 10000 });
+  await expect(town).toBeVisible();
+  await expect(page.locator('.ov-box.death .ov-sub')).toHaveText(/^The Drowned Bishop waits\. A portal will take you back to the door of the hall\./);
+  await expect(back).toHaveClass(/primary/);
+  await expect(town).not.toHaveClass(/primary/);
+  // Both fit on the screen, one above the other, and are big enough for a thumb.
+  const view = page.viewportSize()!;
+  const b = (await back.boundingBox())!;
+  const t = (await town.boundingBox())!;
+  for (const r of [b, t]) {
+    expect(r.x).toBeGreaterThanOrEqual(0);
+    expect(r.y).toBeGreaterThanOrEqual(0);
+    expect(r.x + r.width).toBeLessThanOrEqual(view.width);
+    expect(r.y + r.height).toBeLessThanOrEqual(view.height);
+    expect(r.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(b.y + b.height).toBeLessThanOrEqual(t.y);
+  await page.screenshot({ path: `test-results/${info.project.name}-arena-death.png` });
+
+  await back.click();
+  await expect(page.locator('.overlay')).toBeHidden();
+  const s = await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const ar = w.area.arena;
+    const p = w.player;
+    const boss = w.area.monsters.find((m: any) => m.id === ar.bossId);
+    const r = ar.rect;
+    const door = Math.min(...ar.gates.map((g: any) => Math.max(Math.abs(g.x + 0.5 - p.x), Math.abs(g.y + 0.5 - p.y))));
+    return {
+      area: w.area.def.id, dead: p.dead, life: p.life / w.stats.maxLife, gold: w.char.gold, door, calm: !!boss.calm,
+      sealed: ar.sealed, inside: p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h, portal: w.portal,
+    };
+  });
+  expect(s.area).toBe('sunken_chapel');
+  expect(s.dead).toBe(false);
+  expect(s.life).toBe(1);
+  // A shortcut, not a discount.
+  expect(s.gold).toBe(400);
+  expect(s.door).toBeLessThanOrEqual(3);
+  expect(s.inside).toBe(false);
+  expect(s.calm).toBe(true);
+  expect(s.sealed).toBe(true);
+  expect(s.portal).toBeNull();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `test-results/${info.project.name}-arena-returned.png` });
+  expect(errors).toEqual([]);
+});

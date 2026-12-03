@@ -3555,6 +3555,21 @@ export class World {
     if (c.daily.run) this.msg('The Daily Descent goes on: take the waypoint back down, or end it there', '#ffb060');
   }
 
+  /** Whose hall the hero fell in, while the portal back to its door is waiting; empty after any other death. */
+  get diedInHall(): string {
+    return this.player.dead && this.portal ? this.hallPortal : '';
+  }
+
+  /** Respawns and steps straight through the portal left at the hall's door, as walking into it from town would. */
+  returnToHall(): boolean {
+    if (!this.diedInHall) return false;
+    // The hero is going through the portal at once, so there is no need to be told it stands open.
+    this.hallPortal = '';
+    this.respawn();
+    this.takePortal();
+    return true;
+  }
+
   // ---------------------------------------------------------------- objects
 
   private useObject(o: WorldObject) {
