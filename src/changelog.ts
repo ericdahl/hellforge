@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.32.2',
+    date: '2026-12-03',
+    notes: [
+      'A monster that lands exactly where you stand now steps out of you. Before, a Bone Archer there could never hit you, and a Hunter\'s arrows flew straight past it.',
+      'Two monsters that appear on the same spot now spread apart instead of staying merged into one figure.',
+    ],
+  },
+  {
     version: '0.32.1',
     date: '2026-12-03',
     notes: [
