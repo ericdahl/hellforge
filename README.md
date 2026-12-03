@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.31.0 | | `sortGrid` is pure and returns a new layout (area, then kind, rarity and name, placed row by row) or null; Sort buttons on the pack, stash and shared stash play the item sound and are 36 px tall on phones |
 | 0.30.0 | | Ground labels have four levels (`Settings.labels`: `'all' | 'magic' | 'rare' | 'off'`, cycled by the menu row and `Z`), filtered by `labelShown` in `src/game/items.ts`; gold, potions, gems, set and unique items are labelled at every level but Off; an old boolean setting loads as `'all'`/`'off'`; tapping or clicking an item's picture picks it up whatever its label |
 | 0.29.0 | | Boss arenas: every boss of a `rooms` level (and of Underforge room floors) waits in an eight-sided hall with one door, sealed by a veil (`GATE` tiles) until the hero walks into it; a name card and a boss life bar with phase notches for every boss; the hall resets on death and leaves a free portal back to its door; a hoard chest with a guaranteed rare for the hero's class; lair levels are 8 tiles larger each way and start in the room furthest from the hall |
 | 0.28.1 | | The Hunter drawn as a man (short hair, beard, standard build); Multishot damage −10% + 10% a rank (was −25% + 8%), Critical Eye `dim(16, 5, l, 75)` (was `dim(12, 5, l, 70)`), Hunter life 55 + 2.5 a level + 4 per Vitality (was 50 + 2 + 3) |
