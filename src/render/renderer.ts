@@ -1,5 +1,5 @@
 import { hasEmber } from '../game/forge';
-import { baseOf, type Item } from '../game/items';
+import { baseOf, labelShown, type Item, type LabelLevel } from '../game/items';
 import { FLOOR, GATE, WALL, type Level, type Prop } from '../game/map';
 import { tileHash } from '../game/rng';
 import { BRAZIER_RADIUS, lighten, LOOT_BOUNCE, ORB_LIFE, SLAG_BRITTLE, SLAG_MOLTEN, type AreaState, type Fx, type Monster, type Npc, type Orb, type Projectile, type World } from '../game/world';
@@ -52,8 +52,9 @@ export class Renderer {
   /** Highest pixel ratio to draw at; lowered by `stepResolution` when drawing can't keep up. */
   private maxDpr = 2;
   private fixedDpr = false;
+  /** The ground labels drawn last frame, and only those: taps and clicks are tested against them. */
   labels: LabelRect[] = [];
-  showLabels = true;
+  labelLevel: LabelLevel = 'all';
   automap: 'off' | 'mini' | 'full' = 'mini';
   hoverId = -1;
   /** The monster a Hunter's Quarry has marked, copied from the world each frame. */
@@ -2510,14 +2511,15 @@ export class Renderer {
 
   private drawLabels(w: World) {
     this.labels = [];
-    if (!this.showLabels) return;
+    const level = this.labelLevel;
+    if (level === 'off') return;
     const ctx = this.ctx;
     const a = w.area;
     const p = w.player;
     const z = this.cam.zoom;
     const vis = a.def.light + 3;
     const list = a.ground
-      .filter((g) => Math.hypot(g.x - p.x, g.y - p.y) < vis || a.def.town)
+      .filter((g) => (Math.hypot(g.x - p.x, g.y - p.y) < vis || a.def.town) && labelShown(g.item, level))
       .map((g) => ({ g, s: this.cam.toScreen(g.x, g.y), l: w.groundLabel(g) }))
       .sort((q, r) => r.s.y - q.s.y);
     ctx.font = '12px Georgia, serif';

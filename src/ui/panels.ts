@@ -3,7 +3,7 @@ import {
   allocStat, CLASSES, DIFFICULTIES, difficultiesFinished, fourArmed, slotsFor, hasSpentPoints, INV_COLS, INV_ROWS, requirementError,
   respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type GridEntry,
 } from '../game/character';
-import { baseOf, buyPrice, displayName, gamblePrice, itemColor, sellPrice, type Item, type Slot } from '../game/items';
+import { baseOf, buyPrice, displayName, gamblePrice, itemColor, LABEL_LEVEL_NAMES, sellPrice, type Item, type LabelLevel, type Slot } from '../game/items';
 import { GAMBLE_KINDS, type World } from '../game/world';
 import { itemIconUrl } from '../render/icons';
 import { h, isTouch } from './dom';
@@ -34,7 +34,7 @@ export interface PanelHost {
   open(p: PanelKind): void;
   toast(text: string, color?: string): void;
   quitToMenu(): void;
-  settings: { sound: boolean; music: boolean; weather: boolean; screenFx: boolean; labels: boolean; numbers: boolean };
+  settings: { sound: boolean; music: boolean; weather: boolean; screenFx: boolean; labels: LabelLevel; numbers: boolean };
   toggleSetting(k: 'sound' | 'music' | 'weather' | 'screenFx' | 'labels' | 'numbers'): void;
 }
 
@@ -667,7 +667,8 @@ function fencePanel(host: PanelHost) {
 
 function menuPanel(host: PanelHost) {
   const s = host.settings;
-  const tog = (k: 'sound' | 'music' | 'weather' | 'screenFx' | 'labels' | 'numbers', label: string) => h('button', { class: `btn ${s[k] ? 'on' : ''}`, onclick: () => { host.toggleSetting(k); host.refresh(); } }, `${label}: ${s[k] ? 'On' : 'Off'}`);
+  const tog = (k: 'sound' | 'music' | 'weather' | 'screenFx' | 'numbers', label: string) => h('button', { class: `btn ${s[k] ? 'on' : ''}`, onclick: () => { host.toggleSetting(k); host.refresh(); } }, `${label}: ${s[k] ? 'On' : 'Off'}`);
+  const labels = h('button', { class: `btn labels ${s.labels !== 'off' ? 'on' : ''}`, onclick: () => { host.toggleSetting('labels'); host.refresh(); } }, `Item labels: ${LABEL_LEVEL_NAMES[s.labels]}`);
   return h(
     'div',
     { class: 'panel menu' },
@@ -678,7 +679,7 @@ function menuPanel(host: PanelHost) {
       tog('music', 'Music'),
       tog('weather', 'Weather effects'),
       tog('screenFx', 'Shake & flashes'),
-      tog('labels', 'Item labels'),
+      labels,
       tog('numbers', 'Damage numbers'),
       h('button', { class: 'btn', onclick: () => host.open('help') }, 'How to Play'),
       host.world.char.daily.run ? h('button', { class: 'btn daily-end', onclick: () => { host.world.endDaily(); host.open('daily'); } }, 'End the Daily Descent') : null,
@@ -692,7 +693,8 @@ function helpPanel(host: PanelHost) {
     ['Attack', 'Big ⚔ button (auto-targets), or tap a monster', 'Left click a monster'],
     ['Skills', 'Skill buttons around ⚔ (hold to repeat)', 'Right click, or Q W E R'],
     ['Dodge', '➠ button: roll the way you are steering', 'Space: roll toward the cursor'],
-    ['Pick up / talk', 'Tap the item label or the context button', 'Click it'],
+    ['Pick up / talk', 'Tap the item, its label, or the context button', 'Click it'],
+    ['Item labels', 'Menu: All, Magic and better, Rare and better, Off', 'Z cycles them'],
     ['Potions', 'Tap a potion slot (hold for details)', '1 health, 2 mana, 3 rejuvenation'],
     ['Town Portal', 'Portal button', 'T'],
     ['Panels', 'Bottom buttons', 'I inventory · C character · K skills · M/Tab map'],

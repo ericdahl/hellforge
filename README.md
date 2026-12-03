@@ -21,7 +21,8 @@ URL options: `?seed=123` fixes the world layout, `?autostart&class=hunter` skips
 | Attack | Big ⚔ button (auto-targets the nearest enemy, hold to keep attacking), or tap a monster | Left click a monster (Shift: attack in place) |
 | Skills | The three buttons around ⚔ | Right click (slot 2), or `Q` `W` `E` `R` for slots 1-4 |
 | Dodge | ➠ button (rolls the way you are steering) | `Space` (rolls toward the cursor) |
-| Pick up, talk, take stairs | Tap the label / NPC / stairs, or the context button that appears nearby | Click it, or `F` for the nearest thing |
+| Pick up, talk, take stairs | Tap the item or its label / NPC / stairs, or the context button that appears nearby | Click it, or `F` for the nearest thing |
+| Item labels | **Item labels** in the menu: All, Magic and better, Rare and better, Off (gold, potions, gems, set and unique items are labelled at every level but Off) | `Z` cycles the level |
 | Potions | Tap a potion slot (long-press for details) | `1` health, `2` mana, `3` rejuvenation |
 | Town Portal | ◎ button | `T` |
 | Panels | Buttons on the bottom bar | `I` inventory, `C` character, `K` skills, `Tab`/`M` automap, `Esc` menu |

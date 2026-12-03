@@ -1,5 +1,5 @@
 import { migrateCharacter, newSharedStash, SAVE_VERSION, type Character, type SharedStash } from '../game/character';
-import { bumpUid, renameLegacyMods, type Item } from '../game/items';
+import { bumpUid, LABEL_LEVELS, renameLegacyMods, type Item, type LabelLevel } from '../game/items';
 
 const KEY = 'hellforge.chars.v1';
 const BACKUP = `${KEY}.before-v${SAVE_VERSION}`;
@@ -17,7 +17,8 @@ export interface Settings {
   music: boolean;
   weather: boolean;
   screenFx: boolean;
-  labels: boolean;
+  /** Which ground items get a label. Older versions saved a boolean: true loads as 'all', false as 'off'. */
+  labels: LabelLevel;
   numbers: boolean;
   automap: 'off' | 'mini' | 'full';
 }
@@ -101,7 +102,11 @@ export function saveSharedStashes(all: SharedStashes) {
 export const sharedIsEmpty = (s?: SharedStash) => !s || (!s.items.length && !s.gold);
 
 export function loadSettings(): Settings {
-  return { sound: true, music: true, weather: true, screenFx: true, labels: true, numbers: true, automap: 'mini', ...read<Partial<Settings>>(SETTINGS, {}) };
+  const s: Settings = { sound: true, music: true, weather: true, screenFx: true, labels: 'all', numbers: true, automap: 'mini', ...read<Partial<Settings>>(SETTINGS, {}) };
+  // Labels were an on/off switch before they had levels.
+  const l: unknown = s.labels;
+  s.labels = l === false ? 'off' : LABEL_LEVELS.includes(l as LabelLevel) ? (l as LabelLevel) : 'all';
+  return s;
 }
 
 export function saveSettings(s: Settings) {

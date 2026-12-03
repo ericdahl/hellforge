@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AFFIXES, BASES, baseOf, describeMods, displayName, gamble, gemMods, generateItem, itemDefense, itemMods, makeItem,
-  rollDrops, rollRarity, SETS, UNIQUES, type Rarity,
+  LABEL_LEVEL_NAMES, LABEL_LEVELS, labelShown, nextLabelLevel, rollDrops, rollRarity, SETS, UNIQUES, type LabelLevel, type Rarity,
 } from '../src/game/items';
 import { computeStats, createCharacter, slotsFor } from '../src/game/character';
 import { Rng } from '../src/game/rng';
@@ -174,5 +174,68 @@ describe('drops', () => {
     for (let i = 0; i < 1000; i++) if (!rollDrops(rng, 5, 'normal').length) empty++;
     expect(empty).toBeGreaterThan(450);
     expect(empty).toBeLessThan(750);
+  });
+});
+
+describe('ground label levels', () => {
+  const rarities: Rarity[] = ['normal', 'magic', 'rare', 'set', 'unique'];
+  // Whether a cap of each rarity (normal, magic, rare, set, unique) is labelled at each level.
+  const expected: Record<LabelLevel, boolean[]> = {
+    all: [true, true, true, true, true],
+    magic: [false, true, true, true, true],
+    rare: [false, false, true, true, true],
+    off: [false, false, false, false, false],
+  };
+
+  it('label equipment by rarity at every level', () => {
+    for (const level of LABEL_LEVELS) {
+      expect(rarities.map((r) => labelShown(makeItem('cap', 10, r), level)), level).toEqual(expected[level]);
+    }
+  });
+
+  it('always label gold, potions and gems, unless labels are off', () => {
+    for (const level of LABEL_LEVELS) {
+      const on = level !== 'off';
+      expect(labelShown(undefined, level), `gold at ${level}`).toBe(on);
+      expect(labelShown(makeItem('hp1'), level), `potion at ${level}`).toBe(on);
+      expect(labelShown(makeItem('gem_ruby_1'), level), `gem at ${level}`).toBe(on);
+    }
+  });
+
+  it('cycle All, Magic and better, Rare and better, Off, and back to All', () => {
+    const seen: string[] = [];
+    let l: LabelLevel = 'all';
+    for (let i = 0; i < 5; i++) {
+      seen.push(LABEL_LEVEL_NAMES[l]);
+      l = nextLabelLevel(l);
+    }
+    expect(seen).toEqual(['All', 'Magic and better', 'Rare and better', 'Off', 'All']);
+  });
+});
+
+describe('settings saved before labels had levels', () => {
+  const load = async (saved: unknown) => {
+    const store = new Map<string, string>([['hellforge.settings.v1', JSON.stringify(saved)]]);
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    };
+    try {
+      const { loadSettings } = await import('../src/ui/save');
+      return loadSettings();
+    } finally {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  };
+
+  it('load labels: false as Off and labels: true as All, keeping the other settings', async () => {
+    expect(await load({ labels: false, sound: false })).toMatchObject({ labels: 'off', sound: false, music: true });
+    expect(await load({ labels: true })).toMatchObject({ labels: 'all', sound: true });
+  });
+
+  it('keep a saved level, and start at All with nothing saved', async () => {
+    expect((await load({ labels: 'rare' })).labels).toBe('rare');
+    expect((await load({})).labels).toBe('all');
   });
 });
