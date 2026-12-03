@@ -121,6 +121,11 @@ export const MOODS: Record<string, Mood> = {
     root: 33, scale: HELLISH, bpm: 66, melody: 0.22, voice: 'choir', octave: 2, pad: 0.85, padVoice: 'choir', bells: 0.2, drone: 1, drumFloor: 0.38,
     chords: [0, 1, 4, 1], ambient: [{ kind: 'wind', every: 4 }, { kind: 'whisper', every: 7 }, { kind: 'rumble', every: 9 }],
   },
+  /** A boss hall: faster than anything else, a heavy low drone, and the drums always in front. */
+  boss: {
+    root: 31, scale: PHRYGIAN, bpm: 96, melody: 0.3, voice: 'bow', octave: 2, pad: 0.5, padVoice: 'saw', bells: 0, drone: 1.5, drumFloor: 0.8,
+    chords: [0, 1, 0, 6], ambient: [{ kind: 'rumble', every: 4 }],
+  },
   vault: {
     root: 34, scale: DESERT_MINOR, bpm: 78, melody: 0.22, voice: 'choir', octave: 2, pad: 0.8, padVoice: 'choir', bells: 0.12, drone: 1, drumFloor: 0.4,
     chords: [0, 1, 4, 6], ambient: [{ kind: 'rumble', every: 5 }, { kind: 'whisper', every: 8 }],

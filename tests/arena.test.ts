@@ -4,6 +4,8 @@ import { xpForLevel } from '../src/game/character';
 import { ARENA_SIZE, FLOOR, GATE, WALL, floodDistances, generateLevel, idx } from '../src/game/map';
 import { Rng } from '../src/game/rng';
 import { BRAZIER_RADIUS, elemDamage, type World } from '../src/game/world';
+import { Audio } from '../src/ui/audio';
+import { MOODS, type Music } from '../src/ui/music';
 import { floodOpen, makeWorld, nextToMonster, run } from './helpers';
 
 const HALLS = AREAS.filter((a) => a.spec.bossLair && !a.spec.den);
@@ -325,6 +327,43 @@ describe('winning a hall', () => {
     expect(w.area.objects.some((o) => o.trophy === 'Gorvath')).toBe(true);
     run(w, 0.2);
     expect(w.boss).toBeNull();
+  });
+});
+
+describe('the score in a hall', () => {
+  it('a boss mood faster than any area, on a dark scale', () => {
+    const { boss, ...areas } = MOODS;
+    expect(boss).toBeTruthy();
+    for (const [id, m] of Object.entries(areas)) expect(boss.bpm, id).toBeGreaterThan(m.bpm);
+    expect([MOODS.fields.scale, MOODS.crypt.scale, MOODS.hell.scale]).toContain(boss.scale);
+    expect(boss.drumFloor).toBeGreaterThan(Math.max(...Object.values(areas).map((m) => m.drumFloor)));
+  });
+
+  it('the boss mood is played while the bar is up, and the area comes back after', () => {
+    const themes: string[] = [];
+    const a = new Audio();
+    a.music = { setTheme: (t: string) => themes.push(t) } as unknown as Music;
+    a.ambience('sunken_chapel');
+    a.setBoss(true);
+    a.setBoss(false);
+    expect(themes).toEqual(['boss', 'chapel']);
+  });
+
+  it('a sting sounds when the boss under the bar falls, and not for anything else', () => {
+    const w = at('sunken_chapel');
+    w.enterHall();
+    w.player.invuln = 999;
+    run(w, 0.1);
+    const boss = bossOf(w);
+    expect(w.boss).toBe(boss);
+    const stings = () => w.events.filter((e) => e.type === 'sound' && e.id === 'bossfall').length;
+    const guard = w.area.monsters.find((m) => m !== boss && !m.dead && inHall(w, m));
+    if (guard) w.damageMonster(guard, elemDamage('phys', 1e9));
+    expect(stings()).toBe(0);
+    boss.invulnT = 0;
+    w.damageMonster(boss, elemDamage('phys', 1e9));
+    expect(boss.dead).toBe(true);
+    expect(stings()).toBe(1);
   });
 });
 

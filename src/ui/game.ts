@@ -34,6 +34,8 @@ export class Game implements PanelHost {
   /** Smoothed time between animation frames, in milliseconds: the display's refresh interval. */
   private rafMs = 1000 / 60;
   private skipFrame = false;
+  /** Whether the score was last told a boss bar is up. */
+  private bossMusic = false;
   /** Smoothed time between the frames we draw, in milliseconds: what the player sees, GPU time included. */
   private frameMs = 1000 / 60;
   /** Smoothed time spent stepping the world and drawing a frame, in milliseconds. */
@@ -221,18 +223,29 @@ export class Game implements PanelHost {
       (this.renderer.off.size ? `\noff: ${[...this.renderer.off].join(', ')}` : '');
   }
 
+  /** The boss mood follows the boss bar: on when it shows, back to the area's own when it goes for any reason. */
+  private syncBossMusic() {
+    const boss = !!this.world.boss;
+    if (boss !== this.bossMusic) {
+      this.bossMusic = boss;
+      this.audio.setBoss(boss);
+    }
+    return boss;
+  }
+
   /** Feed the score how hard the fight is and how close to death the player is. */
   private updateMusic() {
+    const w = this.world;
+    const boss = this.syncBossMusic();
     const m = this.audio.music;
     if (!m) return;
-    const w = this.world;
     const p = w.player;
     let threat = 0;
     for (const mo of w.area.monsters) {
       if (mo.dead || !mo.alert || Math.abs(mo.x - p.x) > 12 || Math.abs(mo.y - p.y) > 12) continue;
       threat += mo.rarity === 'boss' ? 6 : mo.rarity === 'unique' || mo.rarity === 'champion' ? 2 : 1;
     }
-    m.setIntensity(w.inTown ? 0 : threat / 8);
+    m.setIntensity(boss ? 1 : w.inTown ? 0 : threat / 8);
     m.life = p.dead ? 1 : p.life / Math.max(1, w.stats.maxLife);
   }
 
@@ -282,6 +295,8 @@ export class Game implements PanelHost {
           break;
         case 'area':
           this.banner(w.area.def.name);
+          // A fight left behind ends before the new area's mood starts, so the boss mood never carries over.
+          this.syncBossMusic();
           this.audio.ambience(e.id, w.area.def);
           this.renderer.cam.snap(w.player.x, w.player.y);
           this.save();

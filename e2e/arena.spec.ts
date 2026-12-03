@@ -196,3 +196,97 @@ test('dying in a boss hall offers a return to the hall', async ({ page }, info) 
   await page.screenshot({ path: `test-results/${info.project.name}-arena-returned.png` });
   expect(errors).toEqual([]);
 });
+
+// The hall has its own music: it starts with the boss bar, is played at full tilt, and the area's own comes back when
+// the bar goes, whether the boss died or the hero left mid-fight. The Music switch still silences it.
+test('a boss hall plays the boss mood while the bar is up, and the area mood after', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'one run is enough');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/?autostart&seed=17&class=reaver');
+  await page.waitForFunction(() => !!(window as any).game);
+  await page.mouse.click(400, 300); // a gesture unlocks audio
+  await expect.poll(() => page.evaluate(() => (window as any).game.audio.ctx?.state)).toBe('running');
+  const theme = () => page.evaluate(() => (window as any).game.audio.music.theme);
+  /** Loudness of the music bus over a short window, via an analyser tapped onto it. */
+  const musicLevel = (ms: number) => page.evaluate(async (ms) => {
+    const a = (window as any).game.audio;
+    const an = (a.ctx as AudioContext).createAnalyser();
+    an.fftSize = 2048;
+    a.music.bus.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let peak = 0;
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms) {
+      await new Promise((r) => setTimeout(r, 50));
+      an.getFloatTimeDomainData(buf);
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+    }
+    a.music.bus.disconnect(an);
+    return peak;
+  }, ms);
+  /** Stand outside the Drowned Bishop's veil with only the hall's own in the level. */
+  const toDoor = (area: string) => page.evaluate((area) => {
+    const w = (window as any).game.world;
+    w.enterArea(area, 'start');
+    w.area.monsters = w.area.monsters.filter((m: any) => m.superId || m.calm);
+    const gt = w.area.arena.gates[0];
+    w.player.x = gt.x + 0.5 + gt.out.x * 3;
+    w.player.y = gt.y + 0.5 + gt.out.y * 3;
+    w.player.invuln = 9999;
+  }, area);
+  const walkIn = async () => {
+    await page.evaluate(() => {
+      const w = (window as any).game.world;
+      w.player.invuln = 9999;
+      w.cmdMoveTo(w.area.arena.center.x + 0.5, w.area.arena.center.y + 0.5);
+    });
+    await expect.poll(() => page.evaluate(() => (window as any).game.world.area.arena.engaged), { timeout: 15000 }).toBe(true);
+  };
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.char.level = 14;
+    w.refreshStats();
+    w.player.life = w.stats.maxLife;
+  });
+
+  // Before the veil: the chapel's own mood.
+  await toDoor('sunken_chapel');
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => (window as any).game.world.area.level.theme)).toBe('chapel');
+  expect(await theme()).toBe('chapel');
+
+  // Through it: the boss mood, held at full intensity.
+  await walkIn();
+  await expect.poll(theme).toBe('boss');
+  await expect.poll(() => page.evaluate(() => (window as any).game.audio.music.intensity), { timeout: 5000 }).toBeGreaterThan(0.8);
+  expect(await musicLevel(1500)).toBeGreaterThan(0.002);
+
+  // The Music switch still silences it all, boss mood included.
+  await page.evaluate(() => (window as any).game.toggleSetting('music'));
+  await page.waitForTimeout(1500);
+  expect(await musicLevel(800)).toBeLessThan(0.002);
+  await page.evaluate(() => (window as any).game.toggleSetting('music'));
+
+  // Leaving mid-fight does not carry the boss mood along.
+  await page.evaluate(() => (window as any).game.world.enterArea('town', 'start'));
+  await expect.poll(theme).toBe('town');
+  await page.waitForTimeout(500);
+  expect(await theme()).toBe('town');
+
+  // Back in, and this time win: the chapel's mood returns.
+  await toDoor('sunken_chapel');
+  await expect.poll(theme).toBe('chapel');
+  await walkIn();
+  await expect.poll(theme).toBe('boss');
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const boss = w.area.monsters.find((m: any) => m.id === w.area.arena.bossId);
+    w.player.invuln = 9999;
+    boss.invulnT = 0;
+    w.damageMonster(boss, { phys: 1e9, fire: 0, cold: 0, light: 0, poison: 0 });
+  });
+  await expect(page.locator('.bossbar')).toBeHidden({ timeout: 10000 });
+  await expect.poll(theme).toBe('chapel');
+  expect(errors).toEqual([]);
+});

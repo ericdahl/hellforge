@@ -14,6 +14,10 @@ export class Audio {
   music: Music | null = null;
   private area = 'town';
   private areaDef: AreaDef | undefined;
+  /** The mood of the area the hero is in, which comes back when a boss fight ends. */
+  private areaTheme = 'town';
+  /** A boss bar is up: the score plays the boss mood whatever the area. */
+  private boss = false;
 
   /** Must be called from a user gesture on iOS. */
   unlock() {
@@ -47,6 +51,12 @@ export class Audio {
   setMusic(on: boolean) {
     this.musicOn = on;
     this.music?.setEnabled(on && this.enabled);
+  }
+
+  /** A boss fight starts or ends. Changing area keeps this, so the caller must clear it when the bar goes. */
+  setBoss(on: boolean) {
+    this.boss = on;
+    this.music?.setTheme(on ? 'boss' : this.areaTheme);
   }
 
   setEnabled(on: boolean) {
@@ -131,6 +141,15 @@ export class Audio {
       case 'crack': this.hiss(0.18, 0.4, 1400, 0.8); return this.tone('sawtooth', 300, 70, 0.3, 0.14);
       case 'shatter': this.hiss(0.5, 0.45, 5200, 0.6, 'highpass'); [1900, 1400, 2500, 1100].forEach((f, i) => this.tone('square', f, f * 0.5, 0.12, 0.06, i * 0.05)); return this.tone('sine', 120, 40, 0.5, 0.25);
       case 'quench': this.hiss(0.9, 0.3, 3800, 0.5, 'highpass'); return this.tone('sine', 500, 180, 0.5, 0.05);
+      case 'bossfall':
+        // A rising call on brass and a low hit under it: the hall is won.
+        this.tone('sine', 98, 49, 0.9, 0.3);
+        [196, 294, 392].forEach((f, i) => {
+          const last = i === 2;
+          this.tone('triangle', f, f, last ? 1.2 : 0.22, 0.16, i * 0.15);
+          this.tone('square', f * 2, f * 2, last ? 0.9 : 0.18, 0.035, i * 0.15);
+        });
+        return;
       case 'curse': this.tone('sawtooth', 220, 55, 0.9, 0.16); this.tone('sawtooth', 233, 58, 0.9, 0.12); return this.hiss(0.8, 0.25, 220, 0.6, 'lowpass');
     }
   }
@@ -139,8 +158,9 @@ export class Audio {
   ambience(areaId: string, def: AreaDef | undefined = AREA_BY_ID[areaId]) {
     this.area = areaId;
     this.areaDef = def;
+    this.areaTheme = def?.spec.theme ?? 'fields';
     if (!this.ctx) return;
-    this.music?.setTheme(def?.spec.theme ?? 'fields');
+    this.music?.setTheme(this.boss ? 'boss' : this.areaTheme);
     if (this.ambient) {
       const old = this.ambient;
       old.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4);

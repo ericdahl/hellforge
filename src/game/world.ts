@@ -29,7 +29,8 @@ import type { StoryId } from './story';
 export type SoundId =
   | 'swing' | 'hit' | 'miss' | 'death' | 'hurt' | 'gold' | 'item' | 'unique' | 'potion' | 'levelup' | 'fire' | 'cold'
   | 'light' | 'bow' | 'portal' | 'nova' | 'block' | 'shrine' | 'chest' | 'boom' | 'nomana' | 'roar' | 'quest' | 'step' | 'thud' | 'rare'
-  | 'spree' | 'orb' | 'dodge' | 'jackpot' | 'cackle' | 'curse' | 'bell' | 'kindle' | 'snuff' | 'anvil' | 'crack' | 'shatter' | 'quench';
+  | 'spree' | 'orb' | 'dodge' | 'jackpot' | 'cackle' | 'curse' | 'bell' | 'kindle' | 'snuff' | 'anvil' | 'crack' | 'shatter' | 'quench'
+  | 'bossfall';
 
 /** Seconds a ground item takes to bounce when it lands or refuses to be picked up. */
 export const LOOT_BOUNCE = 0.4;
@@ -3303,6 +3304,8 @@ export class World {
     m.action = null;
     m.deathKind = m.def.shape === 'wraith' || m.def.shape === 'bat' ? 'normal' : how;
     this.sound('death');
+    // The one under the boss bar is down: the score marks it.
+    if (m === this.boss) this.sound('bossfall');
     if (this.hunt.bloom && m.poison.t > 0) this.blightBloom(m, this.hunt.bloom);
     this.deathEffect(m);
     this.countKill(m);
