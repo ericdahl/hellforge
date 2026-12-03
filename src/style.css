@@ -461,6 +461,8 @@ button {
 .buff.b-haste { border-color: #6effaa; color: #c8ffe0; }
 .buff.b-combat { border-color: #ff5a3c; color: #ffc8b8; }
 .buff.b-experience { border-color: #ffdc5a; color: #fff0b0; }
+.buff.b-clarity { border-color: #ebf5ff; color: #ffffff; }
+.buff.b-echo { border-color: #be9bff; color: #e4d8ff; }
 
 .announce {
   position: absolute;

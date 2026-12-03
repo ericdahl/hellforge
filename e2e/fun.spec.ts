@@ -85,6 +85,56 @@ test('soul orbs, a Tithe Imp and a cursed shrine draw without errors', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('clarity, gem and echo shrines can be placed beside the hero and used', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto('/?autostart&class=arcanist&seed=11');
+  await page.waitForFunction(() => !!(window as any).game);
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.enterArea('cinder_fields', 'start');
+    w.player.invuln = 1e6;
+    const p = w.player;
+    const at = [[-1.5, 1.2], [0, 1.8], [1.5, 1.2]];
+    ['clarity', 'gem', 'echo'].forEach((shrine, i) => w.area.objects.push({ id: 90100 + i, x: p.x + at[i][0], y: p.y + at[i][1], kind: 'shrine', used: false, shrine }));
+  });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `test-results/${info.project.name}-new-shrines.png` });
+  const gems = () => page.evaluate(() => (window as any).game.world.area.ground.filter((g: any) => g.item?.base.startsWith('gem_')).length);
+  const before = await gems();
+  for (const id of [90100, 90101, 90102]) {
+    await page.evaluate((id) => {
+      // Stand at each in turn, wherever it landed.
+      const w = (window as any).game.world;
+      const o = w.area.objects.find((o: any) => o.id === id);
+      w.player.x = o.x;
+      w.player.y = o.y + 0.4;
+      w.cmdInteract({ kind: 'object', id });
+    }, id);
+    await expect.poll(() => page.evaluate((id) => (window as any).game.world.area.objects.find((o: any) => o.id === id).used, id)).toBe(true);
+  }
+  await expect(page.locator('.buff.b-clarity')).toContainText('Clarity');
+  await expect(page.locator('.buff.b-echo')).toContainText('Echo');
+  expect(await gems()).toBe(before + 3);
+  // A Fire Bolt under both: free, and cast a second time.
+  const mana = await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const p = w.player;
+    const spawn = w.spawnProjectile.bind(w);
+    (window as any).bolts = 0;
+    w.spawnProjectile = (o: any) => (o.kind === 'firebolt' && (window as any).bolts++, spawn(o));
+    w.cmdSkill('fire_bolt', p.x + 4, p.y);
+    return w.stats.maxMana;
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).bolts)).toBe(1);
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `test-results/${info.project.name}-shrine-blessings.png` });
+  await expect.poll(() => page.evaluate(() => (window as any).bolts)).toBe(2);
+  expect(await page.evaluate(() => (window as any).game.world.player.mana)).toBe(mana);
+  expect(errors).toEqual([]);
+});
+
 test('holding a skill button keeps casting and never opens the skills panel', async ({ page }) => {
   await fields(page);
   const btn = page.locator('.sbtn.s0');

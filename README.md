@@ -150,7 +150,7 @@ Forge mastery grows with use, improves costs and odds, and teaches socket punchi
 | **Killing sprees** | Kills within four seconds of each other build a spree: Killing Spree at 5, then Rampage, Massacre, Slaughter, Annihilation, Hell Unleashed. Each rank adds run speed and experience per kill, and restores some life and mana |
 | **Soul orbs** | Restore life or mana when walked over |
 | **Tithe Imp** | May hide in any area but the Hollow Cave. It flees, drops gold when struck, and escapes through a portal unless killed |
-| **Shrines** | Armor, Combat, Experience, Storm, Fortune or Fleet blessings, refill life and mana, or (Cursed) a three-wave ambush with a hoard at the end |
+| **Shrines** | Armor, Combat, Experience, Storm, Fortune, Fleet, Clarity (skills cost no mana) or Echo (every skill goes off twice) blessings, refill life and mana, a burst of three gems, or (Cursed) a three-wave ambush with a hoard at the end |
 | **Chests and barrels** | Scattered around; some barrels explode |
 | **Area purge** | Killing everything in an area purges it for experience and loot |
 
@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.36.0 | | Three new `ShrineKind`s: `clarity` (40 s `shrine_clarity` buff, `startSkill` charges 0 mana and the hotbar never greys out), `gem` (three `rollGem(rng, mlvl)` drops, the gem roll `rollDrops` already used) and `echo` (30 s `shrine_echo` buff: a skill resolved through `resolveAction` or a leap's slam is queued and resolved again `ECHO_DELAY` 0.4 s later at the same target with `echoScale` 0.5 applied to direct hits, new projectiles, new hazards and timers it sets; echoes never queue echoes, and plain attacks, buffs, summons, constructs, teleports, mends, curses and Slag Burst are not echoed) |
 | 0.35.0 | | Boss hall floors are painted per theme by `paintHall` in `src/render/ground.ts` (webs: cave, ruins; flagstones and carpet: chapel, crypt; glowing cracks and scorched ring: hell, foundry, furnace, heart; sand drifts and dry channel: cistern, vault and other desert themes; frost and frozen pool: icemine, snow), painted once per level from a seeded `Rng` and cut into the hall's floor tiles, which replace the plain ones in the floor picture, so no draw call is added per frame; `arenaCut` is exported from `src/game/map.ts` |
 | 0.34.0 | | Haptics on phones (`src/ui/haptics.ts`): `navigator.vibrate` patterns for heavy hits (15% of max life, measured per blow), dropping below 25% life, a boss's heavy blow (shake of 10 or more with a hit landed), boss deaths (hitstop of 0.3 s or more), level ups, unique/set drops and Dodge; the strongest moment in a frame wins and at most one pattern starts per 120 ms. A Vibration setting (missing means on) is in the Game Menu where `navigator.vibrate` exists on a touch screen |
 | 0.33.0 | | Boss mood in the score (96 bpm Phrygian, heavy drone, drums forward) while `world.boss` is set, intensity held at 1; `bossfall` sting when the boss under the bar dies |
