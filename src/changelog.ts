@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.30.0',
+    date: '2026-12-03',
+    notes: [
+      'The Item labels setting in the menu now has four levels: All, Magic and better, Rare and better, and Off. Gold, potions, gems, and set and unique items always get a label unless labels are off.',
+      'Press Z to step through the levels while you play. A short message says which one you are on.',
+      'Items without a label are still on the ground and drawn as before. Tap or click the item itself to pick it up.',
+      'If you had turned labels off, they stay off.',
+    ],
+  },
+  {
     version: '0.29.0',
     date: '2026-12-03',
     notes: [

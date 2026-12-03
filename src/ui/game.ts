@@ -1,5 +1,6 @@
 import { AREA_BY_ID } from '../game/areas';
 import { POTION_POOLS, potionCount, potionSummary, potionTiers, type Character, type DailyResult } from '../game/character';
+import { LABEL_LEVEL_NAMES, nextLabelLevel } from '../game/items';
 import { MOD_LABEL } from '../game/monsters';
 import { SKILL_BY_ID } from '../game/skills';
 import { STORIES, type StoryBeat } from '../game/story';
@@ -71,7 +72,7 @@ export class Game implements PanelHost {
     this.canvas = h('canvas', { class: 'view' });
     root.append(this.canvas);
     this.renderer = new Renderer(this.canvas);
-    this.renderer.showLabels = this.settings.labels;
+    this.renderer.labelLevel = this.settings.labels;
     this.renderer.showWeather = this.settings.weather;
     this.renderer.screenFx = this.settings.screenFx;
     this.renderer.automap = this.settings.automap === 'full' ? 'mini' : this.settings.automap;
@@ -764,14 +765,22 @@ export class Game implements PanelHost {
     if (s) this.panelEl.querySelector('.detail .acts')?.scrollIntoView({ block: 'nearest' });
   }
 
+  /** Flips a switch, or steps the item labels to their next level. */
   toggleSetting(k: 'sound' | 'music' | 'weather' | 'screenFx' | 'labels' | 'numbers') {
-    this.settings[k] = !this.settings[k];
+    if (k === 'labels') {
+      this.settings.labels = nextLabelLevel(this.settings.labels);
+      this.renderer.labelLevel = this.settings.labels;
+    } else this.settings[k] = !this.settings[k];
     if (k === 'sound') this.audio.setEnabled(this.settings.sound);
     if (k === 'music') this.audio.setMusic(this.settings.music);
     if (k === 'weather') this.renderer.showWeather = this.settings.weather;
     if (k === 'screenFx') this.renderer.screenFx = this.settings.screenFx;
-    if (k === 'labels') this.renderer.showLabels = this.settings.labels;
     saveSettings(this.settings);
+  }
+
+  private cycleLabels() {
+    this.toggleSetting('labels');
+    this.toast(`Labels: ${LABEL_LEVEL_NAMES[this.settings.labels]}`);
   }
 
   private toggleMap() {
@@ -974,6 +983,19 @@ export class Game implements PanelHost {
     return null;
   }
 
+  /** The ground item whose picture is under a screen point, so an item with its label hidden can still be picked up. */
+  private itemPictureAt(x: number, y: number): number | null {
+    const cam = this.renderer.cam;
+    let best: number | null = null;
+    let bd = Math.max(18, 14 * cam.zoom);
+    for (const g of this.world.area.ground) {
+      const s = cam.toScreen(g.x, g.y);
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < bd) (bd = d), (best = g.id);
+    }
+    return best;
+  }
+
   private tapAt(x: number, y: number) {
     const w = this.world;
     const label = this.labelAt(x, y);
@@ -984,6 +1006,8 @@ export class Game implements PanelHost {
       const s = w.char.hotbar[0] ?? 'attack';
       return w.cmdSkill(s, pick.monster.x, pick.monster.y, pick.monster.id);
     }
+    const item = this.itemPictureAt(x, y);
+    if (item !== null) return w.cmdInteract({ kind: 'item', id: item });
     if (pick.target) return w.cmdInteract(pick.target);
     const g = this.renderer.cam.toWorld(x, y);
     w.cmdMoveTo(g.x, g.y);
@@ -1008,6 +1032,10 @@ export class Game implements PanelHost {
     }
     if (pick.monster) return w.cmdSkill(skill, pick.monster.x, pick.monster.y, pick.monster.id);
     if (this.mouse.shift && !w.inTown) return w.cmdSkill(skill, g.x, g.y);
+    if (!repeat) {
+      const item = this.itemPictureAt(x, y);
+      if (item !== null) return w.cmdInteract({ kind: 'item', id: item });
+    }
     if (pick.target && !repeat) return w.cmdInteract(pick.target);
     if (repeat && w.player.intent?.kind === 'interact') return;
     w.cmdMoveTo(g.x, g.y);
@@ -1086,7 +1114,7 @@ export class Game implements PanelHost {
       case 'KeyZ':
       case 'AltLeft':
         e.preventDefault();
-        return this.toggleSetting('labels');
+        return this.cycleLabels();
       case 'KeyF':
         return this.useContext();
       case 'Digit1':

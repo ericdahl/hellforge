@@ -1164,6 +1164,29 @@ export function itemColor(item: Item): string {
   return RARITY_COLORS[item.rarity];
 }
 
+/** How many ground labels to show: every item, magic and better, rare and better, or none. */
+export type LabelLevel = 'all' | 'magic' | 'rare' | 'off';
+export const LABEL_LEVELS: readonly LabelLevel[] = ['all', 'magic', 'rare', 'off'];
+export const LABEL_LEVEL_NAMES: Record<LabelLevel, string> = { all: 'All', magic: 'Magic and better', rare: 'Rare and better', off: 'Off' };
+const RARITY_RANK: Record<Rarity, number> = { normal: 0, magic: 1, rare: 2, set: 3, unique: 4 };
+
+/** The level after `l`, wrapping from Off back to All. */
+export function nextLabelLevel(l: LabelLevel): LabelLevel {
+  return LABEL_LEVELS[(LABEL_LEVELS.indexOf(l) + 1) % LABEL_LEVELS.length];
+}
+
+/**
+ * Whether a ground item's label is drawn at this level. `item` is undefined for a pile of gold.
+ * Gold, potions, gems, and set and unique items are labelled at every level but Off.
+ */
+export function labelShown(item: Item | undefined, level: LabelLevel): boolean {
+  if (level === 'off') return false;
+  if (level === 'all' || !item) return true;
+  const kind = baseOf(item).kind;
+  if (kind === 'potion' || kind === 'gem') return true;
+  return RARITY_RANK[item.rarity] >= RARITY_RANK[level];
+}
+
 const STAT_TEXT: Record<StatKey, (v: number) => string> = {
   str: (v) => `+${v} to Strength`,
   dex: (v) => `+${v} to Dexterity`,
