@@ -253,9 +253,10 @@ export class Renderer {
     }
 
     // Exits, waypoint, stash, portal.
+    const way = w.wayExit();
     l.exits.forEach((e) => {
       if (!near(e.x, e.y, visR + 4) && !a.explored[e.y * l.w + e.x]) return;
-      add(e.x + e.y + 0.9, () => this.drawExit(e.x + 0.5, e.y + 0.5, e.kind, e.label));
+      add(e.x + e.y + 0.9, () => this.drawExit(e.x + 0.5, e.y + 0.5, e.kind, e.label, e === way));
     });
     if (l.waypoint) {
       const wp = l.waypoint;
@@ -1470,7 +1471,7 @@ export class Renderer {
     }
   }
 
-  private drawExit(x: number, y: number, kind: string, label: string) {
+  private drawExit(x: number, y: number, kind: string, label: string, onTheWay = false) {
     const ctx = this.ctx;
     const z = this.cam.zoom;
     const s = this.cam.toScreen(x, y);
@@ -1501,7 +1502,8 @@ export class Renderer {
       ctx.fill();
       ctx.restore();
     }
-    this.text(label, s.x, s.y - 26 * z, '#e8d9a8', 11);
+    // The way on to the objective is named in gold.
+    this.text(label, s.x, s.y - 26 * z, onTheWay ? '#ffd060' : '#e8d9a8', onTheWay ? 12 : 11);
   }
 
   private drawWaypoint(x: number, y: number, active: boolean) {
@@ -2675,6 +2677,32 @@ export class Renderer {
     }
     for (const m of w.area.monsters) if (m.thief?.started && !m.dead) mark(m.x, m.y, '#ffe040', 3.5);
     for (const m of w.minions) mark(m.x, m.y, '#7ad070', 2);
+    // The way on to the objective: a gold ring that breathes, once that exit has been found.
+    const way = w.wayExit();
+    const l = w.area.level;
+    if (way && (w.inTown || w.area.explored[way.y * l.w + way.x])) {
+      const sx = cx + (ox + (way.x + 0.5 - (way.y + 0.5)) * (S / 2) - ppx) * k;
+      const sy = cy + (oy + (way.x + 0.5 + way.y + 0.5) * (S / 4) - ppy) * k + S * k * 0.25;
+      ctx.strokeStyle = `rgba(255,208,96,${0.65 + 0.3 * Math.sin(this.time * 4)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 5 + Math.sin(this.time * 4), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // On the full map, every exit found so far is named.
+    if (full) {
+      ctx.font = '11px Georgia, serif';
+      ctx.textAlign = 'center';
+      for (const e of l.exits) {
+        if (!w.inTown && !w.area.explored[e.y * l.w + e.x]) continue;
+        const sx = cx + (ox + (e.x - e.y) * (S / 2) - ppx) * k;
+        const sy = cy + (oy + (e.x + e.y + 1) * (S / 4) - ppy) * k;
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillText(e.label, sx + 1, sy - 8 + 1);
+        ctx.fillStyle = e === way ? '#ffd060' : '#e8d9a8';
+        ctx.fillText(e.label, sx, sy - 8);
+      }
+    }
     mark(p.x, p.y, '#ffffff', 3);
     ctx.restore();
     if (full) this.text(w.area.def.name, cam.w / 2, 24, '#e8d9a8', 16, true);

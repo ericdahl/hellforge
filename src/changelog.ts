@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.53.0',
+    date: '2026-12-10',
+    notes: [
+      'The exit that leads toward your current objective has its name in gold, and a gold ring marks it on the minimap once you have found it.',
+      'The full map (Tab or M) names every exit you have found.',
+    ],
+  },
+  {
     version: '0.52.0',
     date: '2026-12-10',
     notes: [

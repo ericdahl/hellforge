@@ -16,7 +16,7 @@ import {
 import { forgeApply, isJunk, type ForgeAction, type ForgeResult } from './forge';
 import { hireCost, hirelingName, HIRELINGS, reviveCost, type HireKind } from './hireling';
 import { ERRAND_TOWN, STRANGER_NAME, WYRM_AREA, WYRM_FROM, YIELD_ANGRY, YIELD_AT, type StrangerTalk, type WyrmState, type WyrmTalk } from './wyrm';
-import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, type Level, type Point, type Rect } from './map';
+import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, type Exit, type Level, type Point, type Rect } from './map';
 import {
   baseDamage, baseLife, BOSS_CARDS, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, uniqueName,
   type BossAbility, type MonsterDef, type MonsterRarity, type MonsterShape, type Resists, type UniqueMod,
@@ -1112,16 +1112,50 @@ export class World {
   objective(): string | null {
     if (this.depth || this.area.def.side) return null;
     if (this.rewardWaiting()) return this.inTown ? `Speak to ${this.sageName()}` : `Return to ${this.sageName()} in town`;
+    const q = this.objectiveQuest();
+    if (q) return q.goal;
+    if (this.act === 1) return 'Take the caravan south with Dov';
+    if (this.act === 2) return 'Take the caravan north with Dov';
+    return null;
+  }
+
+  /** The quest the objective line follows: the furthest one taken up, until it is paid out, then the next. */
+  private objectiveQuest() {
     const qs = QUESTS.filter((q) => (q.act ?? 1) === this.act);
     let at = -1;
     qs.forEach((q, i) => {
       if (this.questState(q.id) !== 'none') at = i;
     });
-    if (at >= 0 && this.questState(qs[at].id) !== 'rewarded') return qs[at].goal;
-    if (at + 1 < qs.length) return qs[at + 1].goal;
-    if (this.act === 1) return 'Take the caravan south with Dov';
-    if (this.act === 2) return 'Take the caravan north with Dov';
-    return null;
+    if (at >= 0 && this.questState(qs[at].id) !== 'rewarded') return qs[at];
+    return qs[at + 1] ?? null;
+  }
+
+  /** Where the objective line points: town while a reward waits or the act's road goes on by caravan, else the quest's area. */
+  objectiveArea(): string | null {
+    if (!this.objective()) return null;
+    if (this.rewardWaiting()) return this.homeTown;
+    return this.objectiveQuest()?.area ?? this.homeTown;
+  }
+
+  /** The exit out of this area that leads, by the shortest road, towards the objective. Null when it is here, or no road leads there. */
+  wayExit(): Exit | null {
+    const goal = this.objectiveArea();
+    const here = this.area.def.id;
+    if (!goal || goal === here) return null;
+    const from = new Map<string, string>([[here, here]]);
+    const queue = [here];
+    while (queue.length && !from.has(goal)) {
+      const id = queue.shift()!;
+      for (const l of AREA_BY_ID[id]?.spec.links ?? []) {
+        if (from.has(l.to) || AREA_BY_ID[l.to]?.side) continue;
+        from.set(l.to, id);
+        queue.push(l.to);
+      }
+    }
+    if (!from.has(goal)) return null;
+    let step = goal;
+    while (from.get(step) !== here) step = from.get(step)!;
+    return this.area.level.exits.find((e) => e.to === step) ?? null;
   }
 
   npcInfo(kind: NpcKind) {
