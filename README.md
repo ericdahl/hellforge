@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.52.0 | | More magic and rare drops |
 | 0.51.0 | | A green arrow marks plain upgrades |
 | 0.50.0 | | Unique items are orange |
 | 0.49.0 | | Bigger inventory cells on a phone held sideways |

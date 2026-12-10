@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.52.0',
+    date: '2026-12-10',
+    notes: [
+      'Fewer drops are plain white items: about half now, down from nearly two in three. More of what falls is magic, and a few more are rare.',
+    ],
+  },
+  {
     version: '0.51.0',
     date: '2026-12-10',
     notes: [
