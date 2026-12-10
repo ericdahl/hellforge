@@ -376,8 +376,9 @@ export class Renderer {
     for (const n of a.npcs) {
       const s = cam.toScreen(n.x, n.y);
       const role = NPC_ROLE[n.kind];
-      this.text(n.name, s.x, s.y - 62 * z - (role ? 9 : 0), '#e8c860', 12);
-      if (role) this.text(role, s.x, s.y - 62 * z + 3, '#b8ab8c', 10);
+      const x = this.keepOnScreen(s.x, [[n.name, 12], [role, 10]]);
+      this.text(n.name, x, s.y - 62 * z - (role ? 9 : 0), '#e8c860', 12);
+      if (role) this.text(role, x, s.y - 62 * z + 3, '#b8ab8c', 10);
       // A finished quest waits to be handed in: a bobbing mark over the sage, seen from across town.
       if (waiting && n.kind === 'sage') this.text('!', s.x, s.y - 62 * z - 30 - Math.sin(w.time * 4) * 3, '#ffd040', 26, true);
     }
@@ -2529,6 +2530,22 @@ export class Renderer {
     const pop = f.size ? 1 + Math.max(0, 1 - f.t / 0.12) * 0.7 : 1;
     this.text(f.text!, s.x + ((f.x * 97) % 1) * 10 - 5, s.y - 50 * z - k * (f.size ? 34 : 26) * z, f.color ?? '#fff', Math.round((f.size ?? 13) * pop), true);
     this.ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Where to centre lines of text over something at `x` so that none runs off the side of the screen: on a phone held
+   * upright, a name over someone near the edge would be cut off. Something itself off screen keeps its place.
+   */
+  private keepOnScreen(x: number, lines: [string | undefined, number][]): number {
+    const W = this.cam.w;
+    if (x < 0 || x > W || (x > 140 && x < W - 140)) return x;
+    let half = 0;
+    for (const [t, size] of lines) {
+      if (!t) continue;
+      this.ctx.font = `${size}px Georgia, serif`;
+      half = Math.max(half, this.ctx.measureText(t).width / 2 + 4);
+    }
+    return Math.min(Math.max(x, half), W - half);
   }
 
   text(t: string, x: number, y: number, color: string, size: number, bold = false) {

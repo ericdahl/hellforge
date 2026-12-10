@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.61.0',
+    date: '2026-12-10',
+    notes: [
+      'Names and roles over townsfolk near the edge of a phone screen are nudged in instead of being cut off.',
+    ],
+  },
+  {
     version: '0.60.0',
     date: '2026-12-10',
     notes: [
