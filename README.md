@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.62.0 | | Item labels on the ground show a green arrow when the item is an upgrade |
 | 0.61.0 | | NPC names and roles are nudged in from the edge of the screen when they would run off it (`keepOnScreen` in `src/render/renderer.ts`) |
 | 0.60.0 | | The death screen names what landed the killing blow (`World.killedBy`, from the source of each landed hit; missiles name their shooter) and the exact gold lost (`deathGoldLoss`, `DEATH_GOLD_SHARE`) |
 | 0.59.0 | | On a phone on its side, shop panels size their backpack cells to the room between the price list and the details (`.panel.vend --cell`, up to 38px) |

@@ -82,3 +82,27 @@ test('label levels show 3, 2, 1, then 0 labels, and a hidden item can still be p
   await expect.poll(() => page.evaluate(() => (window as any).game.world.char.inventory.some((e: any) => e.item.uid === 9101)), { timeout: 10_000 }).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('an item on the ground that would be an upgrade carries a green arrow on its label', async ({ page }) => {
+  await page.goto('/?autostart&class=reaver&seed=3');
+  await page.waitForFunction(() => !!(window as any).game);
+  const marks = await page.evaluate(async () => {
+    const g = (window as any).game;
+    const w = g.world;
+    const p = w.player;
+    w.area.ground.length = 0;
+    const item = (uid: number, base: string, name: string) => ({ uid, base, rarity: 'magic', ilvl: 5, identified: true, mods: [{ stat: 'life', value: 10 }], sockets: 0, gems: [], reqLvl: 1, name });
+    delete w.char.equipment.head;
+    // A Reaver has no hat on, so a cap of life is better; a bow needs more dexterity than a new Reaver has.
+    w.dropToGround(item(9201, 'cap', 'Cap of Life'), p.x + 2, p.y, false);
+    w.dropToGround(item(9202, 'short_bow', 'Bow of Life'), p.x, p.y - 2, false);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const width = (uid: number) => g.renderer.labels.find((l: any) => w.area.ground.find((e: any) => e.id === l.groundId)?.item.uid === uid)?.w;
+    return { cap: g.renderer.isUpgrade(w.area.ground[0].item), bow: g.renderer.isUpgrade(w.area.ground[1].item), capW: width(9201), bowW: width(9202) };
+  });
+  expect(marks.cap).toBe(true);
+  expect(marks.bow).toBe(false);
+  // The arrow widens the cap's label beyond the text, which is the same length as the bow's.
+  expect(marks.capW).toBeGreaterThan(marks.bowW);
+});

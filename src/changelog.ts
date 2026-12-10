@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.62.0',
+    date: '2026-12-10',
+    notes: [
+      'An item on the ground that would be better than what you have on shows a green arrow on its label, as it does in your backpack, so you can tell what is worth picking up.',
+    ],
+  },
+  {
     version: '0.61.0',
     date: '2026-12-10',
     notes: [
