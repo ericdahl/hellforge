@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.55.0',
+    date: '2026-12-10',
+    notes: [
+      'New players see ground labels only on magic items and better, so the junk does not bury the good drops. Press Z, or change Item labels in the menu, to see every item again.',
+      'Town Portal scrolls are now labelled whatever the label level, like potions.',
+    ],
+  },
+  {
     version: '0.54.0',
     date: '2026-12-10',
     notes: [

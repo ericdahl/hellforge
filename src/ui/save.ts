@@ -108,11 +108,14 @@ export function saveSharedStashes(all: SharedStashes) {
 
 export const sharedIsEmpty = (s?: SharedStash) => !s || (!s.items.length && !s.gold);
 
+/** New players see labels on magic items and better: plain whites are mostly junk once magic drops are common. */
+export const DEFAULT_LABELS: LabelLevel = 'magic';
+
 export function loadSettings(): Settings {
-  const s: Settings = { sound: true, music: true, weather: true, screenFx: true, labels: 'all', numbers: true, vibration: true, automap: 'mini', ...read<Partial<Settings>>(SETTINGS, {}) };
+  const s: Settings = { sound: true, music: true, weather: true, screenFx: true, labels: DEFAULT_LABELS, numbers: true, vibration: true, automap: 'mini', ...read<Partial<Settings>>(SETTINGS, {}) };
   // Labels were an on/off switch before they had levels.
   const l: unknown = s.labels;
-  s.labels = l === false ? 'off' : LABEL_LEVELS.includes(l as LabelLevel) ? (l as LabelLevel) : 'all';
+  s.labels = l === false ? 'off' : l === true ? 'all' : LABEL_LEVELS.includes(l as LabelLevel) ? (l as LabelLevel) : DEFAULT_LABELS;
   return s;
 }
 

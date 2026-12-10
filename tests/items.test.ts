@@ -202,12 +202,13 @@ describe('ground label levels', () => {
     }
   });
 
-  it('always label gold, potions and gems, unless labels are off', () => {
+  it('always label gold, potions, scrolls and gems, unless labels are off', () => {
     for (const level of LABEL_LEVELS) {
       const on = level !== 'off';
       expect(labelShown(undefined, level), `gold at ${level}`).toBe(on);
       expect(labelShown(makeItem('hp1'), level), `potion at ${level}`).toBe(on);
       expect(labelShown(makeItem('gem_ruby_1'), level), `gem at ${level}`).toBe(on);
+      expect(labelShown(makeItem('tp_scroll'), level), `scroll at ${level}`).toBe(on);
     }
   });
 
@@ -243,9 +244,10 @@ describe('settings saved before labels had levels', () => {
     expect(await load({ labels: true })).toMatchObject({ labels: 'all', sound: true });
   });
 
-  it('keep a saved level, and start at All with nothing saved', async () => {
+  it('keep a saved level, and start at Magic and better with nothing saved', async () => {
     expect((await load({ labels: 'rare' })).labels).toBe('rare');
-    expect((await load({})).labels).toBe('all');
+    expect((await load({ labels: 'all' })).labels).toBe('all');
+    expect((await load({})).labels).toBe('magic');
   });
 
   it('uniques favour what the hero can use', () => {
