@@ -499,4 +499,17 @@ describe('long simulation', () => {
     expect(w.objectiveArea()).toBe('town');
     expect(w.wayExit()?.to).toBe('cinder_fields');
   });
+
+  it('gathers gold from a stride away, but leaves items until stood on', () => {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    w.area.monsters.length = 0;
+    const p = w.player;
+    const before = w.char.gold;
+    w.area.ground.push({ id: 998, x: p.x + 1.3, y: p.y, gold: 50, t: 0 });
+    w.dropToGround(makeItem('short_sword'), p.x - 1.3, p.y, false);
+    run(w, 0.2);
+    expect(w.char.gold).toBe(before + 50);
+    expect(w.area.ground.some((g) => g.item)).toBe(true);
+  });
 });

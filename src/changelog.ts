@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.54.0',
+    date: '2026-12-10',
+    notes: [
+      'Gold on the ground is picked up when you walk within a stride of it, so you no longer have to step right onto each pile.',
+    ],
+  },
+  {
     version: '0.53.0',
     date: '2026-12-10',
     notes: [

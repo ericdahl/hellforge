@@ -97,7 +97,13 @@ test('a boss hall is sealed by a veil, the fight starts on walking in, and the b
   expect(h.dead).toBe(true);
   expect(h.sealed).toBe(false);
   await expect(page.locator('.bossbar')).toBeHidden({ timeout: 10000 });
-  const before = await page.evaluate(() => (window as any).game.world.area.ground.length);
+  // The hero gathers gold heaps within a stride, so count gold picked up as well as gold on the ground.
+  const loot = () => page.evaluate(() => {
+    const w = (window as any).game.world;
+    const ground = w.area.ground as any[];
+    return { items: ground.filter((g) => g.item).length, gold: w.char.gold + ground.reduce((n, g) => n + (g.gold ?? 0), 0) };
+  });
+  const before = await loot();
   await page.evaluate(() => {
     const g = (window as any).game;
     const w = g.world;
@@ -115,9 +121,10 @@ test('a boss hall is sealed by a veil, the fight starts on walking in, and the b
     w.cmdInteract({ kind: 'object', id: o.id });
   });
   await expect.poll(() => page.evaluate(() => (window as any).game.world.area.objects.find((x: any) => x.trophy).used), { timeout: 10000 }).toBe(true);
-  const after = await page.evaluate(() => (window as any).game.world.area.ground.length);
+  const after = await loot();
   // Gold in heaps, and at least one thing worth wearing.
-  expect(after - before).toBeGreaterThanOrEqual(7);
+  expect(after.gold - before.gold).toBeGreaterThan(0);
+  expect(after.items - before.items).toBeGreaterThanOrEqual(1);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `test-results/${info.project.name}-arena-loot.png` });
   expect(errors).toEqual([]);
