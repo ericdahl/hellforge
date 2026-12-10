@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.60.0',
+    date: '2026-12-10',
+    notes: [
+      'The death screen says what killed you, like "Slain by an Imp Hexer" or "Frozen to death", and exactly how much gold you lose, instead of "some of your gold".',
+    ],
+  },
+  {
     version: '0.59.0',
     date: '2026-12-10',
     notes: [

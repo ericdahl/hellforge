@@ -915,16 +915,20 @@ export class Game implements PanelHost {
     const hc = c.hardcore;
     // Fallen in a boss's hall: the portal left at its door can be taken straight away.
     const hall = hc ? '' : this.world.diedInHall;
+    const lost = this.world.deathGoldLoss;
+    const cost = lost ? ` You lose ${lost.toLocaleString()} gold${c.difficulty > 0 ? ' and some experience' : ''}.` : c.difficulty > 0 ? ' You lose some experience.' : '';
     const sub = hc
       ? `${c.name} has fallen forever. Hardcore heroes do not return.`
       : hall
-        ? `${hall} waits. A portal will take you back to the door of the hall. Some of your gold has been lost.`
-        : `You will awaken in ${AREA_BY_ID[this.world.homeTown].name}. Some of your gold has been lost.`;
+        ? `${hall} waits. A portal will take you back to the door of the hall.${cost}`
+        : `You will awaken in ${AREA_BY_ID[this.world.homeTown].name}.${cost}`;
+    const cause = this.world.killedBy;
     this.overlayEl.append(
       h(
         'div',
         { class: hall ? 'ov-box death hall' : 'ov-box death' },
         h('div', { class: 'ov-title' }, 'You have died'),
+        cause ? h('div', { class: 'ov-cause' }, cause) : null,
         h('div', { class: 'ov-sub' }, sub),
         hall
           ? h('button', {

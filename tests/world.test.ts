@@ -541,3 +541,37 @@ describe('monster swings', () => {
     expect(m.action?.done).toBe(true);
   });
 });
+
+describe('the death screen', () => {
+  function killedBy(id: string, dx: number) {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    w.area.monsters.length = 0;
+    const p = w.player;
+    const m = w.spawnMonster(w.area, id, p.x + dx, p.y, 'normal', {});
+    m.alert = true;
+    p.invuln = 0;
+    for (let i = 0; i < 30 * 20 && !p.dead; i++) {
+      p.life = Math.min(p.life, 1);
+      w.step(1 / 30);
+    }
+    return w;
+  }
+
+  it('names the monster that landed the killing blow', () => {
+    expect(killedBy('imp', 1).killedBy).toBe('Slain by a Cinder Imp');
+  });
+
+  it('names an archer for its arrow', () => {
+    expect(killedBy('archer', 5).killedBy).toBe('Slain by a Bone Archer');
+  });
+
+  it('says how much gold getting up will cost, and takes that much', () => {
+    const w = killedBy('imp', 1);
+    w.char.gold = 1000;
+    expect(w.deathGoldLoss).toBe(200);
+    w.respawn();
+    expect(w.char.gold).toBe(800);
+    expect(w.killedBy).toBe('');
+  });
+});
