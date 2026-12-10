@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/game/character';
 import { makeItem } from '../src/game/items';
-import { compareEquip, defaultSlot } from '../src/ui/compare';
+import { compareEquip, defaultSlot, isUpgrade } from '../src/ui/compare';
 
 describe('gear comparison', () => {
   it('shows what a better weapon changes and what it replaces', () => {
@@ -42,5 +42,28 @@ describe('gear comparison', () => {
     amu.mods = [{ stat: 'fcr', value: 20 }];
     const ch = compareEquip(c, amu, 'amulet').changes.find((x) => x.label === 'Cast Time')!;
     expect(ch.better).toBeGreaterThan(0);
+  });
+
+  it('marks a plain upgrade, but not a trade, a plain twin, or something the hero cannot wear', () => {
+    const c = createCharacter('T', 'reaver');
+    const axe = makeItem('hand_axe');
+    axe.mods = [{ stat: 'fireRes', value: 20 }];
+    expect(isUpgrade(c, makeItem('short_sword'))).toBe(false);
+    const sword = makeItem('short_sword');
+    sword.mods = [{ stat: 'fireRes', value: 20 }];
+    expect(isUpgrade(c, sword)).toBe(true);
+    sword.identified = false;
+    expect(isUpgrade(c, sword)).toBe(false);
+    // More reach for a shield given up is a trade.
+    const staff = makeItem('short_staff');
+    staff.mods = [{ stat: 'fireRes', value: 20 }];
+    expect(isUpgrade(c, staff)).toBe(false);
+    const ring = makeItem('ring');
+    expect(isUpgrade(c, ring)).toBe(false);
+    ring.mods = [{ stat: 'life', value: 10 }];
+    expect(isUpgrade(c, ring)).toBe(true);
+    c.level = 1;
+    ring.reqLvl = 30;
+    expect(isUpgrade(c, ring)).toBe(false);
   });
 });

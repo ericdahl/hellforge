@@ -7,7 +7,7 @@ import { type ClassId, baseOf, buyPrice, displayName, gamblePrice, itemColor, LA
 import { GAMBLE_KINDS, type World } from '../game/world';
 import { itemIconUrl } from '../render/icons';
 import { h, isTouch } from './dom';
-import { compareEquip, defaultSlot } from './compare';
+import { compareEquip, defaultSlot, isUpgrade } from './compare';
 import { forgeActions, forgeBadge, forgePanel } from './forge';
 import { DEPTH_BASE_LEVEL } from '../game/depths';
 import { forgeRank, MASTERY_RANKS } from '../game/forge';
@@ -63,7 +63,7 @@ function rarityClass(it: Item) {
   return `r-${it.rarity}${it.rarity === 'normal' && it.sockets ? ' r-sock' : ''}`;
 }
 
-function itemTile(host: PanelHost, it: Item, opts: { x?: number; y?: number; from: Selection['from']; slot?: Slot; bad?: boolean }) {
+function itemTile(host: PanelHost, it: Item, opts: { x?: number; y?: number; from: Selection['from']; slot?: Slot; bad?: boolean; up?: boolean }) {
   const b = baseOf(it);
   const selected = host.sel?.uid === it.uid;
   const el = h(
@@ -83,17 +83,20 @@ function itemTile(host: PanelHost, it: Item, opts: { x?: number; y?: number; fro
     h('img', { src: itemIconUrl(it), alt: '', draggable: 'false' }),
     it.sockets ? h('span', { class: 'socks' }, '◦'.repeat(it.gems.length) + '·'.repeat(it.sockets - it.gems.length)) : null,
     forgeBadge(it),
+    opts.up ? h('span', { class: 'up', title: 'An upgrade' }) : null,
   );
   return el;
 }
 
 export function grid(host: PanelHost, entries: GridEntry[], cols: number, rows: number, from: Selection['from']) {
   const c = host.world.char;
+  const buffs = host.world.buffTotals();
   const g = h('div', { class: 'grid', style: { width: `calc(var(--cell) * ${cols})`, height: `calc(var(--cell) * ${rows})` } });
   for (const e of entries) {
     const b = baseOf(e.item);
     const bad = b.kind !== 'potion' && b.kind !== 'gem' && b.kind !== 'scroll' && !!requirementError(c, e.item, host.world.stats);
-    g.append(itemTile(host, e.item, { x: e.x, y: e.y, from, bad }));
+    const up = !bad && (from === 'inv' || from === 'stash') && isUpgrade(c, e.item, buffs);
+    g.append(itemTile(host, e.item, { x: e.x, y: e.y, from, bad, up }));
   }
   return g;
 }
@@ -322,6 +325,7 @@ function vendorPanel(host: PanelHost, kind: 'healer' | 'smith') {
   const c = w.char;
   const info = w.npcInfo(kind);
   const list = h('div', { class: 'vendor' });
+  const buffs = w.buffTotals();
   for (const it of w.vendors[kind]) {
     const b = baseOf(it);
     const sel = host.sel?.uid === it.uid;
@@ -330,7 +334,7 @@ function vendorPanel(host: PanelHost, kind: 'healer' | 'smith') {
         'button',
         { class: `vrow ${sel ? 'sel' : ''}`, 'data-uid': it.uid, 'data-from': 'vendor', onclick: () => host.select(sel ? null : { uid: it.uid, from: 'vendor' }) },
         h('img', { src: itemIconUrl(it), alt: '', style: { aspectRatio: `${b.w}/${b.h}` } }),
-        h('span', { class: 'vname', style: { color: itemColor(it) } }, displayName(it)),
+        h('span', { class: 'vname', style: { color: itemColor(it) } }, displayName(it), isUpgrade(c, it, buffs) ? h('span', { class: 'up', title: 'An upgrade' }) : null),
         h('span', { class: `vprice ${c.gold < buyPrice(it) ? 'red' : 'gold'}` }, String(buyPrice(it))),
       ),
     );
@@ -771,7 +775,7 @@ function helpPanel(host: PanelHost) {
       'The <span class="gold2">captain</span> in every town hires out one companion at a time: a Shieldbearer, a Bowman or an Ember-Keeper. They fight at your level, follow you between areas, and can be brought back at any captain for a fee if they fall.',
     ]],
     ['Loot and growth', [
-      'Gear drops in <span class="blue">magic</span>, <span class="rare">rare</span>, <span class="green">set</span> and <span class="uniq">unique</span> qualities. Rare, set and unique items drop unidentified: the sage in each town identifies them for free. Insert gems into socketed gear.',
+      'Gear drops in <span class="blue">magic</span>, <span class="rare">rare</span>, <span class="green">set</span> and <span class="uniq">unique</span> qualities. Rare, set and unique items drop unidentified: the sage in each town identifies them for free. Insert gems into socketed gear. A small green arrow on an item means it would be a plain upgrade: everything it changes gets better.',
       'Each level grants 5 stat points and 1 skill point. Higher difficulties lower your resistances, so collect resist gear. Slaying Vhorza on Normal earns a <span class="gold2">respec</span>, and so does each difficulty you finish. It is spent from the Character or Skills panel: every point comes back to be placed again.',
       'At <span class="gold2">the Forge</span> beside the blacksmith, salvage loot you do not need into Cinders and Essences, then spend them on the gear you keep: Heat it up to +10, Temper or Quench its affixes, Smelt three items into a better one. Heating past +5 can fail and crack the item back a level. Forge mastery grows with every job and teaches new ones.',
     ]],

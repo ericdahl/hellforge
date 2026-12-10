@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.51.0',
+    date: '2026-12-10',
+    notes: [
+      'Items in your backpack, your stash and the shops show a small green arrow when wearing them would be a plain upgrade: everything they change gets better. Trades, like more damage for less life, are left for you to judge.',
+    ],
+  },
+  {
     version: '0.50.0',
     date: '2026-12-10',
     notes: [

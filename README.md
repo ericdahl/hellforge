@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.51.0 | | A green arrow marks plain upgrades |
 | 0.50.0 | | Unique items are orange |
 | 0.49.0 | | Bigger inventory cells on a phone held sideways |
 | 0.48.0 | | How to Play in sections, for your class and your device |
