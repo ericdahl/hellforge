@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AFFIXES, BASES, baseOf, describeMods, displayName, gamble, gemMods, generateItem, itemDefense, itemMods, makeItem,
+  AFFIXES, BASES, baseOf, describeMods, displayName, gamble, gamblePrice, gemMods, generateItem, itemDefense, itemMods, makeItem,
   LABEL_LEVEL_NAMES, LABEL_LEVELS, labelShown, nextLabelLevel, rollDrops, rollRarity, SETS, uniqueFit, UNIQUES, type LabelLevel, type Rarity,
 } from '../src/game/items';
 import { computeStats, createCharacter, slotsFor } from '../src/game/character';
@@ -134,6 +134,25 @@ describe('generateItem', () => {
   it('gamble respects the requested kind', () => {
     const rng = new Rng(11);
     for (let i = 0; i < 100; i++) expect(baseOf(gamble(rng, 'boots', 12)).kind).toBe('boots');
+  });
+
+  it('gamble gives a rare or better about one time in three', () => {
+    const rng = new Rng(12);
+    const n: Record<string, number> = {};
+    for (let i = 0; i < 4000; i++) {
+      const r = gamble(rng, 'ring', 30, 'hunter').rarity;
+      n[r] = (n[r] ?? 0) + 1;
+    }
+    expect(n.normal ?? 0).toBe(0);
+    expect((n.unique ?? 0) / 4000).toBeGreaterThan(0.015);
+    expect(((n.unique ?? 0) + (n.set ?? 0) + (n.rare ?? 0)) / 4000).toBeGreaterThan(0.3);
+  });
+
+  it('gamble costs a few areas of gold, not a whole act', () => {
+    // About 3,000 gold an area comes in through Act 2.
+    expect(gamblePrice('ring', 31)).toBeLessThan(14000);
+    expect(gamblePrice('ring', 41)).toBeLessThan(24000);
+    expect(gamblePrice('boots', 5)).toBeGreaterThan(gamblePrice('boots', 4));
   });
 
   it('every base can be generated at its quality level', () => {

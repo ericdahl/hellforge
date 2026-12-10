@@ -131,7 +131,7 @@ function detail(host: PanelHost, context: 'inventory' | 'vendor' | 'stash'): HTM
   }
   const item = it;
   const b = baseOf(item);
-  const price = sel.from === 'vendor' ? `<div class="gold">Cost: ${buyPrice(item)} gold</div>` : context === 'vendor' && sel.from === 'inv' ? `<div class="gold">Sell value: ${sellPrice(item)} gold</div>` : '';
+  const price = sel.from === 'vendor' ? `<div class="gold">Cost: ${buyPrice(item).toLocaleString()} gold</div>` : context === 'vendor' && sel.from === 'inv' ? `<div class="gold">Sell value: ${sellPrice(item).toLocaleString()} gold</div>` : '';
   const tip = h('div', { class: 'tt', html: itemTooltip(item, c, price) });
   const slot = sel.from === 'equip' ? null : defaultSlot(c, item);
   if (slot) box.append(...compareView(host, item, slot, tip));
@@ -237,7 +237,7 @@ export function itemActions(host: PanelHost, sel: Selection, context: ItemContex
     if (b.kind === 'gem') {
       w.socketTargets().forEach((t, i) => act(`Socket into ${displayName(t)}`, i === 0 ? 'G' : undefined, () => w.socketGem(item.uid, t.uid) && host.select(null), '', i === 0 && context !== 'vendor'));
     }
-    if (context === 'vendor') act(`Sell (${sellPrice(item)})`, 'S', () => { w.sell(item.uid); host.select(null); }, 'gold-btn', true);
+    if (context === 'vendor') act(`Sell (${sellPrice(item).toLocaleString()})`, 'S', () => { w.sell(item.uid); host.select(null); }, 'gold-btn', true);
     if (context === 'stash') act(stashShared ? 'To Shared Stash' : 'To Stash', 'X', () => w.toStash(item.uid, stashShared) && host.select(null), '', true);
     if (context === 'inventory') act('Drop', 'D', () => { w.dropFromInventory(item.uid); host.select(null); }, 'danger');
   } else if (sel.from === 'equip' && sel.slot) {
@@ -335,7 +335,7 @@ function vendorPanel(host: PanelHost, kind: 'healer' | 'smith') {
         { class: `vrow ${sel ? 'sel' : ''}`, 'data-uid': it.uid, 'data-from': 'vendor', onclick: () => host.select(sel ? null : { uid: it.uid, from: 'vendor' }) },
         h('img', { src: itemIconUrl(it), alt: '', style: { aspectRatio: `${b.w}/${b.h}` } }),
         h('span', { class: 'vname', style: { color: itemColor(it) } }, displayName(it), isUpgrade(c, it, buffs) ? h('span', { class: 'up', title: 'An upgrade' }) : null),
-        h('span', { class: `vprice ${c.gold < buyPrice(it) ? 'red' : 'gold'}` }, String(buyPrice(it))),
+        h('span', { class: `vprice ${c.gold < buyPrice(it) ? 'red' : 'gold'}` }, buyPrice(it).toLocaleString()),
       ),
     );
   }
@@ -688,7 +688,7 @@ function fencePanel(host: PanelHost) {
           }
           host.refresh();
         },
-      }, h('span', { class: 'vname' }, `Mystery ${names[k]}`), h('span', { class: `vprice ${c.gold < price ? 'red' : 'gold'}` }, String(price))),
+      }, h('span', { class: 'vname' }, `Mystery ${names[k]}`), h('span', { class: `vprice ${c.gold < price ? 'red' : 'gold'}` }, price.toLocaleString())),
     );
   }
   return h(
