@@ -73,6 +73,18 @@ describe('town', () => {
     expect(w.player.mana).toBeCloseTo(94, 0);
   });
 
+  it('every melee blow that lands holds the action for a moment', () => {
+    const w = makeWorld();
+    w.enterArea('cinder_fields', 'start');
+    const m = nextToMonster(w);
+    w.events.length = 0;
+    w.player.invuln = 999;
+    run(w, 3, () => {
+      if (!w.player.action && !m.dead) w.cmdSkill('attack', m.x, m.y, m.id);
+    });
+    expect(w.events.some((e) => e.type === 'hitstop')).toBe(true);
+  });
+
   it('talking to the healer restores life', () => {
     const w = makeWorld();
     w.player.life = 5;

@@ -348,10 +348,12 @@ export class Game implements PanelHost {
         case 'hitstop':
           // Nothing holds the action as long as a boss dying.
           if (e.t >= 0.3) want(6, BUZZ.bossDeath);
-          // Small freezes need a gap between them, or rapid crits would stutter; big ones always land.
-          if (this.settings.screenFx && (e.t >= 0.2 || this.freezeGap <= 0)) {
+          // Small freezes need a gap between them, or rapid hits would stutter; big ones always land, and a crit
+          // still lands just after the slight freeze of a plain blow.
+          if (this.settings.screenFx && (e.t >= 0.2 || this.freezeGap <= 0 || e.t > this.lastFreeze)) {
             this.freeze = Math.min(0.4, Math.max(this.freeze, e.t));
             this.freezeGap = 0.4;
+            this.lastFreeze = e.t;
           }
           break;
         case 'flash':
@@ -1132,6 +1134,8 @@ export class Game implements PanelHost {
 
   private freeze = 0;
   private freezeGap = 0;
+  /** How long the last freeze held, so a heavier one is never swallowed by the gap after a lighter one. */
+  private lastFreeze = 0;
   private keysDown = new Set<string>();
   private pointer = { x: -1, y: -1 };
 

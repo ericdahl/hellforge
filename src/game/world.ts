@@ -199,6 +199,9 @@ export interface Ring {
   hit: Set<number>;
 }
 
+/** The freeze on every melee blow the hero lands; crits and heavy blows freeze longer. */
+export const MELEE_HITSTOP = 0.03;
+
 /** Seconds between a Fire Enchanted monster falling and its body bursting. */
 export const DEATH_FUSE = 0.6;
 /** Seconds between a bursting monster (a Rime-Thrall) cracking and its shards flying. */
@@ -3246,6 +3249,8 @@ export class World {
     });
     if (hit) {
       this.sound('hit');
+      // Every blow that lands bites for a moment, so a plain swing feels as solid as a crit.
+      this.emit({ type: 'hitstop', t: MELEE_HITSTOP });
       // A burning blade keeps its wielder a little warmer.
       if (dmg.fire > 0) this.feedEmber(0.025);
       if (def.id === 'frenzy') {
