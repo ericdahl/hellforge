@@ -219,6 +219,8 @@ export const BRAZIER_RADIUS = 4.5;
 /** Seconds a full ember lasts in the cold with no fire near, and how long frostbite takes to set in once it is out. */
 export const EMBER_TIME = 60;
 export const FROST_TIME = 10;
+/** The ember's heat below which the hero is warned to find a fire. */
+export const EMBER_LOW = 0.3;
 export type Ally = 'skeleton' | 'golem' | 'ballista' | 'bellows' | 'sentinel' | 'furnace' | 'worker' | 'hireling';
 const ALLY_DEF: Record<Exclude<Ally, 'hireling'>, string> = {
   skeleton: 'raised_skeleton', golem: 'grave_golem', ballista: 'ballista_turret', bellows: 'bellows_turret', sentinel: 'brass_sentinel', furnace: 'furnace',
@@ -1542,6 +1544,7 @@ export class World {
     if (a.def.town) this.endSpree(true);
     // The ember is fed at every town fire, and anywhere the cold is not loose.
     if (!a.def.cold) (this.ember = 1), (this.frost = 0);
+    else this.tellOnce('cold');
     // Turrets and furnaces are left behind; anything that walks comes along.
     this.minions = this.minions.filter((mi) => !mi.dead && !mi.fixed);
     this.syncHireling();
@@ -4600,6 +4603,7 @@ export class World {
     const was = this.ember;
     if (fire > 0) this.ember = Math.min(1, this.ember + 0.45 * fire * dt);
     else this.ember = Math.max(0, this.ember - (dt / EMBER_TIME) * (1 + 2.5 * this.storm));
+    if (was >= EMBER_LOW && this.ember < EMBER_LOW && this.ember > 0) this.msg('The ember burns low. Find a fire or a brazier.', '#a8e0ff', 'ember_low');
     if (was > 0 && this.ember <= 0) {
       this.msg('The ember gutters. Find a fire!', '#a8e0ff', 'ember');
       this.sound('snuff');

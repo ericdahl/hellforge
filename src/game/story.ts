@@ -70,6 +70,14 @@ export const STORIES = {
       '"You came back," says Wren. She is wearing Corvin\'s second-best robe over two of her own. "Good. Do you still have it? Do not show me here. The cold notices."',
     ],
   },
+  cold: {
+    title: 'Into the Cold',
+    lines: [
+      'Past the last of the camp the wind finds you, and the ember in your fist shrinks from it like a hand from a stove.',
+      '"Out there it burns down," Wren calls after you. "A minute, less in a whiteout. Stand by any fire and it drinks the heat back. Light the braziers as you go: you only have to walk past one. Your own fire feeds it a little too."',
+      '"If it goes out, the frost gets into you. First it slows you, then it kills you, and the things up there heal while you are dark. The ones with the blue mouths drink the ember. Kill those first."',
+    ],
+  },
   frostwright: {
     title: 'What the Frostwright Made',
     lines: [

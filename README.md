@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.47.0 | | The cold explains itself, and a low ember is warned of |
 | 0.46.0 | | A respec for slaying Vhorza on Normal |
 | 0.45.0 | | `Game.log` keeps the last 40 messages, shown newest first in a **Message Log** panel (`'log'`) opened from the Game Menu; gold (`#e8c860`) messages stay up 6.4 s instead of 3.2; `announce` queues (newest two kept) instead of replacing the one on screen, except that a boss's name card cuts in over anything that is not a boss's |
 | 0.44.0 | | The healer's and smith's panels get a **Sell N plain items (G gold)** button under the pack (`World.junkForSale()`, `World.sellJunk()`), selling what the forge's `isJunk` would salvage: normal equipment never heated and holding no gems |

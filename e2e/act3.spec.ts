@@ -47,6 +47,10 @@ test('the caravan carries you north to Emberwatch, and the ember matters in the 
     for (const m of w.area.monsters) m.dead = true;
     w.ember = 0.6;
   });
+  // The first step into the cold explains the ember.
+  await expect(page.locator('.ov-box.story .ov-title')).toHaveText('Into the Cold');
+  await page.locator('.ov-box.story .btn.primary').click();
+  await expect(page.locator('.overlay')).toBeHidden();
   await expect(page.locator('.hud .ember')).toBeVisible();
   await expect(page.locator('.hud .area-name')).toContainText('beacons dark');
   await page.waitForTimeout(1200);
