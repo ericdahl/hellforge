@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.41.0',
+    date: '2026-12-10',
+    notes: [
+      'Every melee blow that lands now bites with a tiny pause, so an ordinary swing feels as solid as a critical hit. Crits and crushing blows still pause longest.',
+      'The pause never stacks into a stutter when you hit fast or hit many at once, and the Shake & flashes switch in the menu turns it off.',
+    ],
+  },
+  {
     version: '0.40.0',
     date: '2026-12-10',
     notes: [
