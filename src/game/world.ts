@@ -221,6 +221,8 @@ export const EMBER_TIME = 60;
 export const FROST_TIME = 10;
 /** The ember's heat below which the hero is warned to find a fire. */
 export const EMBER_LOW = 0.3;
+/** The share of carried gold a softcore death costs. */
+export const DEATH_GOLD_SHARE = 0.2;
 /** How far away gold on the ground is picked up just by walking past. */
 export const GOLD_REACH = 1.6;
 export type Ally = 'skeleton' | 'golem' | 'ballista' | 'bellows' | 'sentinel' | 'furnace' | 'worker' | 'hireling';
@@ -612,6 +614,10 @@ export class World {
   private introduced = new Set<number>();
   /** Whose hall the hero last fell in, while the portal left for them has not been told of. */
   private hallPortal = '';
+  /** The monster behind the last hit that hurt the hero, if any. */
+  private hurtBy: Monster | undefined;
+  /** What the hero died of, for the death screen ('Slain by a Bone Archer', 'Frozen to death'); empty if it is not known. */
+  killedBy = '';
   /** Cursed shrines whose ambush is still being fought, by the shrine's object id. */
   private ambushes = new Map<number, { area: AreaState; x: number; y: number; wave: number }>();
   private stormShrineT = 0;
@@ -3705,6 +3711,8 @@ export class World {
     if (d.cold > 0) p.chill = Math.max(p.chill, Math.min(PLAYER_CHILL, 0.4 + ((d.cold * (1 - Math.min(75, res.cold) / 100)) / Math.max(1, st.maxLife)) * 8));
     p.life -= total;
     p.hurt = 0.25;
+    // Whatever lands the killing blow is named on the death screen; a hit from nothing nameable names nothing.
+    this.hurtBy = o.source;
     if (total >= 1) this.floatText(p.x, p.y, String(Math.round(total)), '#ff5050');
     if (total > st.maxLife * 0.08) this.sound('hurt');
     if (total > st.maxLife * 0.2) {
@@ -3722,8 +3730,10 @@ export class World {
     return true;
   }
 
-  private die() {
+  private die(how?: string) {
     const p = this.player;
+    const by = this.hurtBy;
+    this.killedBy = how ?? (by ? `Slain by ${by.superId || by.rarity === 'unique' || by.rarity === 'boss' ? by.name : `${/^[aeiou]/i.test(by.name) ? 'an' : 'a'} ${by.name}`}` : '');
     // Falling in a boss's hall leaves a way back: a portal by its door, waiting in town.
     const ar = this.area.arena;
     const g = ar?.engaged ? ar.gates[0] : undefined;
@@ -3767,8 +3777,10 @@ export class World {
   respawn() {
     const c = this.char;
     const p = this.player;
-    const lost = Math.floor(c.gold * 0.2);
+    const lost = this.deathGoldLoss;
     c.gold -= lost;
+    this.killedBy = '';
+    this.hurtBy = undefined;
     if (c.difficulty > 0) {
       const floor = xpForLevel(c.level);
       const span = xpForLevel(c.level + 1) - floor;
@@ -3791,6 +3803,16 @@ export class World {
     if (this.hallPortal && this.portal) this.msg(`A portal stands open, back to the door of ${this.hallPortal.replace(/^The /, 'the ')}'s hall`, '#9ad0ff');
     this.hallPortal = '';
     if (c.daily.run) this.msg('The Daily Descent goes on: take the waypoint back down, or end it there', '#ffb060');
+  }
+
+  /** The gold a softcore death takes when the hero gets up again. */
+  get deathGoldLoss(): number {
+    return Math.floor(this.char.gold * DEATH_GOLD_SHARE);
+  }
+
+  /** The monster that loosed a projectile, if it is still in the area. */
+  private shooter(pr: { srcId?: number }): Monster | undefined {
+    return pr.srcId === undefined ? undefined : this.area.monsters.find((m) => m.id === pr.srcId);
   }
 
   /** Whose hall the hero fell in, while the portal back to its door is waiting; empty after any other death. */
@@ -4404,7 +4426,7 @@ export class World {
         this.fx({ kind: 'dust', x: p.x, y: p.y, dur: 0.6 });
         this.emit({ type: 'shake', amount: 7 });
         this.sound('boom');
-        this.damagePlayer(dmg('phys', 0.45), { level: m.level });
+        this.damagePlayer(dmg('phys', 0.45), { level: m.level, source: m });
         p.action = null;
         p.intent = null;
         for (let i = 0; i < 9; i++) this.addTimer(i * 0.025, () => void (!p.dead && this.area.def.id === WYRM_AREA && this.moveEntity(p, ux * 0.5, uy * 0.5, 0.3)));
@@ -4490,7 +4512,7 @@ export class World {
     this.sound('boom');
     const dmg = elemDamage(m.def.element ?? 'phys', roll(this.rng, m.dmgMin, m.dmgMax) * (strike ? 1.6 : 1.25));
     const p = this.player;
-    if (Math.hypot(p.x - m.x, p.y - m.y) < r + 0.3) this.damagePlayer(dmg, { level: m.level });
+    if (Math.hypot(p.x - m.x, p.y - m.y) < r + 0.3) this.damagePlayer(dmg, { level: m.level, source: m });
     for (const mi of this.minions) if (!mi.dead && Math.hypot(mi.x - m.x, mi.y - m.y) < r + mi.def.radius) this.damageMinion(mi, dmg, { level: m.level });
   }
 
@@ -4597,7 +4619,7 @@ export class World {
       this.emit({ type: 'flash', color: '#fff4d0', a: 0.7 });
       this.emit({ type: 'shake', amount: 12 });
       this.sound('boom');
-      if (!spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < R + 0.3)) this.damagePlayer(elemDamage('fire', this.stats.maxLife * 0.6), { level: m.level });
+      if (!spots.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < R + 0.3)) this.damagePlayer(elemDamage('fire', this.stats.maxLife * 0.6), { level: m.level, source: m });
     });
   }
 
@@ -4658,7 +4680,7 @@ export class World {
       if (before < 1) this.msg('You are freezing. Get to a fire!', '#ff8a6a', 'freeze');
       p.life -= this.stats.maxLife * 0.04 * dt;
       p.hurt = Math.max(p.hurt, 0.08);
-      if (p.life <= 0) this.die();
+      if (p.life <= 0) this.die('Frozen to death');
     }
   }
 
@@ -4718,7 +4740,7 @@ export class World {
     if (m.atkCd <= 0) {
       m.atkCd = 1 / m.def.attackRate;
       m.life = Math.min(m.maxLife, m.life + m.maxLife * 0.05);
-      if (dry) this.damagePlayer(elemDamage('cold', roll(this.rng, m.dmgMin, m.dmgMax) * 0.7), { level: m.level });
+      if (dry) this.damagePlayer(elemDamage('cold', roll(this.rng, m.dmgMin, m.dmgMax) * 0.7), { level: m.level, source: m });
     }
     return true;
   }
@@ -4808,7 +4830,7 @@ export class World {
         this.floatText(p.x, p.y, 'Sheltered', '#ffb060', 16);
         return;
       }
-      if (this.damagePlayer(elemDamage('cold', this.stats.maxLife * 0.6), { level: m.level })) {
+      if (this.damagePlayer(elemDamage('cold', this.stats.maxLife * 0.6), { level: m.level, source: m })) {
         this.ember = 0;
         this.frost = Math.max(this.frost, 0.6);
       }
@@ -4831,7 +4853,7 @@ export class World {
       this.sound('snuff');
       for (const o of a.objects) if (o.kind === 'brazier' && Math.hypot(o.x - at.x, o.y - at.y) <= R + 1.5) this.snuffBrazier(o);
       if (p.dead || Math.hypot(p.x - at.x, p.y - at.y) > R) return;
-      if (this.damagePlayer(elemDamage('cold', roll(this.rng, m.dmgMin, m.dmgMax) * 0.7), { level: m.level })) this.ember = Math.max(0, this.ember - 0.5);
+      if (this.damagePlayer(elemDamage('cold', roll(this.rng, m.dmgMin, m.dmgMax) * 0.7), { level: m.level, source: m })) this.ember = Math.max(0, this.ember - 0.5);
     });
   }
 
@@ -4923,7 +4945,7 @@ export class World {
         pr.ttl = 0;
       } else if (!p.dead && Math.hypot(p.x - pr.x, p.y - pr.y) < 0.3 + pr.radius) {
         if (pr.explode) this.explode(pr);
-        else if (this.damagePlayer(pr.dmg, { ar: pr.ar, level: pr.srcLevel, missile: true }) && pr.sap && this.cold) this.ember = Math.max(0, this.ember - pr.sap);
+        else if (this.damagePlayer(pr.dmg, { ar: pr.ar, level: pr.srcLevel, missile: true, source: this.shooter(pr) }) && pr.sap && this.cold) this.ember = Math.max(0, this.ember - pr.sap);
         pr.ttl = 0;
       }
     }
@@ -4948,7 +4970,7 @@ export class World {
     if (pr.owner === 'player') {
       for (const m of this.monstersNear(pr.x, pr.y, r)) this.damageMonster(m, pr.dmg, { arcane: pr.arcane, poisonStack: pr.stack });
     } else {
-      if (Math.hypot(this.player.x - pr.x, this.player.y - pr.y) < r + 0.3) this.damagePlayer(pr.dmg, { level: pr.srcLevel });
+      if (Math.hypot(this.player.x - pr.x, this.player.y - pr.y) < r + 0.3) this.damagePlayer(pr.dmg, { level: pr.srcLevel, source: this.shooter(pr) });
       for (const mi of this.minions) if (!mi.dead && Math.hypot(mi.x - pr.x, mi.y - pr.y) < r + mi.def.radius) this.damageMinion(mi, pr.dmg, { level: pr.srcLevel });
     }
   }
