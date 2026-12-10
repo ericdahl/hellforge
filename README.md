@@ -119,7 +119,7 @@ Act 1 has imps that flee when a packmate dies and Hexers that raise them again, 
 
 Every weapon and armor base comes in three tiers. Normal bases drop through the Normal campaign. Emberforged (exceptional) bases, with twice the base damage or defense, drop from Nightmare on. Hellforged (elite) bases, with three times, drop late in Nightmare and through Hell. The finer tiers need more Strength, Dexterity and level, and have their own affixes and uniques: one weapon unique per class in each tier, and one for each kind of armor.
 
-Magic and better items drop unidentified; the sage identifies them for free. Gems in seven types and five grades go into sockets, with different effects in weapons, armor and shields. Your inventory is a grid where items take up space by size. Magic find improves your odds.
+Magic items drop ready to use; rare, set and unique items drop unidentified, and the sage identifies them for free. Uniques favour the hero's class: their own class's weapons and armor, then weapons they can wield. Items from monsters are made at least four levels below the hero (up to six above the area), so an area a hero has outgrown still drops gear worth wearing. Gems in seven types and five grades go into sockets, with different effects in weapons, armor and shields. Your inventory is a grid where items take up space by size. Magic find improves your odds.
 
 ### The Forge
 
@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.42.0 | | A unique rolled from the item-level pool is weighted by `uniqueFit` (the hero's class piece ×3, another class's ×0.2, a weapon in `CLASS_WEAPONS` ×2, another weapon ×0.3); magic items are made identified; `spawnDrops` raises the drop level outside the Underforge to `max(mlvl, min(mlvl + DROP_LEVEL_REACH, clvl − DROP_LEVEL_LAG))` (6 and 4); How to Play no longer says Old Corvin identifies items |
 | 0.41.0 | | Every melee blow the hero lands emits a `MELEE_HITSTOP` (0.03 s) hitstop; in `Game`, a freeze longer than the last one always lands even inside the 0.4 s gap, so a crit right after a plain blow still freezes (`lastFreeze`) |
 | 0.40.0 | | Iron Skin gains `pct3` (`dim(6, 1.5, l, 35)`), a percent cut to physical damage after the flat reduction (`Stats.physReduce`); Frost Shell gains `pct2` (`dim(15, 1.5, l, 45)`), the share of each blow taken from mana while there is mana; War Cry `4+5l+l²/3`–`8+8l+l²/2` (was `4+4l`–`8+6l`); Whirlwind `+60+16l%` (was `+20+12l%`); Charged Bolt `2+2l`–`5+3l` per bolt (was `1+l`–`4+2l`); Arcanist life 45 + 1.5 a level + 2.5 per Vitality (was 40 + 1 + 2); Fire Bolt `+5/+6` a rank (was `+4/+5`), Ice Bolt `+4/+5` (was `+3/+4`), Fireball `10+9(l−1)`–`18+12(l−1)` (was `8+7`–`16+9`) |
 | 0.39.0 | | Fire Enchanted bodies burst `DEATH_FUSE` (0.6 s) after death, inside a `meteor_mark` ring, as a `grounded` hazard (no falling glow); a bursting monster (Rime-Thrall, Glass Scarab) cracks behind a `frost_mark` and throws its shards `BURST_FUSE` (0.4 s) later; a cold hit chills the hero for 0.4 s plus 8 s per share of max life taken (after cold resistance), up to 1.5 s, and never shortens a longer chill |

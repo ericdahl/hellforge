@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AFFIXES, BASES, baseOf, describeMods, displayName, gamble, gemMods, generateItem, itemDefense, itemMods, makeItem,
-  LABEL_LEVEL_NAMES, LABEL_LEVELS, labelShown, nextLabelLevel, rollDrops, rollRarity, SETS, UNIQUES, type LabelLevel, type Rarity,
+  LABEL_LEVEL_NAMES, LABEL_LEVELS, labelShown, nextLabelLevel, rollDrops, rollRarity, SETS, uniqueFit, UNIQUES, type LabelLevel, type Rarity,
 } from '../src/game/items';
 import { computeStats, createCharacter, slotsFor } from '../src/game/character';
 import { Rng } from '../src/game/rng';
@@ -77,7 +77,7 @@ describe('generateItem', () => {
         expect(it.mods.length).toBe(0);
         expect(b.magicOnly).toBeFalsy();
       }
-      if (it.rarity !== 'normal') expect(it.identified).toBe(false);
+      if (it.rarity !== 'normal') expect(it.identified).toBe(it.rarity === 'magic');
       if (b.defMin !== undefined) {
         expect(it.def).toBeGreaterThanOrEqual(b.defMin);
         expect(it.def).toBeLessThanOrEqual(b.defMax!);
@@ -237,5 +237,19 @@ describe('settings saved before labels had levels', () => {
   it('keep a saved level, and start at All with nothing saved', async () => {
     expect((await load({ labels: 'rare' })).labels).toBe('rare');
     expect((await load({})).labels).toBe('all');
+  });
+
+  it('uniques favour what the hero can use', () => {
+    const fit = (classId: Parameters<typeof uniqueFit>[1]) => {
+      const rng = new Rng(5);
+      let mine = 0;
+      for (let i = 0; i < 400; i++) {
+        const it = generateItem(rng, 30, { rarity: 'unique', classId, kinds: ['weapon'] });
+        if (it.uniqueId && uniqueFit(UNIQUES.find((u) => u.id === it.uniqueId)!, classId) > 1) mine++;
+      }
+      return mine / 400;
+    };
+    expect(fit('forgewright')).toBeGreaterThan(0.5);
+    expect(uniqueFit(UNIQUES.find((u) => u.base === 'sledge') ?? UNIQUES[0], 'arcanist')).toBeLessThanOrEqual(1);
   });
 });

@@ -199,6 +199,11 @@ export interface Ring {
   hit: Set<number>;
 }
 
+/** Drops are made at least this many levels below the hero... */
+export const DROP_LEVEL_LAG = 4;
+/** ...but never more than this many above the area's own level. */
+export const DROP_LEVEL_REACH = 6;
+
 /** The freeze on every melee blow the hero lands; crits and heavy blows freeze longer. */
 export const MELEE_HITSTOP = 0.03;
 
@@ -2040,6 +2045,9 @@ export class World {
   }
 
   private spawnDrops(x: number, y: number, mlvl: number, tier: DropTier) {
+    // A hero who has outgrown an area still finds gear worth wearing: drops are made a few levels below the hero,
+    // up to six above the area. The Underforge keeps its own depth-driven levels.
+    if (!this.depth) mlvl = Math.max(mlvl, Math.min(mlvl + DROP_LEVEL_REACH, this.char.level - DROP_LEVEL_LAG));
     const lucky = this.player.buffs.shrine_fortune ? 1 : 0;
     // The deeper the floor, the more the dead give up.
     const deep = depthFortune(this.depth);
