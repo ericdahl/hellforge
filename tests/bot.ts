@@ -289,6 +289,8 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
           continue;
         }
         let skill = MAIN[classId].find((id) => (c.skills[id] ?? 0) > 0 && SKILL_BY_ID[id].mana(c.skills[id]) <= p.mana) ?? 'attack';
+        // A spread of arrows wastes most of itself on one boss: a Hunter takes it on with single shots.
+        if (classId === 'hunter' && skill === 'multishot' && m.superId && !w.area.monsters.some((o) => o !== m && !o.dead && Math.hypot(o.x - p.x, o.y - p.y) < 6) && (c.skills.power_shot ?? 0) > 0 && SKILL_BY_ID.power_shot.mana(c.skills.power_shot) <= p.mana) skill = 'power_shot';
         // Fire stokes a Slag Golem: an Arcanist tempers it brittle with ice first, then goes back to fire.
         if (m.def.slag && (m.heat ?? 0) > SLAG_BRITTLE && (c.skills.ice_bolt ?? 0) > 0 && SKILL_BY_ID.ice_bolt.mana(c.skills.ice_bolt) <= p.mana) skill = 'ice_bolt';
         w.cmdSkill(skill, m.x, m.y, m.id);
