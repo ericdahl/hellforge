@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addToInventory } from '../src/game/character';
-import { makeItem } from '../src/game/items';
+import { baseOf, makeItem } from '../src/game/items';
 import { elemDamage, LOOT_BOUNCE, type World } from '../src/game/world';
 import { makeWorld, nextToMonster, run } from './helpers';
 
@@ -83,6 +83,18 @@ describe('town', () => {
       if (!w.player.action && !m.dead) w.cmdSkill('attack', m.x, m.y, m.id);
     });
     expect(w.events.some((e) => e.type === 'hitstop')).toBe(true);
+  });
+
+  it('an outgrown area drops gear made nearer the hero\'s level, up to six above the area', () => {
+    const w = makeWorld();
+    w.char.level = 20;
+    w.enterArea('cinder_fields', 'start');
+    const before = w.area.ground.length;
+    const spawn = (w as unknown as { spawnDrops(x: number, y: number, mlvl: number, tier: string): void }).spawnDrops.bind(w);
+    for (let i = 0; i < 40; i++) spawn(w.player.x, w.player.y, 1, 'boss');
+    const items = w.area.ground.slice(before).filter((g) => g.item && g.item.rarity !== 'normal' && baseOf(g.item).kind !== 'potion');
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((g) => g.item!.ilvl === 7)).toBe(true);
   });
 
   it('talking to the healer restores life', () => {

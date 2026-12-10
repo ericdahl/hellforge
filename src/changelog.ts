@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.42.0',
+    date: '2026-12-10',
+    notes: [
+      'Unique items now favour your class: your own class\'s weapons and armour turn up most, then weapons you can wield, and other classes\' gear much less often.',
+      'Magic (blue) items drop ready to use, with their properties showing. Only rare, set and unique items still need the sage.',
+      'Gear from monsters now keeps pace with you: an area you have outgrown drops items made at most four levels below yours, up to six above the area itself, so the loot you find in Act 3 is worth comparing against the smith\'s.',
+    ],
+  },
+  {
     version: '0.41.0',
     date: '2026-12-10',
     notes: [

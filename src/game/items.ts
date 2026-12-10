@@ -1019,6 +1019,18 @@ export interface RarityRoll {
   bonus: number;
 }
 
+/**
+ * How strongly a unique is favoured for a hero of this class: their own class's pieces most, weapons they can use
+ * next, and other classes' gear least, so most uniques a hero finds are ones they can use.
+ */
+export function uniqueFit(u: UniqueDef, classId?: ClassId): number {
+  if (!classId) return 1;
+  const b = baseOf(u.base);
+  if (b.forClass) return b.forClass === classId ? 3 : 0.2;
+  if (b.kind === 'weapon') return CLASS_WEAPONS[classId].includes(b.cat!) ? 2 : 0.3;
+  return 1;
+}
+
 export function rollRarity(rng: Rng, { mf, bonus }: RarityRoll): Rarity {
   const eff = (k: number) => (mf * k) / (mf + k);
   if (rng.chance(0.01 * bonus * (1 + eff(250) / 100))) return 'unique';
@@ -1044,7 +1056,7 @@ export function generateItem(rng: Rng, ilvl: number, opts: GenOpts = {}): Item {
     const kindOk = (base: string) => !opts.kinds || opts.kinds.includes(baseOf(base).kind);
     const pool = uniquesAt(ilvl).filter((u) => (u.base === b.id || !opts.base) && kindOk(u.base));
     const exact = pool.filter((u) => u.base === b.id);
-    const u = exact.length && rng.chance(0.6) ? rng.pick(exact) : pool.length ? rng.pick(pool) : null;
+    const u = exact.length && rng.chance(0.6) ? rng.pick(exact) : pool.length ? rng.weighted(pool.map((v) => ({ w: uniqueFit(v, opts.classId), v }))) : null;
     if (u) {
       const item = makeItem(u.base, ilvl, 'unique');
       item.uniqueId = u.id;
@@ -1086,7 +1098,7 @@ export function generateItem(rng: Rng, ilvl: number, opts: GenOpts = {}): Item {
     item.mods = mods;
     item.name = [pre[0]?.name, b.name, suf[0]?.name].filter(Boolean).join(' ');
     item.reqLvl = Math.max(1, ...[...pre, ...suf].map((a) => Math.floor(a.lvl * 0.8)));
-    item.identified = false;
+    // Magic items come known: only rares, sets and uniques wait for the sage.
   } else {
     const total = rng.int(3, Math.min(6, 3 + Math.floor(ilvl / 6)));
     const nPre = rng.int(1, Math.min(3, total - 1));
