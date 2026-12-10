@@ -149,6 +149,8 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
   const c = w.char;
   const reports: AreaReport[] = [];
   let planIdx = 0;
+  // Strength and Dexterity to grow into: the requirements of the better gear the hero is carrying but cannot wear yet.
+  let want = { str: 0, dex: 0 };
   for (const area of route) {
     w.enterArea(area, 'start');
     const rep: AreaReport = { area, enterLevel: c.level, time: 0, deaths: 0, potions: 0, killed: 0, total: w.area.monsters.length, bossDead: false, weapon: '', forged: 0, frozen: 0, braziers: 0 };
@@ -182,7 +184,9 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
         think = 0.5;
         while (c.statPoints > 0) {
           const st = computeStats(c);
-          if (classId === 'reaver') allocStat(c, st.str < 60 ? 'str' : 'vit');
+          if (st.str < want.str) allocStat(c, 'str');
+          else if (st.dex < want.dex) allocStat(c, 'dex');
+          else if (classId === 'reaver') allocStat(c, st.str < 60 ? 'str' : 'vit');
           else if (classId === 'forgewright') allocStat(c, st.str < 75 ? 'str' : 'vit');
           else if (classId === 'hiveborn') allocStat(c, st.str < 70 ? 'str' : 'vit');
           else if (classId === 'hunter') allocStat(c, st.dex < 70 ? 'dex' : 'vit');
@@ -195,10 +199,21 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
           else if ((c.skills[id] ?? 0) >= 20) planIdx++;
           else if (!learnSkill(c, MAIN[classId][1])) break;
         }
+        want = { str: 0, dex: 0 };
         for (const e of c.inventory.slice()) {
           e.item.identified = true;
           const b = baseOf(e.item);
-          if (!slotsFor(e.item).length || requirementError(c, e.item)) continue;
+          if (!slotsFor(e.item).length) continue;
+          if (requirementError(c, e.item)) {
+            // Keep what is better than what is worn and a few levels' points away; sell the rest, or it fills the pack.
+            const st = computeStats(c);
+            const short = Math.max(0, (b.reqStr ?? 0) - st.str) + Math.max(0, (b.reqDex ?? 0) - st.dex);
+            if (c.level >= e.item.reqLvl && short <= 30 && score(w, e.item) > 0) {
+              want = { str: Math.max(want.str, b.reqStr ?? 0), dex: Math.max(want.dex, b.reqDex ?? 0) };
+            } else if (opts.forge) w.forge({ type: 'salvage', uid: e.item.uid });
+            else w.sell(e.item.uid);
+            continue;
+          }
           if (score(w, e.item) > 0) w.equip(e.item.uid, classId === 'hiveborn' && b.kind === 'weapon' ? 'weapon' : undefined);
           // The four-armed keep a second one-hander in the off hand rather than sell it.
           else if (classId === 'hiveborn' && b.kind === 'weapon' && !b.twoHanded && b.cat !== 'wand' && (!c.equipment.offhand || (baseOf(c.equipment.offhand).kind === 'weapon' && (b.maxDmg ?? 0) > (baseOf(c.equipment.offhand).maxDmg ?? 0)))) w.equip(e.item.uid, 'offhand');
