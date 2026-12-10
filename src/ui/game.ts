@@ -18,6 +18,11 @@ import { loadSettings, loadShared, saveCharacter, saveSettings, saveShared, type
 
 const TOUCH_JOY_ZONE = 0.42;
 
+/** How many messages the Message Log keeps. */
+const LOG_LINES = 40;
+/** The colour of messages worth keeping up longer: quests, levels, points to spend. */
+const GOLD_LINE = '#e8c860';
+
 export class Game implements PanelHost {
   world: World;
   renderer: Renderer;
@@ -748,20 +753,51 @@ export class Game implements PanelHost {
     if (t) this.world.cmdInteract(t);
   }
 
+  /** The last messages shown, newest last, for the Message Log in the menu. */
+  readonly log: { text: string; color: string }[] = [];
+
   toast(text: string, color = '#e8e2d0') {
+    this.log.push({ text, color });
+    if (this.log.length > LOG_LINES) this.log.shift();
     const el = h('div', { class: 'msg', style: { color } }, text);
     this.hud.msgs.append(el);
     while (this.hud.msgs.children.length > 5) this.hud.msgs.firstElementChild!.remove();
-    setTimeout(() => el.classList.add('fade'), 3200);
-    setTimeout(() => el.remove(), 4200);
+    // Gold lines (quests, levels, points to spend) stay up twice as long as the rest.
+    const stay = color === GOLD_LINE ? 6400 : 3200;
+    setTimeout(() => el.classList.add('fade'), stay);
+    setTimeout(() => el.remove(), stay + 1000);
   }
 
-  /** A big line mid-screen for sprees, purges and ambushes. A new one replaces the last. */
+  /** Announcements waiting for the one on screen to finish. */
+  private announceQueue: { text: string; sub?: string; color: string; boss: boolean }[] = [];
+  /** The announcement on screen, if any, and whether it is a boss's. */
+  private announcing: { el: HTMLElement; boss: boolean; timer: number } | null = null;
+
+  /**
+   * A big line mid-screen for sprees, purges, ambushes and bosses. One waits for the one on screen rather than wiping
+   * it, except that a boss's name cuts in over anything else; only the newest two wait.
+   */
   private announce(text: string, sub: string | undefined, color: string, boss = false) {
-    this.root.querySelectorAll('.announce, .banner').forEach((b) => b.remove());
+    const cur = this.announcing;
+    if (cur && !(boss && !cur.boss)) {
+      this.announceQueue.push({ text, sub, color, boss });
+      if (this.announceQueue.length > 2) this.announceQueue.shift();
+      return;
+    }
+    if (cur) {
+      clearTimeout(cur.timer);
+      cur.el.remove();
+    }
+    this.root.querySelectorAll('.banner').forEach((b) => b.remove());
     const el = h('div', { class: boss ? 'announce boss' : 'announce', style: { color } }, h('div', { class: 'an-t' }, text), sub ? h('div', { class: 'an-s' }, sub) : null);
     this.root.append(el);
-    setTimeout(() => el.remove(), boss ? 3400 : 2400);
+    const timer = window.setTimeout(() => {
+      el.remove();
+      this.announcing = null;
+      const q = this.announceQueue.shift();
+      if (q) this.announce(q.text, q.sub, q.color, q.boss);
+    }, boss ? 3400 : 2400);
+    this.announcing = { el, boss, timer };
   }
 
   /** Roll toward the cursor with a mouse; with a joystick, the way it is pushed. */

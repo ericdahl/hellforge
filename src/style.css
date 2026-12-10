@@ -1192,3 +1192,8 @@ button {
 
 /* Sell every plain item in the pack at once, under the vendor's view of the pack. */
 .sell-junk { margin-top: 6px; width: 100%; }
+
+/* The Message Log: every recent message, newest first. */
+.log-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+.log-line { font-size: 13px; line-height: 1.35; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.log-list .btn { margin-top: 8px; align-self: flex-start; }

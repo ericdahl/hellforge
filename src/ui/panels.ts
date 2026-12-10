@@ -19,7 +19,7 @@ import { dailyPanel, dailyWaypoint } from './daily';
 import { Haptics } from './haptics';
 import type { SwitchSetting, ToggleSetting } from './save';
 
-export type PanelKind = 'inventory' | 'character' | 'skills' | 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily' | 'menu' | 'help';
+export type PanelKind = 'inventory' | 'character' | 'skills' | 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily' | 'menu' | 'help' | 'log';
 
 export interface Selection {
   uid: number;
@@ -35,6 +35,8 @@ export interface PanelHost {
   close(): void;
   open(p: PanelKind): void;
   toast(text: string, color?: string): void;
+  /** Recent messages, oldest first. */
+  readonly log: readonly { text: string; color: string }[];
   quitToMenu(): void;
   settings: Record<SwitchSetting, boolean> & { labels: LabelLevel };
   toggleSetting(k: ToggleSetting): void;
@@ -278,6 +280,8 @@ export function renderPanel(host: PanelHost, kind: PanelKind): HTMLElement {
       return menuPanel(host);
     case 'help':
       return helpPanel(host);
+    case 'log':
+      return logPanel(host);
   }
 }
 
@@ -706,9 +710,23 @@ function menuPanel(host: PanelHost) {
       labels,
       tog('numbers', 'Damage numbers'),
       Haptics.supported ? tog('vibration', 'Vibration') : null,
+      h('button', { class: 'btn', onclick: () => host.open('log') }, 'Message Log'),
       h('button', { class: 'btn', onclick: () => host.open('help') }, 'How to Play'),
       host.world.char.daily.run ? h('button', { class: 'btn daily-end', onclick: () => { host.world.endDaily(); host.open('daily'); } }, 'End the Daily Descent') : null,
       h('button', { class: 'btn danger', onclick: () => host.quitToMenu() }, 'Save and Exit')),
+  );
+}
+
+/** The messages that have scrolled past, newest first, for whatever went by mid-fight. */
+function logPanel(host: PanelHost) {
+  const lines = host.log.slice().reverse();
+  return h(
+    'div',
+    { class: 'panel log' },
+    header(host, 'Message Log'),
+    h('div', { class: 'p-body log-list' },
+      lines.length ? lines.map((l) => h('div', { class: 'log-line', style: { color: l.color } }, l.text)) : h('div', { class: 'dim' }, 'Nothing yet.'),
+      h('button', { class: 'btn', onclick: () => host.open('menu') }, 'Back')),
   );
 }
 

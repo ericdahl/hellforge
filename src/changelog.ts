@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.45.0',
+    date: '2026-12-10',
+    notes: [
+      'The Game Menu has a new Message Log: the last forty messages, newest first, so a quest update, a shrine\'s blessing or a full-pack warning that scrolled by mid-fight can still be read.',
+      'Gold messages, such as quests finished, levels gained and points to spend, now stay on screen twice as long.',
+      'Big announcements across the middle of the screen now wait their turn instead of wiping each other out, so a killing spree no longer hides the name of a purged area. A boss\'s name still comes up the moment its fight begins.',
+    ],
+  },
+  {
     version: '0.44.0',
     date: '2026-12-10',
     notes: [
