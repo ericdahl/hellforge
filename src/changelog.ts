@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.43.0',
+    date: '2026-12-10',
+    notes: [
+      'Every hero now regains a little mana every second on top of the usual share of their maximum. A new hero with a small pool can use their skills again within a few seconds instead of waiting half a minute, and leans far less on mana potions.',
+    ],
+  },
+  {
     version: '0.42.0',
     date: '2026-12-10',
     notes: [

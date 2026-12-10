@@ -422,6 +422,8 @@ export function equippedMods(c: Character): Mod[] {
 }
 
 const dimin = (v: number, k: number) => (v * k) / (v + k);
+/** Mana a second every hero regains whatever their pool, before the share of the maximum. */
+export const BASE_MANA_REGEN = 0.4;
 
 export function resistPenalty(difficulty: number): number {
   return [0, 30, 60][difficulty] ?? 60;
@@ -503,7 +505,9 @@ export function computeStats(c: Character, buffs: Buffs = {}): Stats {
   return {
     str, dex, vit, ene, maxLife, maxMana,
     lifeRegen: g('lifeRegen'),
-    manaRegen: (maxMana / 90) * (1 + g('manaRegen') / 100),
+    // A small pool still refills: everyone gets a trickle on top of the share of their maximum, so an early hero is not
+    // left waiting half a minute between skills.
+    manaRegen: (BASE_MANA_REGEN + maxMana / 90) * (1 + g('manaRegen') / 100),
     ar, def, minDmg, maxDmg,
     fireMin: g('fireMin'), fireMax: g('fireMax'),
     coldMin: g('coldMin'), coldMax: g('coldMax'),

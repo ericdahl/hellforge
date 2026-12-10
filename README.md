@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.43.0 | | Mana regeneration is `(BASE_MANA_REGEN + maxMana / 90) × (1 + manaRegen%)`, with `BASE_MANA_REGEN` 0.4 a second (was `maxMana / 90` alone) |
 | 0.42.0 | | A unique rolled from the item-level pool is weighted by `uniqueFit` (the hero's class piece ×3, another class's ×0.2, a weapon in `CLASS_WEAPONS` ×2, another weapon ×0.3); magic items are made identified; `spawnDrops` raises the drop level outside the Underforge to `max(mlvl, min(mlvl + DROP_LEVEL_REACH, clvl − DROP_LEVEL_LAG))` (6 and 4); How to Play no longer says Old Corvin identifies items |
 | 0.41.0 | | Every melee blow the hero lands emits a `MELEE_HITSTOP` (0.03 s) hitstop; in `Game`, a freeze longer than the last one always lands even inside the 0.4 s gap, so a crit right after a plain blow still freezes (`lastFreeze`) |
 | 0.40.0 | | Iron Skin gains `pct3` (`dim(6, 1.5, l, 35)`), a percent cut to physical damage after the flat reduction (`Stats.physReduce`); Frost Shell gains `pct2` (`dim(15, 1.5, l, 45)`), the share of each blow taken from mana while there is mana; War Cry `4+5l+l²/3`–`8+8l+l²/2` (was `4+4l`–`8+6l`); Whirlwind `+60+16l%` (was `+20+12l%`); Charged Bolt `2+2l`–`5+3l` per bolt (was `1+l`–`4+2l`); Arcanist life 45 + 1.5 a level + 2.5 per Vitality (was 40 + 1 + 2); Fire Bolt `+5/+6` a rank (was `+4/+5`), Ice Bolt `+4/+5` (was `+3/+4`), Fireball `10+9(l−1)`–`18+12(l−1)` (was `8+7`–`16+9`) |
