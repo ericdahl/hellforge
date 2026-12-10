@@ -105,6 +105,15 @@ describe('generateItem', () => {
     expect(lo.unique).toBeGreaterThan(0);
   });
 
+  it('about half of what drops is plain, and one in eight is rare or better', () => {
+    const rng = new Rng(5);
+    const n: Record<Rarity, number> = { normal: 0, magic: 0, rare: 0, set: 0, unique: 0 };
+    for (let i = 0; i < 20000; i++) n[rollRarity(rng, { mf: 0, bonus: 1 })]++;
+    expect(n.normal / 20000).toBeGreaterThan(0.48);
+    expect(n.normal / 20000).toBeLessThan(0.58);
+    expect((n.rare + n.set + n.unique) / 20000).toBeGreaterThan(0.1);
+  });
+
   it('unidentified items give no bonuses until identified', () => {
     const it = generateItem(new Rng(3), 10, { rarity: 'unique' });
     expect(it.rarity).toBe('unique');

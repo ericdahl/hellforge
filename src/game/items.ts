@@ -1035,8 +1035,8 @@ export function rollRarity(rng: Rng, { mf, bonus }: RarityRoll): Rarity {
   const eff = (k: number) => (mf * k) / (mf + k);
   if (rng.chance(0.01 * bonus * (1 + eff(250) / 100))) return 'unique';
   if (rng.chance(0.018 * bonus * (1 + eff(500) / 100))) return 'set';
-  if (rng.chance(0.07 * Math.sqrt(bonus) * (1 + eff(600) / 100))) return 'rare';
-  if (rng.chance(Math.min(0.85, 0.3 * Math.sqrt(bonus) * (1 + mf / 100)))) return 'magic';
+  if (rng.chance(0.085 * Math.sqrt(bonus) * (1 + eff(600) / 100))) return 'rare';
+  if (rng.chance(Math.min(0.85, 0.4 * Math.sqrt(bonus) * (1 + mf / 100)))) return 'magic';
   return 'normal';
 }
 
