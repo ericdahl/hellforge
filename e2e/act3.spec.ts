@@ -118,6 +118,9 @@ test('rekindling the Hellforge ends the act', async ({ page, isMobile }, info) =
   await page.evaluate(() => {
     const w = (window as any).game.world;
     const boss = w.area.monsters.find((m: any) => m.superId === 'unlit');
+    // The cold's story beat pauses the game as the hero arrives, sometimes before a step has taken her into the
+    // hall, and a boss is calm (cannot be hurt) until then.
+    w.enterHall();
     boss.phase = 99;
     boss.invulnT = 0;
     w.damageMonster(boss, { phys: 0, fire: 1e9, cold: 0, light: 0, poison: 0 });
