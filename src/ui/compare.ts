@@ -1,5 +1,5 @@
-import { computeStats, displacedBy, slotsFor, type Buffs, type Character, type Stats } from '../game/character';
-import type { Item, Slot } from '../game/items';
+import { computeStats, displacedBy, requirementError, slotsFor, type Buffs, type Character, type Stats } from '../game/character';
+import { baseOf, type Item, type Slot } from '../game/items';
 
 export interface StatChange {
   label: string;
@@ -92,4 +92,18 @@ export function statChanges(now: Stats, next: Stats): StatChange[] {
     out.push({ label: r.label, before, after, better: r.lower ? a - b : b - a });
   }
   return out;
+}
+
+/**
+ * Whether wearing `item` would be a plain upgrade: it changes something, and every stat it changes gets better.
+ * A trade (more damage for less life, say) is not marked: that is the player's call, and the comparison shows it.
+ */
+export function isUpgrade(c: Character, item: Item, buffs: Buffs = {}): boolean {
+  const b = baseOf(item);
+  if (!item.identified || b.kind === 'potion' || b.kind === 'gem' || b.kind === 'scroll') return false;
+  const slot = defaultSlot(c, item);
+  if (!slot || requirementError(c, item)) return false;
+  const cmp = compareEquip(c, item, slot, buffs);
+  if (!cmp.changes.length) return false;
+  return cmp.changes.every((ch) => ch.better > 0);
 }

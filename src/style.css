@@ -1225,3 +1225,16 @@ button {
   .panel.inv .col > .goldrow { grid-area: gold; }
   .panel.inv .doll { grid-template-columns: repeat(4, calc(var(--cell) * 1.6)); grid-template-rows: repeat(4, calc(var(--cell) * 1.25)); }
 }
+
+/* A plain upgrade over what is worn: a small green arrow in the item's corner. */
+.up {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 8px solid #5ae06a;
+  filter: drop-shadow(0 0 2px #000);
+  pointer-events: none;
+}
+.itm .up { position: absolute; top: 2px; right: 2px; }
+.vname .up { display: inline-block; margin-left: 6px; vertical-align: middle; }
