@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.37.0',
+    date: '2026-12-10',
+    notes: [
+      'Townsfolk now say what they do under their names: who heals, who trades gear, who gives quests and identifies items, who gambles, who hires out companions and who drives the caravan.',
+      'When you have finished a quest, a gold ! hangs over the sage until you go and collect your reward, and the sage shows as a bigger gold dot on the map.',
+      'Killing a quest boss now tells you to return to the sage in town, and names them.',
+      'The level-up message now says you have 5 stat points and a skill point to spend, and which buttons to press.',
+    ],
+  },
+  {
     version: '0.36.0',
     date: '2026-12-03',
     notes: [

@@ -16,6 +16,19 @@ describe('town', () => {
     expect(w.player.action).toBeNull();
   });
 
+  it('marks a quest reward waiting at the sage until it is collected', () => {
+    const w = makeWorld();
+    expect(w.rewardWaiting()).toBe(false);
+    expect(w.sageName()).toBe('Old Corvin');
+    w.setQuest('hollow', 'done');
+    expect(w.rewardWaiting()).toBe(true);
+    const sage = w.area.npcs.find((n) => n.kind === 'sage')!;
+    w.cmdInteract({ kind: 'npc', id: sage.id });
+    run(w, 6);
+    expect(w.questState('hollow')).toBe('rewarded');
+    expect(w.rewardWaiting()).toBe(false);
+  });
+
   it('talking to the healer restores life', () => {
     const w = makeWorld();
     w.player.life = 5;
