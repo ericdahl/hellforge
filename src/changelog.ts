@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.64.0',
+    date: '2026-12-10',
+    notes: [
+      'The death screen now also names the monster behind fire or frost on the ground, a slam, a burst or a Bellwarden\'s ring, and says so when a barrel blast caught you. Before, those deaths named no one.',
+    ],
+  },
+  {
     version: '0.63.0',
     date: '2026-12-10',
     notes: [

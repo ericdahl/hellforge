@@ -585,6 +585,25 @@ describe('the death screen', () => {
     expect(killedBy('archer', 5).killedBy).toBe('Slain by a Bone Archer');
   });
 
+  it('names the monster behind fire on the ground and a bell\'s ring', () => {
+    for (const how of ['hazard', 'ring']) {
+      const w = makeWorld('reaver');
+      w.enterArea('cinder_fields', 'start');
+      w.area.monsters.length = 0;
+      const p = w.player;
+      const m = w.spawnMonster(w.area, 'bellwarden', p.x + 6, p.y, 'normal', {});
+      m.stun = 99;
+      p.invuln = 0;
+      p.life = 1;
+      const dmg = { ...elemDamage('fire', 500) };
+      if (how === 'hazard') w.area.hazards.push({ x: p.x, y: p.y, t: 0, delay: 0.1, dur: 0.05, radius: 2, dmg, owner: 'monster', src: m, burnDps: 0, srcLevel: m.level, fired: false });
+      else w.area.rings.push({ x: p.x + 1, y: p.y, r: 0.4, speed: 6.5, max: 4, dmg, srcLevel: m.level, src: m, passed: false, hit: new Set() });
+      run(w, 1);
+      expect(p.dead, how).toBe(true);
+      expect(w.killedBy, how).toBe('Slain by a Bellwarden');
+    }
+  });
+
   it('says how much gold getting up will cost, and takes that much', () => {
     const w = killedBy('imp', 1);
     w.char.gold = 1000;
