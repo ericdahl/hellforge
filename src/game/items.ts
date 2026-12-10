@@ -1170,7 +1170,7 @@ export const RARITY_COLORS: Record<Rarity | 'socketed' | 'gold', string> = {
   magic: '#6c7cff',
   rare: '#f5e45c',
   set: '#3fd34a',
-  unique: '#c7a46b',
+  unique: '#f0903a',
   gold: '#e8c860',
 };
 

@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.50.0',
+    date: '2026-12-10',
+    notes: [
+      'Unique items are now orange: their names, labels, light beams and backpack tiles. They no longer look like rare items (yellow) or gold.',
+    ],
+  },
+  {
     version: '0.49.0',
     date: '2026-12-10',
     notes: [
