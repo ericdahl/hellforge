@@ -4,7 +4,7 @@ import { createCharacter } from '../src/game/character';
 import { idx } from '../src/game/map';
 import { MONSTERS, type MonsterDef } from '../src/game/monsters';
 import { STORIES } from '../src/game/story';
-import { elemDamage, World, type Monster } from '../src/game/world';
+import { BURST_FUSE, elemDamage, World, type Monster } from '../src/game/world';
 import { floodOpen, makeWorld, run } from './helpers';
 
 const ACT2 = AREAS.filter((a) => a.act === 2);
@@ -198,6 +198,9 @@ describe('monster rules', () => {
     const w = atFirst('ashfall_road');
     const m = spawnNear(w, 'scarab', 3);
     w.damageMonster(m, elemDamage('phys', 1e6));
+    // The shell cracks first; the shards fly a moment later.
+    expect(w.area.projectiles.filter((p) => p.kind === 'm_glass').length).toBe(0);
+    for (let t = 0; t < BURST_FUSE + 0.1 && !w.area.projectiles.some((p) => p.kind === 'm_glass'); t += 1 / 60) w.step(1 / 60);
     expect(w.area.projectiles.filter((p) => p.kind === 'm_glass').length).toBe(MONSTERS.scarab.burst);
   });
 

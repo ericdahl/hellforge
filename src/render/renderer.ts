@@ -335,6 +335,7 @@ export class Renderer {
 
     // Meteors in flight.
     for (const h of a.hazards) {
+      if (h.grounded && !h.fired) continue;
       if (h.fired) {
         if (h.poisonDps) continue;
         lights.push({ x: h.x, y: h.y, r: h.radius + 1, a: 0.7 });
