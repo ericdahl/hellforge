@@ -3,7 +3,7 @@ import {
   allocStat, CLASSES, DIFFICULTIES, difficultiesFinished, fourArmed, slotsFor, hasSpentPoints, INV_COLS, INV_ROWS, requirementError,
   firstRespecEarned, respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type GridEntry,
 } from '../game/character';
-import { baseOf, buyPrice, displayName, gamblePrice, itemColor, LABEL_LEVEL_NAMES, sellPrice, type Item, type LabelLevel, type Slot } from '../game/items';
+import { type ClassId, baseOf, buyPrice, displayName, gamblePrice, itemColor, LABEL_LEVEL_NAMES, sellPrice, type Item, type LabelLevel, type Slot } from '../game/items';
 import { GAMBLE_KINDS, type World } from '../game/world';
 import { itemIconUrl } from '../render/icons';
 import { h, isTouch } from './dom';
@@ -748,27 +748,51 @@ function helpPanel(host: PanelHost) {
     ['Items', 'Tap an item, then a button', 'Hover an item: E equip/unequip · U use · S sell · B buy · D drop · X stash/inventory · G socket. Right-click for the main action'],
     ['The Forge', 'Tap an item, then a job', 'Hover an item: H heat · J strike by hand · T temper · Q quench · L ember-seal · P punch socket · M crucible · S salvage'],
   ];
+  const c = host.world.char;
+  // Only the columns this device can use: a phone has no keys, and a desktop no joystick.
+  const touch = matchMedia('(any-pointer: coarse)').matches;
+  const mouse = matchMedia('(any-pointer: fine)').matches || !touch;
+  const cols = (r: [string, string, string]) => [r[0], ...(touch ? [r[1]] : []), ...(mouse ? [r[2]] : [])];
+  const classNotes: Partial<Record<ClassId, string>> = {
+    necromancer: 'Raise skeletons from fresh corpses: cast Raise Skeleton near a body (or tap its button to use the nearest one). Servants follow you between areas.',
+    forgewright: 'Every hammer blow that lands builds <span class="gold2">Heat</span> (the gauge above the experience bar). Heat adds fire to your blows with Temper, and Slag Burst spends it all at once. Let it reach 100 and you overheat and burn until it cools or you vent it. Turrets and the Furnace stay where you build them and wind down after a while; the Brass Sentinel follows you between areas.',
+    hiveborn: 'You have four arms. A one-handed weapon can go in either upper hand (Equip Main Hand or Equip Off Hand), and a two-hander or a bow can be held with a shield or a second weapon beside it. The lower arms are claws: they add their damage to every blow struck up close, and with a bow in hand a plain attack on something within reach is a claw strike.',
+  };
+  const sections: [string, string[]][] = [
+    [`The ${CLASSES[c.classId].name}`, [CLASSES[c.classId].desc, ...(classNotes[c.classId] ? [classNotes[c.classId]!] : [])]],
+    ['Where to go', [
+      'The line under the area name says what to do next. Townsfolk with a gold <span class="gold2">!</span> over them have a reward waiting.',
+      'Explore the Cinder Fields east of camp, find waypoints, and push down through the Catacombs to the Hellforge.',
+      'Not everything is on the road. High in <span class="gold2">Gloomwood</span> there is a cave that no quest sends you to, and something very old asleep in it. It is far stronger than anything else in the wood. It would rather talk than fight.',
+    ]],
+    ['Fighting', [
+      'Dodging makes you untouchable for a moment and cuts short a swing or a cast. Kill quickly to build a <span class="gold2">spree</span>: each rank makes you faster, kills worth more experience, and gives you a second wind.',
+      'Red and blue soul orbs restore life and mana when you walk over them. A <span class="gold2">Tithe Imp</span> drops gold with every blow and a hoard if you kill it before it escapes. A purple Cursed Shrine calls an ambush and pays out if you survive it. Clearing an area completely earns a reward.',
+      'The <span class="gold2">captain</span> in every town hires out one companion at a time: a Shieldbearer, a Bowman or an Ember-Keeper. They fight at your level, follow you between areas, and can be brought back at any captain for a fee if they fall.',
+    ]],
+    ['Loot and growth', [
+      'Gear drops in <span class="blue">magic</span>, <span class="gold2">rare</span>, <span class="green">set</span> and <span class="uniq">unique</span> qualities. Rare, set and unique items drop unidentified: the sage in each town identifies them for free. Insert gems into socketed gear.',
+      'Each level grants 5 stat points and 1 skill point. Higher difficulties lower your resistances, so collect resist gear. Slaying Vhorza on Normal earns a <span class="gold2">respec</span>, and so does each difficulty you finish. It is spent from the Character or Skills panel: every point comes back to be placed again.',
+      'At <span class="gold2">the Forge</span> beside the blacksmith, salvage loot you do not need into Cinders and Essences, then spend them on the gear you keep: Heat it up to +10, Temper or Quench its affixes, Smelt three items into a better one. Heating past +5 can fail and crack the item back a level. Forge mastery grows with every job and teaches new ones.',
+    ]],
+    ['Later on', [
+      'In the north the cold is loose. <span class="gold2">Vhorza\'s ember</span> (the glowing bar at the top left) burns down away from fire, faster in a whiteout. Stand near a fire or walk past a brazier to light it and feed the ember; your own fire spells and burning blades feed it a little. If it goes out, frostbite slows and then wounds you, and the monsters heal. Kill Hearth-Eaters first: they drink the ember.',
+      'Finish the Ember Road and <span class="gold2">the Underforge</span> opens at every waypoint: an endless descent, one monster level harder a floor. A warden holds the stairs on each floor, every fifth floor is a boss, and deeper floors carry afflictions that everything on them shares. The deeper you go, the better the loot and the more Cinders each warden leaves for the Forge. The <span class="gold2">Daily Descent</span> beside it gives everyone the same floors each day, from the first floor down; only your first run each day counts.',
+    ]],
+  ];
+  const section = ([title, paras]: [string, string[]]) =>
+    h('div', { class: 'help-sec' }, h('div', { class: 'help-h' }, title), h('div', { class: 'small', html: paras.map((t) => `<p>${t}</p>`).join('') }));
   return h(
     'div',
     { class: 'panel help' },
     header(host, 'How to Play'),
     h('div', { class: 'p-body' },
-      h('table', { class: 'help-t' }, h('tr', {}, h('th', {}, ''), h('th', {}, 'Touch'), h('th', {}, 'Mouse / keys')), ...rows.map((r) => h('tr', {}, h('td', {}, r[0]), h('td', {}, r[1]), h('td', {}, r[2])))),
-      h('div', { class: 'small', html: [
-        'Explore the Cinder Fields east of camp, find waypoints, and push down through the Catacombs to the Hellforge.',
-        'Gear drops in <span class="blue">magic</span>, <span class="gold2">rare</span>, <span class="green">set</span> and <span class="uniq">unique</span> qualities. Rare, set and unique items drop unidentified: the sage in each town identifies them for free. Insert gems into socketed gear.',
-        'Each level grants 5 stat points and 1 skill point. Higher difficulties lower your resistances, so collect resist gear. Slaying Vhorza on Normal earns a <span class="gold2">respec</span>, and so does each difficulty you finish. It is spent from the Character or Skills panel: every point comes back to be placed again.',
-        'Dodging makes you untouchable for a moment and cuts short a swing or a cast. Kill quickly to build a <span class="gold2">spree</span>: each rank makes you faster, kills worth more experience, and gives you a second wind.',
-        'Red and blue soul orbs restore life and mana when you walk over them. A <span class="gold2">Tithe Imp</span> drops gold with every blow and a hoard if you kill it before it escapes. A purple Cursed Shrine calls an ambush and pays out if you survive it. Clearing an area completely earns a reward.',
-        'At <span class="gold2">the Forge</span> beside the blacksmith, salvage loot you do not need into Cinders and Essences, then spend them on the gear you keep: Heat it up to +10, Temper or Quench its affixes, Smelt three items into a better one. Heating past +5 can fail and crack the item back a level. Forge mastery grows with every job and teaches new ones.',
-        'Finish the Ember Road and <span class="gold2">the Underforge</span> opens at every waypoint: an endless descent, one monster level harder a floor. A warden holds the stairs on each floor, every fifth floor is a boss, and deeper floors carry afflictions that everything on them shares. The deeper you go, the better the loot and the more Cinders each warden leaves for the Forge. The <span class="gold2">Daily Descent</span> beside it gives everyone the same floors each day, from the first floor down; only your first run each day counts.',
-        'In the north the cold is loose. <span class="gold2">Vhorza\'s ember</span> (the glowing bar at the top left) burns down away from fire, faster in a whiteout. Stand near a fire or walk past a brazier to light it and feed the ember; your own fire spells and burning blades feed it a little. If it goes out, frostbite slows and then wounds you, and the monsters heal. Kill Hearth-Eaters first: they drink the ember.',
-        'The <span class="gold2">captain</span> in every town hires out one companion at a time: a Shieldbearer, a Bowman or an Ember-Keeper. They fight at your level, follow you between areas, and can be brought back at any captain for a fee if they fall.',
-        'The <span class="gold2">Hiveborn</span> has four arms. A one-handed weapon can go in either upper hand (Equip Main Hand or Equip Off Hand), and a two-hander or a bow can be held with a shield or a second weapon beside it. The lower arms are claws: they add their damage to every blow struck up close, and with a bow in hand a plain attack on something within reach is a claw strike.',
-        'Not everything is on the road. High in <span class="gold2">Gloomwood</span> there is a cave that no quest sends you to, and something very old asleep in it. It is far stronger than anything else in the wood. It would rather talk than fight.',
-        'Necromancers raise skeletons from fresh corpses: cast Raise Skeleton near a body (or tap its button to use the nearest one). Servants follow you between areas.',
-        'Forgewrights build <span class="gold2">Heat</span> with every hammer blow that lands (the gauge above the experience bar). Heat adds fire to your blows with Temper, and Slag Burst spends it all at once. Let it reach 100 and you overheat and burn until it cools or you vent it. Turrets and the Furnace stay where you build them and wind down after a while; the Brass Sentinel follows you between areas.',
-      ].map((t) => `<p>${t}</p>`).join('') }),
+      ...sections.slice(0, 1).map(section),
+      h('div', { class: 'help-sec' }, h('div', { class: 'help-h' }, 'Controls'),
+        h('table', { class: 'help-t' },
+          h('tr', {}, ...cols(['', 'Touch', 'Mouse / keys']).map((t) => h('th', {}, t))),
+          ...rows.map((r) => h('tr', {}, ...cols(r).map((t) => h('td', {}, t)))))),
+      ...sections.slice(1).map(section),
       h('button', { class: 'btn', onclick: () => host.open('menu') }, 'Back')),
   );
 }
