@@ -1305,14 +1305,18 @@ export function buyPrice(item: Item): number {
 
 export function gamblePrice(kind: ItemKind, clvl: number): number {
   const k = kind === 'ring' || kind === 'amulet' ? 1.6 : kind === 'weapon' || kind === 'armor' ? 1.2 : 1;
-  return Math.floor((150 + clvl * clvl * 12 + clvl * 60) * k);
+  return Math.floor((150 + clvl * clvl * 7 + clvl * 60) * k);
 }
 
-/** Gamble result: random base of the kind, much better odds than a drop. */
-export function gamble(rng: Rng, kind: ItemKind, clvl: number): Item {
+/** The chance a gamble is unique, set or rare; the rest are magic. */
+export const GAMBLE_ODDS = { unique: 0.03, set: 0.07, rare: 0.25 } as const;
+
+/** Gamble result: random base of the kind, much better odds than a drop. A unique favours the hero's class, as drops do. */
+export function gamble(rng: Rng, kind: ItemKind, clvl: number, classId?: ClassId): Item {
   const r = rng.next();
-  const rarity: Rarity = r < 0.02 ? 'unique' : r < 0.05 ? 'set' : r < 0.2 ? 'rare' : 'magic';
-  return generateItem(rng, Math.max(1, clvl + rng.int(-2, 4)), { kinds: [kind], rarity });
+  const o = GAMBLE_ODDS;
+  const rarity: Rarity = r < o.unique ? 'unique' : r < o.unique + o.set ? 'set' : r < o.unique + o.set + o.rare ? 'rare' : 'magic';
+  return generateItem(rng, Math.max(1, clvl + rng.int(-2, 4)), { kinds: [kind], rarity, classId });
 }
 
 export function potionFor(type: 'hp' | 'mp', ilvl: number): string {

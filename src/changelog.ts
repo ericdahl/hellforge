@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.57.0',
+    date: '2026-12-10',
+    notes: [
+      'Gambling is cheaper: a Mystery Ring at level 30 costs about 13,000 gold instead of 20,000.',
+      'A gamble now comes up rare or better about one time in three, and a unique one time in thirty. Gambled uniques lean toward things your class can use, as drops do.',
+      'Shop prices are written with thousands separators, like your gold.',
+    ],
+  },
+  {
     version: '0.56.0',
     date: '2026-12-10',
     notes: [

@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.57.0 | | Gambling costs about 40% less at high level (`gamblePrice`) and rolls rare or better about a third of the time (`GAMBLE_ODDS`); gambled uniques favour the hero's class |
 | 0.56.0 | | Monster melee wind-up grows with size (`meleeWindup` in `src/game/world.ts`): 0.3 s at scale 1, up to 0.55 s at scale 2 and above |
 | 0.55.0 | | New settings start item labels at Magic and better (`DEFAULT_LABELS` in `src/ui/save.ts`); Town Portal scrolls are labelled at every level but Off |
 | 0.54.0 | | Gold is gathered as you walk past |

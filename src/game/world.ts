@@ -2321,7 +2321,7 @@ export class World {
   gambleBuy(kind: ItemKind): Item | string {
     const price = gamblePrice(kind, this.char.level);
     if (this.char.gold < price) return 'Not enough gold';
-    const it = gamble(this.rng, kind, this.char.level);
+    const it = gamble(this.rng, kind, this.char.level, this.char.classId);
     it.identified = true;
     if (!addToInventory(this.char, it)) return 'Inventory is full';
     this.char.gold -= price;
