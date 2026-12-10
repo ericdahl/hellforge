@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.46.0',
+    date: '2026-12-10',
+    notes: [
+      'Slaying Vhorza in the Hellforge on Normal now earns a respec, so a first build can be mended without finishing the whole difficulty.',
+      'The respec line in the Character and Skills panels says where the next one comes from.',
+    ],
+  },
+  {
     version: '0.45.0',
     date: '2026-12-10',
     notes: [

@@ -145,7 +145,7 @@ Forge mastery grows with use, improves costs and odds, and teaches socket punchi
 | **The Brass Wyrm** | An optional encounter in the High Roost, a cave off Gloomwood that no quest points to, with a dragon about sixteen levels above the area. Carry his letter to the captain in Tel Maresh for a reward, challenge him (telegraphed fire breath, a wing buffet that throws the hero, shadowless copies, a flight phase), or rob the hoard while he sleeps for an angrier fight. He yields at a quarter of his life and never dies, then offers one of three items. Once per difficulty. To talk he takes a man's shape, and the same man stands in Emberwatch Camp and Tel Maresh as a hint that the cave exists |
 | **Hirelings** | A captain in every town hires out a Shieldbearer (melee, tough), a Bowman (ranged) or an Ember-Keeper (fire, and warm to stand beside in Act 3). They fight at the hero's level, follow between areas, mend out of combat, and are brought back at any captain for a fee if they fall |
 | **Shared stash** | A second stash tab, with items and gold, that every hero in this browser shares. Hardcore heroes have a separate one |
-| **Respec** | One per difficulty finished (three in all), from the Character or Skills panel: every skill and attribute point comes back to be placed again |
+| **Respec** | One for slaying Vhorza on Normal and one per difficulty finished (four in all), from the Character or Skills panel: every skill and attribute point comes back to be placed again |
 | **Dodge roll** | 1.5 second cooldown. Makes the hero untouchable for a moment and cancels a swing or cast |
 | **Killing sprees** | Kills within four seconds of each other build a spree: Killing Spree at 5, then Rampage, Massacre, Slaughter, Annihilation, Hell Unleashed. Each rank adds run speed and experience per kill, and restores some life and mana |
 | **Soul orbs** | Restore life or mana when walked over |
@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.46.0 | | A respec for slaying Vhorza on Normal |
 | 0.45.0 | | `Game.log` keeps the last 40 messages, shown newest first in a **Message Log** panel (`'log'`) opened from the Game Menu; gold (`#e8c860`) messages stay up 6.4 s instead of 3.2; `announce` queues (newest two kept) instead of replacing the one on screen, except that a boss's name card cuts in over anything that is not a boss's |
 | 0.44.0 | | The healer's and smith's panels get a **Sell N plain items (G gold)** button under the pack (`World.junkForSale()`, `World.sellJunk()`), selling what the forge's `isJunk` would salvage: normal equipment never heated and holding no gems |
 | 0.43.0 | | Mana regeneration is `(BASE_MANA_REGEN + maxMana / 90) × (1 + manaRegen%)`, with `BASE_MANA_REGEN` 0.4 a second (was `maxMana / 90` alone) |

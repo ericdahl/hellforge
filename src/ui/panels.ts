@@ -1,7 +1,7 @@
 import { ACT_NAMES, AREA_BY_ID, areaAct, DIFFICULTY_LEVELS, QUESTS } from '../game/areas';
 import {
   allocStat, CLASSES, DIFFICULTIES, difficultiesFinished, fourArmed, slotsFor, hasSpentPoints, INV_COLS, INV_ROWS, requirementError,
-  respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type GridEntry,
+  firstRespecEarned, respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type GridEntry,
 } from '../game/character';
 import { baseOf, buyPrice, displayName, gamblePrice, itemColor, LABEL_LEVEL_NAMES, sellPrice, type Item, type LabelLevel, type Slot } from '../game/items';
 import { GAMBLE_KINDS, type World } from '../game/world';
@@ -414,7 +414,10 @@ export function respecControl(host: PanelHost): HTMLElement {
   const box = h('div', { class: 'respec' });
   if (!left) {
     const done = difficultiesFinished(c);
-    box.append(h('div', { class: 'dim small' }, done >= DIFFICULTIES.length ? 'Every respec has been spent.' : done ? `Respec spent. Finish ${DIFFICULTIES[done]} to earn another.` : 'Finish a difficulty to earn a respec: every skill and attribute point back, to place again.'));
+    box.append(h('div', { class: 'dim small' },
+      !firstRespecEarned(c) ? 'Slay Vhorza in the Hellforge to earn a respec: every skill and attribute point back, to place again.'
+        : done >= DIFFICULTIES.length ? 'Every respec has been spent.'
+          : `Respec spent. Finish ${DIFFICULTIES[done]} to earn another.`));
     return box;
   }
   const count = `${left} respec${left > 1 ? 's' : ''} left`;
@@ -424,7 +427,7 @@ export function respecControl(host: PanelHost): HTMLElement {
     box.append(h('button', { class: 'btn respec-btn', onclick: () => { respecArmed = true; host.refresh(); document.querySelector('.respec .acts')?.scrollIntoView({ block: 'nearest' }); } }, `Respec (${count})`));
   } else {
     box.append(
-      h('div', { class: 'small' }, `Take back every skill and attribute point and place them again? This spends a respec${left > 1 ? '' : ', and it is your last until you finish another difficulty'}.`),
+      h('div', { class: 'small' }, `Take back every skill and attribute point and place them again? This spends a respec${left > 1 ? '' : difficultiesFinished(c) < DIFFICULTIES.length ? `, and it is your last until you finish ${DIFFICULTIES[difficultiesFinished(c)]}` : ', and it is your last'}.`),
       h('div', { class: 'acts' },
         h('button', { class: 'btn danger respec-yes', onclick: () => { respecArmed = false; w.respec(); host.refresh(); } }, 'Respec'),
         h('button', { class: 'btn respec-no', onclick: () => { respecArmed = false; host.refresh(); } }, 'Keep my build')));
@@ -754,7 +757,7 @@ function helpPanel(host: PanelHost) {
       h('div', { class: 'small', html: [
         'Explore the Cinder Fields east of camp, find waypoints, and push down through the Catacombs to the Hellforge.',
         'Gear drops in <span class="blue">magic</span>, <span class="gold2">rare</span>, <span class="green">set</span> and <span class="uniq">unique</span> qualities. Rare, set and unique items drop unidentified: the sage in each town identifies them for free. Insert gems into socketed gear.',
-        'Each level grants 5 stat points and 1 skill point. Higher difficulties lower your resistances, so collect resist gear. Each difficulty you finish earns one <span class="gold2">respec</span>, spent from the Character or Skills panel: every point comes back to be placed again.',
+        'Each level grants 5 stat points and 1 skill point. Higher difficulties lower your resistances, so collect resist gear. Slaying Vhorza on Normal earns a <span class="gold2">respec</span>, and so does each difficulty you finish. It is spent from the Character or Skills panel: every point comes back to be placed again.',
         'Dodging makes you untouchable for a moment and cuts short a swing or a cast. Kill quickly to build a <span class="gold2">spree</span>: each rank makes you faster, kills worth more experience, and gives you a second wind.',
         'Red and blue soul orbs restore life and mana when you walk over them. A <span class="gold2">Tithe Imp</span> drops gold with every blow and a hoard if you kill it before it escapes. A purple Cursed Shrine calls an ambush and pays out if you survive it. Clearing an area completely earns a reward.',
         'At <span class="gold2">the Forge</span> beside the blacksmith, salvage loot you do not need into Cinders and Essences, then spend them on the gear you keep: Heat it up to +10, Temper or Quench its affixes, Smelt three items into a better one. Heating past +5 can fail and crack the item back a level. Forge mastery grows with every job and teaches new ones.',

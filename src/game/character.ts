@@ -310,9 +310,19 @@ export function difficultiesFinished(c: Character): number {
   return DIFFICULTIES.filter((_, d) => ['done', 'rewarded'].includes(c.quests[`${d}:rekindle`])).length;
 }
 
-/** Respecs still to spend: one for each difficulty finished. */
+/** Whether Vhorza has fallen on Normal: the first respec, given early so a new hero can mend a first build. */
+export function firstRespecEarned(c: Character): boolean {
+  return ['done', 'rewarded'].includes(c.quests['0:forge']);
+}
+
+/** Respecs earned in all: one for slaying Vhorza on Normal, and one for each difficulty finished. */
+export function respecsEarned(c: Character): number {
+  return (firstRespecEarned(c) ? 1 : 0) + difficultiesFinished(c);
+}
+
+/** Respecs still to spend. */
 export function respecsLeft(c: Character): number {
-  return Math.max(0, difficultiesFinished(c) - (c.respecsUsed ?? 0));
+  return Math.max(0, respecsEarned(c) - (c.respecsUsed ?? 0));
 }
 
 /** Whether there is anything a respec would give back. */
