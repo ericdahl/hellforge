@@ -9,9 +9,10 @@ export const ACT = ['cinder_fields', 'hollow_cave', 'gloomwood', 'sunken_chapel'
 export const ACT3 = ['rimefall_pass', 'drowned_mines', 'bellfounders_halls', 'cold_furnace', 'hellforge_heart'];
 export const ACT2 = ['ashfall_road', 'whisper_cistern', 'glass_sea', 'carrion_mesa', 'buried_bazaar', 'hall_of_dials', 'noon_vault'];
 
-const PLAN: Record<ClassId, string[]> = {
+/** The order each class spends skill points in, gone through three times. A skill's prerequisites come before it. */
+export const PLAN: Record<ClassId, string[]> = {
   reaver: ['bash', 'iron_skin', 'bash', 'bash', 'bash', 'weapon_mastery', 'war_cry', 'weapon_mastery', 'iron_skin', 'weapon_mastery', 'frenzy', 'frenzy', 'frenzy', 'frenzy', 'frenzy', 'weapon_mastery', 'frenzy', 'frenzy'],
-  arcanist: ['fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'ice_bolt', 'frost_shell', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'teleport', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fireball', 'fireball', 'fireball'],
+  arcanist: ['fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'ice_bolt', 'frost_shell', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'charged_bolt', 'teleport', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fireball', 'fireball', 'fireball'],
   necromancer: ['raise_skeleton', 'raise_skeleton', 'bone_shards', 'raise_skeleton', 'frailty', 'skeletal_mastery', 'skeletal_mastery', 'raise_skeleton', 'skeletal_mastery', 'bone_ward', 'raise_skeleton', 'grave_golem', 'skeletal_mastery', 'raise_skeleton', 'bone_shards', 'skeletal_mastery', 'raise_skeleton', 'corpse_burst', 'bone_lance', 'bone_lance', 'bone_lance'],
   forgewright: ['ballista', 'temper', 'sunder', 'sunder', 'slag_burst', 'anvil_drop', 'sunder', 'temper', 'ballista', 'sunder', 'shockwave', 'brass_sentinel', 'shockwave', 'bellows', 'shockwave', 'gearwork', 'furnace', 'shockwave', 'slag_burst', 'white_heat', 'shockwave', 'gearwork', 'earthshaker', 'earthshaker', 'temper'],
   hiveborn: ['rend', 'carapace', 'rend', 'rend', 'carapace', 'many_hands', 'rend', 'mending', 'many_hands', 'carapace', 'rend', 'hold_the_line', 'ward_of_faith', 'many_hands', 'rend', 'hold_the_line', 'carapace', 'fourfold', 'fourfold', 'fourfold', 'rend', 'fourfold', 'many_hands'],
@@ -190,6 +191,8 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
         while (c.skillPoints > 0 && planIdx < PLAN[classId].length * 3) {
           const id = PLAN[classId][planIdx % PLAN[classId].length];
           if (learnSkill(c, id)) planIdx++;
+          // A skill already at its highest level is done with: go on to the next in the plan.
+          else if ((c.skills[id] ?? 0) >= 20) planIdx++;
           else if (!learnSkill(c, MAIN[classId][1])) break;
         }
         for (const e of c.inventory.slice()) {

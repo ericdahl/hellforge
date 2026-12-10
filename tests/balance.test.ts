@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassId } from '../src/game/items';
 import { findFlags, median, renderReport, summarize, type Run } from './balance';
-import type { AreaReport } from './bot';
+import { SKILL_BY_ID } from '../src/game/skills';
+import { PLAN, type AreaReport } from './bot';
 
 const rep = (area: string, o: Partial<AreaReport> = {}): AreaReport => ({
   area, enterLevel: 5, time: 100, deaths: 1, potions: 10, killed: 80, total: 100, bossDead: true, weapon: '-', forged: 0, frozen: 0, braziers: 0, ...o,
@@ -112,5 +113,19 @@ describe('the report', () => {
 
   it('says so when nothing stands out', () => {
     expect(renderReport(summarize(even()), '1.0.0')).toContain('Nothing: no class is out of line with the others.');
+  });
+});
+
+describe('the playthrough bot', () => {
+  it('learns each skill in its plan after the skills it needs', () => {
+    // A skill listed before its prerequisite can never be learned, and the bot stops spending points there.
+    for (const [cls, plan] of Object.entries(PLAN)) {
+      const seen = new Set<string>();
+      for (const id of plan) {
+        expect(SKILL_BY_ID[id]?.classId, `${cls}: ${id}`).toBe(cls);
+        for (const need of SKILL_BY_ID[id].prereq ?? []) expect(seen.has(need), `${cls}: ${id} needs ${need}`).toBe(true);
+        seen.add(id);
+      }
+    }
   });
 });
