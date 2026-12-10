@@ -10,6 +10,8 @@ test('a necromancer raises a skeleton army', async ({ page }, info) => {
   await page.screenshot({ path: `test-results/${info.project.name}-necro-create.png` });
   await page.getByRole('button', { name: 'Create' }).click();
   await page.waitForFunction(() => !!(window as any).game);
+  // A new hero opens on a short story; it holds the game until it is read.
+  await page.getByRole('button', { name: 'Continue' }).click();
   expect(await page.evaluate(() => (window as any).game.world.char.classId)).toBe('necromancer');
 
   // Skip ahead: a level 12 necromancer with a few points in each tree, out in the fields.

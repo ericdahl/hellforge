@@ -1086,6 +1086,25 @@ export class World {
     return QUESTS.some((q) => (q.act ?? 1) === this.act && this.questState(q.id) === 'done');
   }
 
+  /**
+   * What to do next, in a few words, for the line under the area name. Follows the furthest quest of the act the hero
+   * has taken up, so one left behind (an unpurged cave, say) does not hold the line once they have moved on.
+   */
+  objective(): string | null {
+    if (this.depth || this.area.def.side) return null;
+    if (this.rewardWaiting()) return this.inTown ? `Speak to ${this.sageName()}` : `Return to ${this.sageName()} in town`;
+    const qs = QUESTS.filter((q) => (q.act ?? 1) === this.act);
+    let at = -1;
+    qs.forEach((q, i) => {
+      if (this.questState(q.id) !== 'none') at = i;
+    });
+    if (at >= 0 && this.questState(qs[at].id) !== 'rewarded') return qs[at].goal;
+    if (at + 1 < qs.length) return qs[at + 1].goal;
+    if (this.act === 1) return 'Take the caravan south with Dov';
+    if (this.act === 2) return 'Take the caravan north with Dov';
+    return null;
+  }
+
   npcInfo(kind: NpcKind) {
     const n = this.area.npcs.find((x) => x.kind === kind);
     return { name: n?.name ?? NPC_INFO[kind].name, title: n?.title ?? NPC_INFO[kind].title };

@@ -55,7 +55,7 @@ test('phones buzz for heavy hits, low life and level ups, never in a storm, and 
   await frames(page);
   expect(await buzzes(page)).toEqual([]);
 
-  // Ten hits within 100 ms: one buzz.
+  // Ten hits within 50 ms: one buzz. (Kept well inside the 120 ms gap, since timers run late on a busy machine.)
   await page.waitForTimeout(200);
   await page.evaluate(() => {
     const w = (window as any).game.world;
@@ -67,7 +67,7 @@ test('phones buzz for heavy hits, low life and level ups, never in a storm, and 
           w.player.invuln = 0;
           w.damagePlayer({ phys: 0, fire: (0.2 * max) / (1 - w.stats.res.fire / 100), cold: 0, light: 0, poison: 0 }, { level: 1 });
           if (i === 9) done();
-        }, i * 10);
+        }, i * 5);
       }
     });
   });

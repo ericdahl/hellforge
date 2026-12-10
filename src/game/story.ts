@@ -5,6 +5,14 @@ export interface StoryBeat {
 }
 
 export const STORIES = {
+  opening: {
+    title: 'The Last Fire',
+    lines: [
+      'Emberwatch was a fort once. Now it is a ring of tents around a fire, and a handful of people too stubborn to leave the Cinder Fields.',
+      'Every night more imps crawl up out of the ground, and the ash they leave behind is still warm.',
+      '"Another blade. Good," says the old man by the fire, leaning on a staff of blue glass. "I am Corvin. Talk to me when you are ready, then go east into the Cinder Fields. Something has nested in the Hollow Cave out there."',
+    ],
+  },
   forge_end: {
     title: 'The Hellforge Grows Cold',
     lines: [

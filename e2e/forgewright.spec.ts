@@ -13,6 +13,8 @@ test('a forgewright builds a workshop and runs hot', async ({ page }, info) => {
   await page.locator('.name-in').fill('Brenna');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.waitForFunction(() => !!(window as any).game);
+  // A new hero opens on a short story; it holds the game until it is read.
+  await page.getByRole('button', { name: 'Continue' }).click();
   expect(await page.evaluate(() => (window as any).game.world.char.classId)).toBe('forgewright');
 
   // The Heat gauge is there from the start, cold.

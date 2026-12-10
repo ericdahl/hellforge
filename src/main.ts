@@ -14,8 +14,8 @@ const root = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
 const seed = params.has('seed') ? Number(params.get('seed')) : undefined;
 
-function play(c: Character) {
-  new Game(root, c, () => showMenu(root, play), seed);
+function play(c: Character, intro = false) {
+  new Game(root, c, () => showMenu(root, play), seed, intro);
 }
 
 if (params.has('autostart')) {

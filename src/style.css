@@ -164,6 +164,22 @@ button {
   text-shadow: 0 1px 2px #000;
 }
 
+.objective {
+  position: absolute;
+  top: calc(24px + var(--safe-t));
+  left: calc(10px + var(--safe-l));
+  max-width: max(52vw, calc(100vw - 150px));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-style: italic;
+  color: #c9b27a;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.hud.has-objective .msgs { top: calc(44px + var(--safe-t)); }
+
 .msgs {
   position: absolute;
   top: calc(28px + var(--safe-t));

@@ -12,6 +12,8 @@ test('a Hiveborn holds two weapons, picks a hand for a third, and shows its claw
   await page.locator('.name-in').fill('Bird');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.waitForFunction(() => !!(window as any).game);
+  // A new hero opens on a short story; it holds the game until it is read.
+  await page.getByRole('button', { name: 'Continue' }).click();
   expect(await page.evaluate(() => {
     const e = (window as any).game.world.char.equipment;
     return [e.weapon.base, e.offhand.base];

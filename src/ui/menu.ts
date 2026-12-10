@@ -8,7 +8,7 @@ import { deleteCharacter, importCharacters, loadCharacters, loadSharedStashes, s
 import { bundleJson, decodeBundle, downloadFile, encodeCode } from './transfer';
 
 /** Title screen: pick, create or delete a hero. Calls `play` with the chosen character. */
-export function showMenu(root: HTMLElement, play: (c: Character) => void) {
+export function showMenu(root: HTMLElement, play: (c: Character, intro?: boolean) => void) {
   root.innerHTML = '';
   const chars = loadCharacters();
   let selected: Character | null = chars.find((c) => !c.dead) ?? chars[0] ?? null;
@@ -106,7 +106,7 @@ export function showMenu(root: HTMLElement, play: (c: Character) => void) {
             const n = name.value.trim() || CLASSES[cls].name;
             const c = createCharacter(n.slice(0, 15), cls, hardcore);
             saveCharacter(c);
-            play(c);
+            play(c, true);
           },
         }, 'Create'),
         h('button', { class: 'btn big', onclick: () => (chars.length ? renderList() : showMenu(root, play)) }, 'Back'),
