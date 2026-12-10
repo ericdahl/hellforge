@@ -4035,9 +4035,8 @@ export class World {
       if (d <= reach) {
         m.facing = Math.atan2(dy, dx);
         if (m.atkCd <= 0) {
-          const windup = meleeWindup(m.def);
-          m.action = { t: 0, hitAt: windup, dur: windup / MELEE_STRIKE_AT, done: false, kind: 'melee' };
-          m.atkCd = Math.max(1 / m.def.attackRate, windup / MELEE_STRIKE_AT);
+          m.action = { t: 0, hitAt: 0.3, dur: 0.55, done: false, kind: 'melee' };
+          m.atkCd = 1 / m.def.attackRate;
         }
         continue;
       }
@@ -5849,17 +5848,6 @@ export class World {
   classDef() {
     return CLASSES[this.char.classId];
   }
-}
-
-/** How far through a monster's melee swing the blow lands; the pose is drawn from the same fraction. */
-const MELEE_STRIKE_AT = 0.55;
-
-/**
- * Seconds from the start of a monster's melee swing to the blow. An imp's swipe lands in 0.3 s; bigger monsters
- * draw back for longer, up to 0.55 s, so their swings can be seen coming and stepped away from.
- */
-export function meleeWindup(def: { scale: number }): number {
-  return 0.3 + Math.min(0.25, Math.max(0, (def.scale - 1) * 0.25));
 }
 
 /** How far a monster's claws reach. A Hearth-Eater's long range is for drinking, not striking. */

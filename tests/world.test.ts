@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addToInventory } from '../src/game/character';
 import { baseOf, makeItem } from '../src/game/items';
-import { MONSTERS } from '../src/game/monsters';
-import { elemDamage, LOOT_BOUNCE, meleeWindup, type World } from '../src/game/world';
+import { elemDamage, LOOT_BOUNCE, type World } from '../src/game/world';
 import { makeWorld, nextToMonster, run } from './helpers';
 
 describe('town', () => {
@@ -512,32 +511,5 @@ describe('long simulation', () => {
     run(w, 0.2);
     expect(w.char.gold).toBe(before + 50);
     expect(w.area.ground.some((g) => g.item)).toBe(true);
-  });
-});
-
-describe('monster swings', () => {
-  it('wind up for longer the bigger the monster', () => {
-    expect(meleeWindup(MONSTERS.imp)).toBeCloseTo(0.3);
-    expect(meleeWindup(MONSTERS.brute)).toBeGreaterThan(0.35);
-    expect(meleeWindup(MONSTERS.karrik)).toBeCloseTo(0.55);
-    for (const d of Object.values(MONSTERS)) expect(meleeWindup(d)).toBeLessThanOrEqual(0.55);
-  });
-
-  it('give a hero a moment to step away before a brute lands its blow', () => {
-    const w = makeWorld('reaver');
-    w.enterArea('cinder_fields', 'start');
-    w.area.monsters.length = 0;
-    const p = w.player;
-    const m = w.spawnMonster(w.area, 'brute', p.x + 1, p.y, 'normal', {});
-    m.alert = true;
-    m.atkCd = 0;
-    for (let i = 0; i < 30 && m.action?.kind !== 'melee'; i++) w.step(1 / 30);
-    expect(m.action?.kind).toBe('melee');
-    expect(m.action!.hitAt).toBeCloseTo(meleeWindup(MONSTERS.brute));
-    // An imp's blow would have landed by now; the brute is still drawing back.
-    run(w, 0.32);
-    expect(m.action?.done).toBe(false);
-    run(w, 0.1);
-    expect(m.action?.done).toBe(true);
   });
 });
