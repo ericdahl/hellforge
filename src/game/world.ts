@@ -340,6 +340,17 @@ export const NPC_INFO: Record<NpcKind, { name: string; title: string }> = {
   stranger: { name: STRANGER_NAME, title: '' },
 };
 
+/** What each townsperson does for the hero, shown under their name so a new player knows whom to visit. */
+export const NPC_ROLE: Record<NpcKind, string> = {
+  healer: 'Heals · sells potions',
+  smith: 'Buys and sells gear',
+  sage: 'Quests · identifies items',
+  fence: 'Gambling',
+  caravan: 'Travel',
+  captain: 'Hirelings',
+  stranger: '',
+};
+
 const NPC_ACT2: Record<NpcKind, { name: string; title: string }> = {
   healer: { name: 'Nessa', title: 'Well-Keeper' },
   smith: { name: 'Hadrun', title: 'Glasswright' },
@@ -1061,6 +1072,18 @@ export class World {
       sage.name = 'Wren';
       sage.title = "Corvin's Apprentice";
     }
+  }
+
+  /** The name of the sage who pays out this act's quests. */
+  sageName(): string {
+    if (this.act === 2) return NPC_ACT2.sage.name;
+    if (this.act === 3) return NPC_ACT3.sage.name;
+    return this.questState('forge') === 'rewarded' ? 'Wren' : NPC_INFO.sage.name;
+  }
+
+  /** Whether a finished quest of this act is waiting to be handed in at the sage. */
+  rewardWaiting(): boolean {
+    return QUESTS.some((q) => (q.act ?? 1) === this.act && this.questState(q.id) === 'done');
   }
 
   npcInfo(kind: NpcKind) {
@@ -3441,7 +3464,7 @@ export class World {
     if (m.superId && a.def.quest && ['bishop', 'mother', 'skarn', 'karrik', 'embalmer', 'corvin', 'frostwright', 'echo', 'unlit'].includes(m.superId)) {
       if (this.questState(a.def.quest) !== 'rewarded' && this.questState(a.def.quest) !== 'done') {
         this.setQuest(a.def.quest, 'done');
-        this.msg(`${m.name} has been slain!`, '#e8c860');
+        this.msg(`${m.name} has been slain! Return to ${this.sageName()} in town.`, '#e8c860');
         this.sound('quest');
         if (m.superId === 'mother') this.tellOnce('forge_end');
         if (m.superId === 'embalmer') this.tellOnce('vizier');
@@ -3460,7 +3483,7 @@ export class World {
     }
     if (a.def.quest === 'hollow' && this.questState('hollow') === 'active' && a.monsters.every((x) => x.dead)) {
       this.setQuest('hollow', 'done');
-      this.msg('The Hollow Cave has been cleansed! Return to Old Corvin.', '#e8c860');
+      this.msg(`The Hollow Cave has been cleansed! Return to ${this.sageName()} in town.`, '#e8c860');
       this.sound('quest');
     }
     this.checkPurge();
@@ -3526,7 +3549,7 @@ export class World {
     this.fx({ kind: 'levelup', x: p.x, y: p.y, dur: 1.4 });
     this.sound('levelup');
     this.emit({ type: 'levelup', level: this.char.level });
-    this.msg(`You have reached level ${this.char.level}!`, '#e8c860');
+    this.msg(`You have reached level ${this.char.level}! +5 stat points (☗) and +1 skill point (✦) to spend.`, '#e8c860');
   }
 
   /** Returns whether the blow landed (it was not dodged, missed, evaded or blocked). */

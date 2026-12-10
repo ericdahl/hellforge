@@ -2,7 +2,7 @@ import { hasEmber } from '../game/forge';
 import { baseOf, labelShown, type Item, type LabelLevel } from '../game/items';
 import { FLOOR, GATE, WALL, type Level, type Prop } from '../game/map';
 import { tileHash } from '../game/rng';
-import { BRAZIER_RADIUS, lighten, LOOT_BOUNCE, ORB_LIFE, SLAG_BRITTLE, SLAG_MOLTEN, type AreaState, type Fx, type Monster, type Npc, type Orb, type Projectile, type World } from '../game/world';
+import { BRAZIER_RADIUS, lighten, LOOT_BOUNCE, NPC_ROLE, ORB_LIFE, SLAG_BRITTLE, SLAG_MOLTEN, type AreaState, type Fx, type Monster, type Npc, type Orb, type Projectile, type World } from '../game/world';
 import { Camera, TILE_H, TILE_W } from './camera';
 import { baseIconCanvas } from './icons';
 import { Weather } from './weather';
@@ -370,9 +370,14 @@ export class Renderer {
     // Screen-space overlays.
     this.drawLabels(w);
     for (const f of a.fx) if (f.kind === 'text') this.drawFloatText(f);
+    const waiting = w.inTown && w.rewardWaiting();
     for (const n of a.npcs) {
       const s = cam.toScreen(n.x, n.y);
-      this.text(n.name, s.x, s.y - 62 * z, '#e8c860', 12);
+      const role = NPC_ROLE[n.kind];
+      this.text(n.name, s.x, s.y - 62 * z - (role ? 9 : 0), '#e8c860', 12);
+      if (role) this.text(role, s.x, s.y - 62 * z + 3, '#b8ab8c', 10);
+      // A finished quest waits to be handed in: a bobbing mark over the sage, seen from across town.
+      if (waiting && n.kind === 'sage') this.text('!', s.x, s.y - 62 * z - 30 - Math.sin(w.time * 4) * 3, '#ffd040', 26, true);
     }
     if (a.arena?.sealed && !a.arena.engaged && hall) {
       for (const d of hall.doors) {
@@ -2651,7 +2656,8 @@ export class Renderer {
       ctx.arc(cx + (ox + (wx - wy) * (S / 2) - ppx) * k, cy + (oy + (wx + wy) * (S / 4) - ppy) * k + S * k * 0.25, r, 0, Math.PI * 2);
       ctx.fill();
     };
-    for (const n of w.area.npcs) mark(n.x, n.y, '#e8c860', 2.5);
+    const waiting = w.inTown && w.rewardWaiting();
+    for (const n of w.area.npcs) mark(n.x, n.y, waiting && n.kind === 'sage' ? '#ffd040' : '#e8c860', waiting && n.kind === 'sage' ? 4.5 : 2.5);
     const fg = w.area.level.spots.forge;
     if (fg) mark(fg.x + 0.5, fg.y + 0.5, '#ff8a3a', 3);
     const pp = w.portalPos();
