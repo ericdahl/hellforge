@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.59.0 | | On a phone on its side, shop panels size their backpack cells to the room between the price list and the details (`.panel.vend --cell`, up to 38px) |
 | 0.58.0 | | The upgrade arrow's class is `.upg`; as `.up` it also matched a better stat's row in the comparison (`.drow.up`) and shrank it to nothing |
 | 0.57.0 | | Gambling costs about 40% less at high level (`gamblePrice`) and rolls rare or better about a third of the time (`GAMBLE_ODDS`); gambled uniques favour the hero's class |
 | 0.56.0 | | Monster melee wind-up grows with size (`meleeWindup` in `src/game/world.ts`): 0.3 s at scale 1, up to 0.55 s at scale 2 and above |
