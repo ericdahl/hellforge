@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.56.0',
+    date: '2026-12-10',
+    notes: [
+      'Big monsters draw back before they strike: a brute or a colossus gives you a moment to step out of reach, and the largest bosses take over half a second to bring a blow down. Small things like imps strike as fast as before.',
+    ],
+  },
+  {
     version: '0.55.0',
     date: '2026-12-10',
     notes: [

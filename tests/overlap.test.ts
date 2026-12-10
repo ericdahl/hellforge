@@ -37,19 +37,21 @@ function fight(w: World, m: Monster, seconds: number, skill = 'attack') {
   });
 }
 
-/** Runs the world with the hero standing still and kept alive, so only the monster acts. Returns whether the hero was ever hurt. */
+/**
+ * Runs the world with the hero standing still and kept alive, so only the monster acts, until the hero is hurt.
+ * Returns whether they were. Stopping at the first wound keeps a later blow bigger than the hero's life from
+ * killing them before the test goes on.
+ */
 function stand(w: World, seconds: number) {
   const p = w.player;
   p.invuln = 0;
-  let hurt = false;
-  let last = -1;
-  run(w, seconds, () => {
+  for (let t = 0; t < seconds; t += 1 / 30) {
     expectFinite(w);
-    if (last >= 0 && p.life < last) hurt = true;
     p.life = w.stats.maxLife;
-    last = p.life;
-  });
-  return hurt;
+    w.step(1 / 30);
+    if (p.life < w.stats.maxLife || p.dead) return true;
+  }
+  return false;
 }
 
 function onHero(w: World, id: string) {
