@@ -1203,3 +1203,23 @@ button {
 .help-sec { margin-bottom: 10px; }
 .help-h { color: var(--gold); font-size: 14px; margin: 4px 0 2px; border-bottom: 1px solid #3a2e1e; padding-bottom: 2px; }
 .help-sec p { margin: 4px 0; }
+
+/* A phone on its side: the paper doll and the backpack sit side by side, so the cells can be bigger and easier to tap. */
+@media (max-height: 460px) and (orientation: landscape) {
+  .panel.inv { --cell: clamp(26px, calc((100vw - 270px) / 16.4), 44px); }
+  .panel.inv .p-body.two { grid-template-columns: auto minmax(190px, 1fr); }
+  .panel.inv .p-body.two > .col {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'eq head' 'eq grid' 'eq gold';
+    column-gap: 10px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  .panel.inv .equip-box { grid-area: eq; }
+  .panel.inv .col > .sub-row { grid-area: head; }
+  .panel.inv .col > .grid { grid-area: grid; }
+  .panel.inv .col > .goldrow { grid-area: gold; }
+  .panel.inv .doll { grid-template-columns: repeat(4, calc(var(--cell) * 1.6)); grid-template-rows: repeat(4, calc(var(--cell) * 1.25)); }
+}

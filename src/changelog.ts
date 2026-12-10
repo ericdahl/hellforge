@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.49.0',
+    date: '2026-12-10',
+    notes: [
+      'On a phone held sideways, the inventory puts your equipment and backpack side by side, so the cells are about a third bigger and easier to tap.',
+    ],
+  },
+  {
     version: '0.48.0',
     date: '2026-12-10',
     notes: [

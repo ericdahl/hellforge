@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.49.0 | | Bigger inventory cells on a phone held sideways |
 | 0.48.0 | | How to Play in sections, for your class and your device |
 | 0.47.0 | | The cold explains itself, and a low ember is warned of |
 | 0.46.0 | | A respec for slaying Vhorza on Normal |
