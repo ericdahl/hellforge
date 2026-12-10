@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.64.0 | | The death screen names what killed you from the ground too |
 | 0.63.0 | | Archers and casters back away from you more slowly |
 | 0.62.0 | | Item labels on the ground show a green arrow when the item is an upgrade |
 | 0.61.0 | | NPC names and roles are nudged in from the edge of the screen when they would run off it (`keepOnScreen` in `src/render/renderer.ts`) |

@@ -195,6 +195,8 @@ export interface Ring {
   max: number;
   dmg: Damage;
   srcLevel: number;
+  /** The bell that rang it. */
+  src?: Monster;
   passed: boolean;
   hit: Set<number>;
 }
@@ -415,6 +417,8 @@ export interface Hazard {
   stun?: number;
   /** A venom cloud: poisons what stands in it, burns nothing and gives no warmth. */
   poisonDps?: number;
+  /** The monster that made it, named on the death screen if it kills the hero. */
+  src?: Monster;
 }
 
 export interface AreaState {
@@ -616,6 +620,8 @@ export class World {
   private hallPortal = '';
   /** The monster behind the last hit that hurt the hero, if any. */
   private hurtBy: Monster | undefined;
+  /** What hurt the hero last when it was no monster, such as a barrel going off. */
+  private hurtHow: string | undefined;
   /** What the hero died of, for the death screen ('Slain by a Bone Archer', 'Frozen to death'); empty if it is not known. */
   killedBy = '';
   /** Cursed shrines whose ambush is still being fought, by the shrine's object id. */
@@ -3531,7 +3537,7 @@ export class World {
       this.fx({ kind: 'meteor_mark', x: m.x, y: m.y, dur: DEATH_FUSE, r: 2.2 });
       a.hazards.push({
         x: m.x, y: m.y, t: 0, delay: DEATH_FUSE, dur: 0.05, radius: 2.2, dmg: elemDamage('fire', (m.dmgMin + m.dmgMax) * 0.8),
-        owner: 'monster', burnDps: 0, srcLevel: m.level, fired: false, grounded: true,
+        owner: 'monster', src: m, burnDps: 0, srcLevel: m.level, fired: false, grounded: true,
       });
     }
     if (m.def.burst && !(m.def.rime && how === 'burn')) {
@@ -3672,7 +3678,7 @@ export class World {
   }
 
   /** Returns whether the blow landed (it was not dodged, missed, evaded or blocked). */
-  damagePlayer(d: Damage, o: { ar?: number; level: number; melee?: boolean; source?: Monster; missile?: boolean }): boolean {
+  damagePlayer(d: Damage, o: { ar?: number; level: number; melee?: boolean; source?: Monster; missile?: boolean; cause?: string }): boolean {
     const p = this.player;
     if (p.dead || p.invuln > 0) return false;
     const st = this.stats;
@@ -3713,6 +3719,7 @@ export class World {
     p.hurt = 0.25;
     // Whatever lands the killing blow is named on the death screen; a hit from nothing nameable names nothing.
     this.hurtBy = o.source;
+    this.hurtHow = o.cause;
     if (total >= 1) this.floatText(p.x, p.y, String(Math.round(total)), '#ff5050');
     if (total > st.maxLife * 0.08) this.sound('hurt');
     if (total > st.maxLife * 0.2) {
@@ -3733,7 +3740,7 @@ export class World {
   private die(how?: string) {
     const p = this.player;
     const by = this.hurtBy;
-    this.killedBy = how ?? (by ? `Slain by ${by.superId || by.rarity === 'unique' || by.rarity === 'boss' ? by.name : `${/^[aeiou]/i.test(by.name) ? 'an' : 'a'} ${by.name}`}` : '');
+    this.killedBy = how ?? this.hurtHow ?? (by ? `Slain by ${by.superId || by.rarity === 'unique' || by.rarity === 'boss' ? by.name : `${/^[aeiou]/i.test(by.name) ? 'an' : 'a'} ${by.name}`}` : '');
     // Falling in a boss's hall leaves a way back: a portal by its door, waiting in town.
     const ar = this.area.arena;
     const g = ar?.engaged ? ar.gates[0] : undefined;
@@ -3781,6 +3788,7 @@ export class World {
     c.gold -= lost;
     this.killedBy = '';
     this.hurtBy = undefined;
+    this.hurtHow = undefined;
     if (c.difficulty > 0) {
       const floor = xpForLevel(c.level);
       const span = xpForLevel(c.level + 1) - floor;
@@ -3864,7 +3872,7 @@ export class World {
       this.fx({ kind: 'explosion', x: o.x, y: o.y, dur: 0.5, r: 2.2 });
       this.sound('boom');
       this.emit({ type: 'shake', amount: 5 });
-      if (Math.hypot(p.x - o.x, p.y - o.y) < 2.4) this.damagePlayer(elemDamage('fire', 3 + mlvl * 2), { level: mlvl });
+      if (Math.hypot(p.x - o.x, p.y - o.y) < 2.4) this.damagePlayer(elemDamage('fire', 3 + mlvl * 2), { level: mlvl, cause: 'Caught in a barrel blast' });
       for (const m of this.monstersNear(o.x, o.y, 2.4)) this.damageMonster(m, elemDamage('fire', 6 + mlvl * 3));
       return;
     }
@@ -4334,7 +4342,7 @@ export class World {
           const y = m.y + Math.sin(ang) * i * 1.2;
           if (!isWalkable(this.area.level, x, y)) break;
           const delay = 0.75 + i * 0.05;
-          this.area.hazards.push({ x, y, t: 0, delay, dur: 0.05, radius: 1, dmg: dmg('fire', 0.5), owner: 'monster', burnDps: 0, srcLevel: m.level, fired: false, quiet: true });
+          this.area.hazards.push({ x, y, t: 0, delay, dur: 0.05, radius: 1, dmg: dmg('fire', 0.5), owner: 'monster', src: m, burnDps: 0, srcLevel: m.level, fired: false, quiet: true });
           this.fx({ kind: 'meteor_mark', x, y, dur: delay, r: 1 });
         }
         this.sound('fire');
@@ -4347,7 +4355,7 @@ export class World {
           const y = m.y + Math.sin(ang) * i * 1.2;
           if (!isWalkable(this.area.level, x, y)) break;
           const delay = 0.75 + i * 0.05;
-          this.area.hazards.push({ x, y, t: 0, delay, dur: 0.05, radius: 1, dmg: dmg('cold', 0.55), owner: 'monster', burnDps: 0, srcLevel: m.level, fired: false, quiet: true, cold: true });
+          this.area.hazards.push({ x, y, t: 0, delay, dur: 0.05, radius: 1, dmg: dmg('cold', 0.55), owner: 'monster', src: m, burnDps: 0, srcLevel: m.level, fired: false, quiet: true, cold: true });
           this.fx({ kind: 'frost_mark', x, y, dur: delay, r: 1 });
         }
         this.sound('cold');
@@ -4358,7 +4366,7 @@ export class World {
           const x = p.x + this.rng.range(-3, 3);
           const y = p.y + this.rng.range(-3, 3);
           const delay = 1.1 + i * 0.25;
-          this.area.hazards.push({ x, y, t: 0, delay, dur: 3, radius: 1.7, dmg: dmg('cold', 0.9), owner: 'monster', burnDps: m.dmgMax * 0.25, srcLevel: m.level, fired: false, cold: true });
+          this.area.hazards.push({ x, y, t: 0, delay, dur: 3, radius: 1.7, dmg: dmg('cold', 0.9), owner: 'monster', src: m, burnDps: m.dmgMax * 0.25, srcLevel: m.level, fired: false, cold: true });
           this.fx({ kind: 'frost_mark', x, y, dur: delay, r: 1.7 });
         }
         this.sound('cold');
@@ -4406,7 +4414,7 @@ export class World {
             if (!isWalkable(this.area.level, x, y)) break;
             const delay = 0.85 + i * 0.06;
             const radius = 0.9 + i * 0.08;
-            this.area.hazards.push({ x, y, t: 0, delay, dur: 1.6, radius, dmg: dmg('fire', 0.7), owner: 'monster', burnDps: m.dmgMax * 0.2, srcLevel: m.level, fired: false, quiet: true });
+            this.area.hazards.push({ x, y, t: 0, delay, dur: 1.6, radius, dmg: dmg('fire', 0.7), owner: 'monster', src: m, burnDps: m.dmgMax * 0.2, srcLevel: m.level, fired: false, quiet: true });
             this.fx({ kind: 'meteor_mark', x, y, dur: delay, r: radius });
           }
         }
@@ -4442,7 +4450,7 @@ export class World {
         for (let i = 0; i < 4; i++) {
           this.addTimer(0.4 + i * 0.6, () => {
             if (this.area !== a || !m.sub || m.wyrm !== 'fight') return;
-            a.hazards.push({ x: p.x, y: p.y, t: 0, delay: 0.75, dur: 1.5, radius: 1.5, dmg: dmg('fire', 0.8), owner: 'monster', burnDps: m.dmgMax * 0.2, srcLevel: m.level, fired: false });
+            a.hazards.push({ x: p.x, y: p.y, t: 0, delay: 0.75, dur: 1.5, radius: 1.5, dmg: dmg('fire', 0.8), owner: 'monster', src: m, burnDps: m.dmgMax * 0.2, srcLevel: m.level, fired: false });
             this.fx({ kind: 'meteor_mark', x: p.x, y: p.y, dur: 0.75, r: 1.5 });
           });
         }
@@ -4456,7 +4464,7 @@ export class World {
         for (let i = 0; i < 3; i++) {
           const x = p.x + this.rng.range(-2.5, 2.5);
           const y = p.y + this.rng.range(-2.5, 2.5);
-          this.area.hazards.push({ x, y, t: 0, delay: 1.3 + i * 0.3, dur: 2, radius: 1.8, dmg: dmg('fire', 1.2), owner: 'monster', burnDps: m.dmgMax * 0.3, srcLevel: m.level, fired: false });
+          this.area.hazards.push({ x, y, t: 0, delay: 1.3 + i * 0.3, dur: 2, radius: 1.8, dmg: dmg('fire', 1.2), owner: 'monster', src: m, burnDps: m.dmgMax * 0.3, srcLevel: m.level, fired: false });
           this.fx({ kind: 'meteor_mark', x, y, dur: 1.3 + i * 0.3, r: 1.8 });
         }
         this.sound('fire');
@@ -4550,7 +4558,7 @@ export class World {
 
   private slam(m: Monster, tgt: { x: number; y: number }) {
     const delay = 0.95;
-    this.area.hazards.push({ x: tgt.x, y: tgt.y, t: 0, delay, dur: 0.05, radius: 2, dmg: elemDamage('phys', roll(this.rng, m.dmgMin, m.dmgMax) * 1.5), owner: 'monster', burnDps: 0, srcLevel: m.level, fired: false });
+    this.area.hazards.push({ x: tgt.x, y: tgt.y, t: 0, delay, dur: 0.05, radius: 2, dmg: elemDamage('phys', roll(this.rng, m.dmgMin, m.dmgMax) * 1.5), owner: 'monster', src: m, burnDps: 0, srcLevel: m.level, fired: false });
     this.fx({ kind: 'meteor_mark', x: tgt.x, y: tgt.y, dur: delay, r: 2 });
     m.action = { t: 0, hitAt: delay, dur: delay + 0.2, done: true, kind: 'melee' };
     m.facing = Math.atan2(tgt.y - m.y, tgt.x - m.x);
@@ -4757,7 +4765,7 @@ export class World {
     const far = m.def.ai !== 'melee';
     this.area.rings.push({
       x: m.x, y: m.y, r: 0.4, speed: 6.5, max: far ? 11 : 7.5, dmg: elemDamage('phys', roll(this.rng, m.dmgMin, m.dmgMax) * 1.3),
-      srcLevel: m.level, passed: false, hit: new Set(),
+      srcLevel: m.level, src: m, passed: false, hit: new Set(),
     });
     this.emit({ type: 'shake', amount: 3 });
     this.sound('bell');
@@ -4776,7 +4784,7 @@ export class World {
         g.passed = true;
         if (!p.dead && !this.inTown && d >= prev - 0.6 && lineOfSight(a.level, g, p)) {
           if (p.action?.kind === 'dodge') this.floatText(p.x, p.y, 'Rolled through', '#9bd39b');
-          else if (this.damagePlayer(g.dmg, { level: g.srcLevel })) this.emit({ type: 'shake', amount: 6 });
+          else if (this.damagePlayer(g.dmg, { level: g.srcLevel, source: g.src })) this.emit({ type: 'shake', amount: 6 });
         }
       }
       for (const mi of this.minions) {
@@ -5394,7 +5402,7 @@ export class World {
           this.sound('boom');
         }
         if (h.owner === 'player') for (const m of this.monstersNear(h.x, h.y, h.radius)) this.damageMonster(m, h.dmg, {});
-        else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius) this.damagePlayer(h.dmg, { level: h.srcLevel });
+        else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius) this.damagePlayer(h.dmg, { level: h.srcLevel, source: h.src });
       }
       if (h.fired && h.t < h.delay + h.dur && h.poisonDps) {
         if (Math.floor((h.t - dt) * 4) !== Math.floor(h.t * 4)) {
@@ -5411,7 +5419,7 @@ export class World {
           this.fx({ kind: h.cold ? 'frost' : 'burn', x: h.x + this.rng.range(-h.radius, h.radius) * 0.6, y: h.y + this.rng.range(-h.radius, h.radius) * 0.6, dur: 0.6 });
           const burn = elemDamage(h.cold ? 'cold' : 'fire', h.burnDps / 4);
           if (h.owner === 'player') for (const m of this.monstersNear(h.x, h.y, h.radius * 0.8)) this.damageMonster(m, burn, {});
-          else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius * 0.8 && this.damagePlayer(burn, { level: h.srcLevel }) && h.cold && this.cold) this.ember = Math.max(0, this.ember - 0.04);
+          else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius * 0.8 && this.damagePlayer(burn, { level: h.srcLevel, source: h.src }) && h.cold && this.cold) this.ember = Math.max(0, this.ember - 0.04);
         }
       }
     }
@@ -5734,7 +5742,7 @@ export class World {
           const y = tgt.y + (i ? this.luck.range(-2, 2) : 0);
           const delay = 1.15 + i * 0.3;
           this.area.hazards.push({
-            x, y, t: 0, delay, dur: 0.9, radius: 1.5, dmg: elemDamage('fire', (m.dmgMin + m.dmgMax) * 0.6), owner: 'monster',
+            x, y, t: 0, delay, dur: 0.9, radius: 1.5, dmg: elemDamage('fire', (m.dmgMin + m.dmgMax) * 0.6), owner: 'monster', src: m,
             burnDps: m.dmgMax * 0.2, srcLevel: m.level, fired: false, quiet: true,
           });
           this.fx({ kind: 'meteor_mark', x, y, dur: delay, r: 1.5 });
