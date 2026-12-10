@@ -5,7 +5,7 @@ import { BASE_BY_ID, SETS, UNIQUES } from '../src/game/items';
 import { COLD_THEMES, idx } from '../src/game/map';
 import { MONSTERS, type MonsterDef } from '../src/game/monsters';
 import { STORIES } from '../src/game/story';
-import { BRAZIER_RADIUS, DODGE_COOLDOWN, elemDamage, EMBER_TIME, FROST_TIME, SLAG_BRITTLE, SLAG_MOLTEN, World, type Monster, type WorldObject } from '../src/game/world';
+import { BRAZIER_RADIUS, BURST_FUSE, DEATH_FUSE, DODGE_COOLDOWN, elemDamage, EMBER_TIME, FROST_TIME, SLAG_BRITTLE, SLAG_MOLTEN, World, type Monster, type WorldObject } from '../src/game/world';
 import { floodOpen, makeWorld, run } from './helpers';
 
 const ACT3 = AREAS.filter((a) => a.act === 3);
@@ -393,10 +393,43 @@ describe('warmth', () => {
 });
 
 describe('monster rules', () => {
+  it('a fire enchanted body bursts only after a warning, so a hero can step out', () => {
+    const fall = (stepOut: boolean) => {
+      const w = atFirst('rimefall_pass', false);
+      const m = spawnNear(w, 'rime_thrall', 1);
+      m.mods.push('fireEnch');
+      w.damageMonster(m, elemDamage('fire', 1e6));
+      const life = w.player.life;
+      if (stepOut) w.player.x -= 4;
+      for (let t = 0; t < DEATH_FUSE - 0.05; t += 1 / 60) w.step(1 / 60);
+      const before = w.player.life;
+      for (let t = 0; t < 0.2; t += 1 / 60) w.step(1 / 60);
+      return { life, before, after: w.player.life };
+    };
+    const stay = fall(false);
+    expect(stay.before).toBeGreaterThanOrEqual(stay.life);
+    expect(stay.after).toBeLessThan(stay.before);
+    const out = fall(true);
+    expect(out.after).toBeGreaterThanOrEqual(out.before);
+  });
+
+  it('a light cold hit chills briefly, a heavy one for longer', () => {
+    const w = atFirst('rimefall_pass', false);
+    w.player.invuln = 0;
+    w.damagePlayer(elemDamage('cold', 1), { level: 1 });
+    const light = w.player.chill;
+    w.player.chill = 0;
+    w.damagePlayer(elemDamage('cold', w.stats.maxLife * 0.5), { level: 1 });
+    expect(light).toBeLessThan(0.6);
+    expect(w.player.chill).toBeCloseTo(1.5);
+  });
+
   it('rime-thralls shatter into shards of ice that sap the ember', () => {
     const w = atFirst('rimefall_pass', false);
     const m = spawnNear(w, 'rime_thrall', 1.2);
     w.damageMonster(m, elemDamage('phys', 1e6));
+    expect(w.area.projectiles.some((p) => p.kind === 'm_ice')).toBe(false);
+    for (let t = 0; t < BURST_FUSE + 0.1 && !w.area.projectiles.some((p) => p.kind === 'm_ice'); t += 1 / 60) w.step(1 / 60);
     const shards = w.area.projectiles.filter((p) => p.kind === 'm_ice');
     expect(shards.length).toBe(MONSTERS.rime_thrall.burst);
     expect(shards.every((p) => p.dmg.cold > 0 && (p.sap ?? 0) > 0)).toBe(true);

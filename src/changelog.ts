@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.39.0',
+    date: '2026-12-10',
+    notes: [
+      'A Fire Enchanted monster no longer explodes the instant it dies. A red ring marks the blast, and it goes off a moment later, so a quick step gets you clear.',
+      'Rime-Thralls and Glass Scarabs crack inside a ring of frost before their shards fly, giving you a moment to get out of the way.',
+      'Cold hits now chill you for as long as the hit was hard. A splinter of ice slows you for under half a second, a heavy blow for the full second and a half. Melee heroes in Act 3 spend much less of the fight slowed.',
+    ],
+  },
+  {
     version: '0.38.0',
     date: '2026-12-10',
     notes: [

@@ -199,6 +199,13 @@ export interface Ring {
   hit: Set<number>;
 }
 
+/** Seconds between a Fire Enchanted monster falling and its body bursting. */
+export const DEATH_FUSE = 0.6;
+/** Seconds between a bursting monster (a Rime-Thrall) cracking and its shards flying. */
+export const BURST_FUSE = 0.4;
+/** Longest chill a cold hit puts on the hero. */
+const PLAYER_CHILL = 1.5;
+
 /** Tiles of warmth around a lit brazier. */
 export const BRAZIER_RADIUS = 4.5;
 /** Seconds a full ember lasts in the cold with no fire near, and how long frostbite takes to set in once it is out. */
@@ -389,6 +396,8 @@ export interface Hazard {
   cold?: boolean;
   /** A falling anvil: lands with a slam and stuns. */
   anvil?: boolean;
+  /** Goes off where it lies (a body bursting), with nothing falling from the sky. */
+  grounded?: boolean;
   stun?: number;
   /** A venom cloud: poisons what stands in it, burns nothing and gives no warmth. */
   poisonDps?: number;
@@ -3440,21 +3449,31 @@ export class World {
     this.openArena(a, m);
     if (m.rarity === 'boss' && !m.summoned) this.leaveHoard(m);
     if (m.mods.includes('fireEnch')) {
-      this.fx({ kind: 'explosion', x: m.x, y: m.y, dur: 0.5, r: 2 });
-      this.sound('boom');
-      if (Math.hypot(p.x - m.x, p.y - m.y) < 2.2) this.damagePlayer(elemDamage('fire', (m.dmgMin + m.dmgMax) * 0.8), { level: m.level });
+      // A Fire Enchanted body bursts a moment after it falls, inside a warning ring, so there is time to step out.
+      this.fx({ kind: 'meteor_mark', x: m.x, y: m.y, dur: DEATH_FUSE, r: 2.2 });
+      a.hazards.push({
+        x: m.x, y: m.y, t: 0, delay: DEATH_FUSE, dur: 0.05, radius: 2.2, dmg: elemDamage('fire', (m.dmgMin + m.dmgMax) * 0.8),
+        owner: 'monster', burnDps: 0, srcLevel: m.level, fired: false, grounded: true,
+      });
     }
     if (m.def.burst && !(m.def.rime && how === 'burn')) {
       // A Rime-Thrall bursts into ice that chills and saps the ember, unless fire killed it: then it only melts.
+      // The body cracks first, behind a ring of frost, and the shards fly a moment later.
       const rime = !!m.def.rime;
       const dmg = (m.dmgMin + m.dmgMax) * 0.35;
-      for (let i = 0; i < m.def.burst; i++) {
-        this.spawnProjectile({
-          x: m.x, y: m.y, ang: (i / m.def.burst) * TAU + m.facing, speed: 7, ttl: 0.8, owner: 'monster', dmg: elemDamage(rime ? 'cold' : 'phys', dmg),
-          kind: rime ? 'm_ice' : 'm_glass', radius: 0.22, srcLevel: m.level, srcId: m.id, sap: rime ? 0.08 : undefined,
-        });
-      }
-      this.sound('cold');
+      const at = { x: m.x, y: m.y, facing: m.facing };
+      this.fx({ kind: 'frost_mark', x: at.x, y: at.y, dur: BURST_FUSE, r: 1.2 });
+      if (rime) this.sound('crack');
+      this.addTimer(BURST_FUSE, () => {
+        if (this.area !== a) return;
+        for (let i = 0; i < m.def.burst!; i++) {
+          this.spawnProjectile({
+            x: at.x, y: at.y, ang: (i / m.def.burst!) * TAU + at.facing, speed: 7, ttl: 0.8, owner: 'monster', dmg: elemDamage(rime ? 'cold' : 'phys', dmg),
+            kind: rime ? 'm_ice' : 'm_glass', radius: 0.22, srcLevel: m.level, srcId: m.id, sap: rime ? 0.08 : undefined,
+          });
+        }
+        this.sound('cold');
+      });
     }
     // The dead give up a little heat, and the burning dead a good deal more.
     if (a.def.cold && !m.illusion) this.feedEmber(how === 'burn' || (m.burnT ?? 0) > 0 ? 0.09 : 0.02);
@@ -3600,7 +3619,8 @@ export class World {
       if (ab >= 1) this.floatText(p.x, p.y, String(Math.round(ab)), '#d8ccb0');
     }
     if (poison > 0) p.poison = { dps: poison / 4, t: 4 };
-    if (d.cold > 0) p.chill = 1.5;
+    // Cold chills for as long as the hit was hard: a big blow for the full 1.5 s, a splinter for under half a second.
+    if (d.cold > 0) p.chill = Math.max(p.chill, Math.min(PLAYER_CHILL, 0.4 + ((d.cold * (1 - Math.min(75, res.cold) / 100)) / Math.max(1, st.maxLife)) * 8));
     p.life -= total;
     p.hurt = 0.25;
     if (total >= 1) this.floatText(p.x, p.y, String(Math.round(total)), '#ff5050');
