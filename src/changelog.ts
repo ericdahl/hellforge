@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.63.0',
+    date: '2026-12-10',
+    notes: [
+      'Archers and casters still step back when you close in, but more slowly, so a hero with a sword can catch them, even when chilled. Frostbitten Bowmen in the Drowned Mines and the Bellfounders\' Halls were the worst of it.',
+    ],
+  },
+  {
     version: '0.62.0',
     date: '2026-12-10',
     notes: [

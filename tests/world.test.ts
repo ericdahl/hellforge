@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addToInventory } from '../src/game/character';
 import { baseOf, makeItem } from '../src/game/items';
 import { MONSTERS } from '../src/game/monsters';
-import { elemDamage, LOOT_BOUNCE, meleeWindup, type World } from '../src/game/world';
+import { elemDamage, LOOT_BOUNCE, meleeWindup, RANGED_BACKOFF, type World } from '../src/game/world';
 import { makeWorld, nextToMonster, run } from './helpers';
 
 describe('town', () => {
@@ -539,6 +539,25 @@ describe('monster swings', () => {
     expect(m.action?.done).toBe(false);
     run(w, 0.1);
     expect(m.action?.done).toBe(true);
+  });
+});
+
+describe('archers', () => {
+  it('step back from a hero slowly enough that a chilled one in the frost still closes in', () => {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    w.area.monsters.length = 0;
+    const p = w.player;
+    p.invuln = 99;
+    const m = w.spawnMonster(w.area, 'frozen_bowman', p.x + 2, p.y, 'normal', {});
+    m.alert = true;
+    const d0 = Math.hypot(m.x - p.x, m.y - p.y);
+    run(w, 1);
+    const moved = Math.hypot(m.x - p.x, m.y - p.y) - d0;
+    expect(moved).toBeGreaterThan(0.05);
+    // A chilled hero in Act 3's frost walks at 4.6 x 0.6 x 0.78, about 2.15 tiles a second.
+    expect(m.speed * RANGED_BACKOFF).toBeLessThan(4.6 * 0.6 * 0.78 - 0.8);
+    expect(moved).toBeLessThan(4.6 * 0.6 * 0.78 - 0.8);
   });
 });
 
