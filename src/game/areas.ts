@@ -233,6 +233,8 @@ export interface QuestDef {
   intro: string;
   done: string;
   reward: string;
+  /** What to do, in a few words, for the objective line under the area name. */
+  goal: string;
   /** Defaults to Act 1. */
   act?: 2 | 3;
 }
@@ -240,66 +242,77 @@ export interface QuestDef {
 export const QUESTS: QuestDef[] = [
   {
     id: 'hollow', name: 'The Hollow Cave', area: 'hollow_cave',
+    goal: 'Purge the Hollow Cave, off the Cinder Fields',
     intro: 'Something foul has nested in the Hollow Cave beyond the Cinder Fields. Our scouts no longer return. Purge every creature within, and I will teach you a secret of your craft.',
     done: 'The cave is quiet at last. As promised, a secret of your craft.',
     reward: '+1 Skill Point',
   },
   {
     id: 'bishop', name: 'The Drowned Bishop', area: 'sunken_chapel',
+    goal: 'Slay the Drowned Bishop in the Sunken Chapel, off Gloomwood',
     intro: 'The old chapel in Gloomwood sank into the marsh a century ago, taking its bishop with it. He did not rest. Put him down and take his blessing for yourself.',
     done: 'The Bishop is gone. Drink this; his stolen blessing now strengthens you.',
     reward: '+5 Stat Points',
   },
   {
     id: 'forge', name: 'Mother of Cinders', area: 'hellforge',
+    goal: 'Slay Vhorza in the Hellforge, below the Catacombs',
     intro: 'Beneath the Catacombs lies the Hellforge, where Vhorza, Mother of Cinders, births the imps that plague this land. Descend, and end her.',
     done: 'You have done what none before could. The Hellforge is cold. But the ash has not settled: it blows south, to the Glass Sea. A caravan waits at the east gate. Go to Tel Maresh and finish this. I will follow when I can.',
     reward: 'The road south opens',
   },
   {
     id: 'cistern', act: 2, name: 'The Black Water', area: 'whisper_cistern',
+    goal: 'Kill Skarn in the Cistern of Whispers, off the Ashfall Road',
     intro: 'Our water comes up from the Cistern of Whispers, and for nine days it has come up black. Something has moved into the deep tanks. The drovers call it Skarn. Clear the way, and I will teach you what the old Imharans knew.',
     done: 'The water runs clear again. There was a seal at the bottom of the tank, did you see? The royal mark of Imhara. A strange thing to find down there. The queen was supposed to have fled north in shame.',
     reward: '+1 Skill Point',
   },
   {
     id: 'mesa', act: 2, name: 'The Carrion King', area: 'carrion_mesa',
+    goal: 'Kill Karrik on Carrion Mesa, beyond the Glass Sea',
     intro: 'Caravans crossing the Glass Sea are being picked clean. Karrik, the Carrion King, nests on the mesa, and his kites take the living along with the dead. One of the lost was a courier carrying a sealed ledger. Bring me what is left of it.',
     done: 'A courier\'s ledger: "Paid in northern silver by an old man with a staff of blue glass. Cargo: one lead box, hot to the touch, to be left at the Buried Gate." The same entry, the same old man, every year for a century. That cannot be right, can it?',
     reward: '+5 Stat Points',
   },
   {
     id: 'embalmer', act: 2, name: 'The Embalmer', area: 'hall_of_dials',
+    goal: 'Slay Vizier Ohm-Tet in Buried Imhara\'s Hall of Dials',
     intro: 'Under the glass lies Imhara, a whole city drowned in a single noon. Vizier Ohm-Tet still walks its halls, wrapping the dead and sending them up to us. Put him down. And if he will talk first, listen.',
     done: 'So that is the truth of it. She carried the star out in her own chest and shut herself in a forge to hold it. The "Mother of Cinders" was a lock. And your hand broke it, because an old man asked you to.',
     reward: '+1 Skill Point',
   },
   {
     id: 'hollow_sun', act: 2, name: 'The Hollow Sun', area: 'noon_vault',
+    goal: 'Find Old Corvin in the Noon Vault, below the Hall of Dials',
     intro: 'Go down to the Noon Vault. Whoever has been feeding that dead star is there now, and the ash you followed here is what he feeds it. I think you already know his name.',
     done: 'It is over. The glass is cooling, for the first time since my grandmother\'s grandmother drew water here. But open your hand. That ember is cooling too, and there is frost on the letters from the north. Dov will take you. Go home.',
     reward: 'The road north opens',
   },
   {
     id: 'beacons', act: 3, name: 'The Ember Road', area: 'rimefall_pass',
+    goal: 'Light the beacons of Rimefall Pass',
     intro: 'The old watch kept braziers all the way up Rimefall Pass, a fire in sight of a fire, so that no one walked it cold. They are all out. Light every one of them. You will need the road, and so will whoever comes down it after you.',
     done: 'I can see them from here. A line of lights going up into the dark, like it used to be. Sit a moment. This is the trick the watch knew: stand in the firelight and the cold cannot find you, however thin that ember gets.',
     reward: '+1 Skill Point',
   },
   {
     id: 'frostwright', act: 3, name: 'The Frostwright', area: 'drowned_mines',
+    goal: 'Slay the Frostwright in the Drowned Mines, off Rimefall Pass',
     intro: 'The imps we fought all my life were sparks. What comes down the pass now is ice in the same shape, and somebody is making them. The miners say there is a forge lit blue at the bottom of the Drowned Mines, and a smith at it who does not stop. Stop him.',
     done: 'A Bellfounder, alive since the pouring? Then it is true the forge is a bell. Set the ember at the lip, he said. Corvin\'s books say the bowl. Corvin\'s books say a great many things, and I have stopped believing the handwriting.',
     reward: '+5 Stat Points',
   },
   {
     id: 'phylactery', act: 3, name: 'The Last Phylactery', area: 'bellfounders_halls',
+    goal: 'Break the Echo\'s phylactery in the Bellfounders\' Halls',
     intro: 'There is a bell ringing under the mountain. The founders are four hundred years dead and the wardens they left have no hands to ring it. I know that note. He used to hum it over his books. Whatever is left of my master is in those halls. Break it.',
     done: 'So that is the last of him. I kept waiting to feel something. He taught me my letters, you know. He taught me them so I could copy out his lies in a fair hand. Go on down. I will keep this fire.',
     reward: '+1 Skill Point',
   },
   {
     id: 'rekindle', act: 3, name: 'Keep It Lit', area: 'hellforge_heart',
+    goal: 'Carry the ember to the Hellforge\'s Heart and face the Unlit',
     intro: 'Past the Cold Furnace is the Heart, where you killed her. Something is waiting in the bowl, and it wants that ember more than you do. If the ember goes out down there, it will not be a monster you have made. It will be a winter. Bring the fire home.',
     done: 'We heard the bell. All of us, the whole camp, in the middle of the night, and then the snow turned to rain. Darker paths await the brave. They always do. But you will not walk them cold.',
     reward: 'Next difficulty unlocked',

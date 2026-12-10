@@ -29,6 +29,22 @@ describe('town', () => {
     expect(w.rewardWaiting()).toBe(false);
   });
 
+  it('names the next objective and follows the furthest quest taken up', () => {
+    const w = makeWorld();
+    expect(w.objective()).toMatch(/Hollow Cave/);
+    w.setQuest('hollow', 'active');
+    expect(w.objective()).toMatch(/Hollow Cave/);
+    // Moving on to the chapel without purging the cave moves the line on too.
+    w.setQuest('bishop', 'active');
+    expect(w.objective()).toMatch(/Drowned Bishop/);
+    w.setQuest('bishop', 'done');
+    expect(w.objective()).toBe('Speak to Old Corvin');
+    w.setQuest('bishop', 'rewarded');
+    expect(w.objective()).toMatch(/Vhorza/);
+    w.setQuest('forge', 'rewarded');
+    expect(w.objective()).toMatch(/caravan south/);
+  });
+
   it('talking to the healer restores life', () => {
     const w = makeWorld();
     w.player.life = 5;

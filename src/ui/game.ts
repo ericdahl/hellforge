@@ -73,10 +73,12 @@ export class Game implements PanelHost {
   private hitLanded = false;
   private heavyHit = false;
 
-  constructor(root: HTMLElement, char: Character, onExit: () => void, seed?: number) {
+  constructor(root: HTMLElement, char: Character, onExit: () => void, seed?: number, intro = false) {
     this.root = root;
     this.onExit = onExit;
     this.world = new World(char, seed, loadShared(char.hardcore));
+    // A hero just made on the New Hero screen hears how things stand before taking a step.
+    if (intro) this.world.tellOnce('opening');
     root.innerHTML = '';
     this.canvas = h('canvas', { class: 'view' });
     root.append(this.canvas);
@@ -461,6 +463,7 @@ export class Game implements PanelHost {
       msgs,
       h('div', { class: 'topbtns' }, btn('map', '◈', 'Automap (Tab)', () => this.toggleMap()), btn('menu', '≡', 'Menu (Esc)', () => this.open('menu'))),
       h('div', { class: 'area-name' }),
+      h('div', { class: 'objective hidden' }),
       h('div', { class: 'joy hidden' }, h('div', { class: 'joy-knob' })),
       h(
         'div',
@@ -501,7 +504,7 @@ export class Game implements PanelHost {
     this.hud = {
       root: hud, target, tname: q('.tname'), tfill: q('.tfill'), tmods: q('.tmods'), msgs, xp: q('.xpfill'),
       boss: bossBar, bname: q('.bname'), bfill: q('.bfill'), bticks: q('.bticks'), bmods: q('.bmods'),
-      life: q('.orb.life'), mana: q('.orb.mana'), belt, skills, ctx: ctxBtn, area: q('.area-name'), joy: q('.joy'), knob: q('.joy-knob'),
+      life: q('.orb.life'), mana: q('.orb.mana'), belt, skills, ctx: ctxBtn, area: q('.area-name'), objective: q('.objective'), joy: q('.joy'), knob: q('.joy-knob'),
       tp: q('.hb-tp'), skillsBtn: q('.hb-skills'), charBtn: q('.hb-char'),
       dodge, spree, spreeN: q('.spree-n'), spreeT: q('.spree-t'), spreeFill: q('.spree-fill'), buffs,
       ember, emberFill: q('.ember-fill'), frostFill: q('.frost-fill'), emberT: q('.ember-t'),
@@ -720,6 +723,14 @@ export class Game implements PanelHost {
     const beacons = w.unlitBeacons().length;
     const stairs = w.depth ? (w.wardenAlive() ? ' · stairs sealed' : ' · stairs open') : '';
     this.setText('area', H.area, `${w.area.def.name}${stairs || (beacons ? ` · ${beacons} ${beacons === 1 ? 'beacon' : 'beacons'} dark` : strays ? ` · ${strays} left` : '')}`);
+    // What to do next, under the area name.
+    const goal = p.dead ? null : w.objective();
+    if (this.hudCache.goal !== (goal ?? '')) {
+      this.hudCache.goal = goal ?? '';
+      H.objective.textContent = goal ?? '';
+      H.objective.classList.toggle('hidden', !goal);
+      H.root.classList.toggle('has-objective', !!goal);
+    }
     // Context button: nearest interactable.
     const near = w.interactablesNear(p.x, p.y, 2.6)[0];
     if (near && !p.dead) {

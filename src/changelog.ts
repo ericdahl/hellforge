@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.38.0',
+    date: '2026-12-10',
+    notes: [
+      'A new line under the area name always tells you what to do next: which boss to hunt and where, when to go back to the sage, and when to take the caravan on to the next act.',
+      'It follows the quest you are furthest along, so a cave you left half-purged does not hold you back once you have moved on.',
+      'A brand new hero now hears how things stand at Emberwatch Camp before taking a first step.',
+    ],
+  },
+  {
     version: '0.37.0',
     date: '2026-12-10',
     notes: [
