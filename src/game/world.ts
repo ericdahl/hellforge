@@ -13,7 +13,7 @@ import {
   afflictionLabel, dailyBetter, dailyFloorSeed, DEPTH_BOSSES, DEPTH_STRIDE, depthCinders, depthDef, depthFortune, depthId, depthOf, depthStarts, DEPTHS_TOWN,
   isDepthId,
 } from './depths';
-import { forgeApply, type ForgeAction, type ForgeResult } from './forge';
+import { forgeApply, isJunk, type ForgeAction, type ForgeResult } from './forge';
 import { hireCost, hirelingName, HIRELINGS, reviveCost, type HireKind } from './hireling';
 import { ERRAND_TOWN, STRANGER_NAME, WYRM_AREA, WYRM_FROM, YIELD_ANGRY, YIELD_AT, type StrangerTalk, type WyrmState, type WyrmTalk } from './wyrm';
 import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, type Level, type Point, type Rect } from './map';
@@ -2259,6 +2259,24 @@ export class World {
     if (!['potion', 'scroll', 'gem'].includes(baseOf(it).kind)) this.vendors.smith.unshift(it);
     this.sound('gold');
     return null;
+  }
+
+  /** The plain items in the pack that could be sold in one go (as the forge would salvage them), and what they fetch. */
+  junkForSale(): { count: number; gold: number } {
+    const junk = this.char.inventory.filter((e) => isJunk(e.item));
+    return { count: junk.length, gold: junk.reduce((n, e) => n + sellPrice(e.item), 0) };
+  }
+
+  /** Sells every plain item in the pack: never magic or better, never one worked at the forge or holding a gem. */
+  sellJunk(): { count: number; gold: number } {
+    const out = this.junkForSale();
+    for (const e of this.char.inventory.filter((x) => isJunk(x.item))) {
+      const it = removeFromGrid(this.char.inventory, e.item.uid)!;
+      this.char.gold += sellPrice(it);
+      this.vendors.smith.unshift(it);
+    }
+    if (out.count) this.sound('gold');
+    return out;
   }
 
   gambleBuy(kind: ItemKind): Item | string {

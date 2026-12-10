@@ -341,7 +341,26 @@ function vendorPanel(host: PanelHost, kind: 'healer' | 'smith') {
     { class: 'panel vend' },
     header(host, info.name, info.title),
     h('div', { class: 'npc-say' }, greet),
-    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, kind === 'smith' ? h('button', { class: 'btn forge-link', onclick: () => host.open('forge') }, 'Work the Forge') : null, h('div', { class: 'sub' }, 'For sale'), list), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host)), detail(host, 'vendor')),
+    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, kind === 'smith' ? h('button', { class: 'btn forge-link', onclick: () => host.open('forge') }, 'Work the Forge') : null, h('div', { class: 'sub' }, 'For sale'), list), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host), sellJunkButton(host)), detail(host, 'vendor')),
+  );
+}
+
+/** Sells every plain (white or grey, unworked, gemless) item in the pack in one tap, saying what it comes to first. */
+function sellJunkButton(host: PanelHost) {
+  const w = host.world;
+  const { count, gold } = w.junkForSale();
+  return h(
+    'button',
+    {
+      class: 'btn sell-junk', disabled: !count,
+      onclick: () => {
+        const r = w.sellJunk();
+        if (r.count) host.toast(`Sold ${r.count} plain item${r.count > 1 ? 's' : ''} for ${r.gold.toLocaleString()} gold`, '#e8c860');
+        host.select(null);
+        host.refresh();
+      },
+    },
+    count ? `Sell ${count} plain item${count > 1 ? 's' : ''} (${gold.toLocaleString()} gold)` : 'No plain items to sell',
   );
 }
 

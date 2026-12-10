@@ -97,6 +97,22 @@ describe('town', () => {
     expect(items.every((g) => g.item!.ilvl === 7)).toBe(true);
   });
 
+  it('sells every plain item in the pack at once, and nothing better or worked', () => {
+    const w = makeWorld();
+    w.char.inventory.length = 0;
+    const plain = makeItem('short_sword', 5, 'normal');
+    const magic = makeItem('club', 5, 'magic');
+    const forged = makeItem('cap', 5, 'normal');
+    forged.forge = 2;
+    for (const it of [plain, magic, forged]) addToInventory(w.char, it);
+    const gold = w.char.gold;
+    expect(w.junkForSale().count).toBe(1);
+    const r = w.sellJunk();
+    expect(r.count).toBe(1);
+    expect(w.char.gold).toBe(gold + r.gold);
+    expect(w.char.inventory.map((e) => e.item.uid).sort()).toEqual([magic.uid, forged.uid].sort());
+  });
+
   it('talking to the healer restores life', () => {
     const w = makeWorld();
     w.player.life = 5;

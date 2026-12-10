@@ -1189,3 +1189,6 @@ button {
 }
 .daily-copy { min-width: 120px; }
 .daily-status { min-height: 18px; font-size: 13px; color: #9ad08a; }
+
+/* Sell every plain item in the pack at once, under the vendor's view of the pack. */
+.sell-junk { margin-top: 6px; width: 100%; }
