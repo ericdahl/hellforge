@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.40.0',
+    date: '2026-12-10',
+    notes: [
+      'Iron Skin now also cuts the physical damage the Reaver takes, by 6% at its first rank, growing to about a third.',
+      'Frost Shell now takes part of every blow out of the Arcanist\'s mana instead of their life, from 13% at its first rank to nearly half, for as long as there is mana to spend.',
+      'The Arcanist is sturdier, with more life to start and more from every level and point of Vitality. Fire Bolt, Ice Bolt and Fireball hit harder at every rank.',
+      'War Cry\'s damage grows much faster with its rank, Whirlwind hits harder at every rank (+76% at rank 1, +380% at rank 20), and each Charged Bolt does about half again as much.',
+    ],
+  },
+  {
     version: '0.39.0',
     date: '2026-12-10',
     notes: [

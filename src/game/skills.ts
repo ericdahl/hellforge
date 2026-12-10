@@ -20,6 +20,7 @@ export interface SkillParams {
   range?: number;
   pct?: number;
   pct2?: number;
+  pct3?: number;
   stun?: number;
   chains?: number;
   /** Minion stats for summons. */
@@ -65,9 +66,9 @@ export const SKILLS: SkillDef[] = [
   },
   {
     id: 'iron_skin', name: 'Iron Skin', classId: 'reaver', reqLevel: 1, kind: 'passive',
-    mana: () => 0, params: (l) => ({ pct: 25 + 12 * l, pct2: Math.min(40, 4 + 2 * l) }),
+    mana: () => 0, params: (l) => ({ pct: 25 + 12 * l, pct2: Math.min(40, 4 + 2 * l), pct3: dim(6, 1.5, l, 35) }),
     desc: 'Passive: hardened hide and thick blood.',
-    lines: (p) => [`+${p.pct}% Defense`, `+${p.pct2}% Max Life`], color: '#8a8f99', glyph: '⛨',
+    lines: (p) => [`+${p.pct}% Defense`, `+${p.pct2}% Max Life`, `Physical damage taken -${p.pct3}%`], color: '#8a8f99', glyph: '⛨',
   },
   {
     id: 'weapon_mastery', name: 'Weapon Mastery', classId: 'reaver', reqLevel: 6, kind: 'passive',
@@ -77,7 +78,7 @@ export const SKILLS: SkillDef[] = [
   },
   {
     id: 'war_cry', name: 'War Cry', classId: 'reaver', reqLevel: 6, prereq: ['bash'], kind: 'nova', element: 'phys',
-    mana: (l) => 6 + l * 0.5, params: (l) => ({ min: 4 + 4 * l, max: 8 + 6 * l, radius: 4.2, stun: 1 + 0.15 * l }),
+    mana: (l) => 6 + l * 0.5, params: (l) => ({ min: 4 + 5 * l + Math.floor((l * l) / 3), max: 8 + 8 * l + Math.floor((l * l) / 2), radius: 4.2, stun: 1 + 0.15 * l }),
     desc: 'A deafening howl that damages and stuns nearby foes.',
     lines: (p) => [`Damage: ${p.min}-${p.max}`, `Stun: ${p.stun!.toFixed(1)}s`, `Radius: ${p.radius} yards`], color: '#e0b347', glyph: '📣',
     synergies: [{ skill: 'battle_shout', pct: 12 }],
@@ -102,35 +103,35 @@ export const SKILLS: SkillDef[] = [
   },
   {
     id: 'whirlwind', name: 'Whirlwind', classId: 'reaver', reqLevel: 24, prereq: ['leap', 'frenzy'], kind: 'whirlwind', weapon: 'melee',
-    mana: () => 14, params: (l) => ({ dmgPct: 20 + 12 * l, range: 7, radius: 1.8 }),
+    mana: () => 14, params: (l) => ({ dmgPct: 60 + 16 * l, range: 7, radius: 1.8 }),
     desc: 'Spin through enemies, striking everything in your path.',
     lines: (p) => [`+${p.dmgPct}% Damage`, `Distance: ${p.range} yards`], color: '#9fd2e6', glyph: '🌀',
   },
   // ------------------------------------------------------------ Arcanist
   {
     id: 'fire_bolt', name: 'Fire Bolt', classId: 'arcanist', reqLevel: 1, kind: 'projectile', element: 'fire',
-    mana: () => 2.5, params: (l) => ({ min: 3 + 4 * (l - 1), max: 6 + 5 * (l - 1) }),
+    mana: () => 2.5, params: (l) => ({ min: 3 + 5 * (l - 1), max: 6 + 6 * (l - 1) }),
     desc: 'Hurl a bolt of flame.', lines: (p) => [`Fire Damage: ${p.min}-${p.max}`],
     synergies: [{ skill: 'fireball', pct: 14 }, { skill: 'meteor', pct: 14 }], color: '#ff7a2a', glyph: '🔥',
   },
   {
     id: 'ice_bolt', name: 'Ice Bolt', classId: 'arcanist', reqLevel: 1, kind: 'projectile', element: 'cold',
-    mana: () => 3, params: (l) => ({ min: 3 + 3 * (l - 1), max: 5 + 4 * (l - 1), chill: 2 + 0.4 * l }),
+    mana: () => 3, params: (l) => ({ min: 3 + 4 * (l - 1), max: 5 + 5 * (l - 1), chill: 2 + 0.4 * l }),
     desc: 'A shard of ice that chills its target.',
     lines: (p) => [`Cold Damage: ${p.min}-${p.max}`, `Chill: ${p.chill!.toFixed(1)}s`],
     synergies: [{ skill: 'frost_nova', pct: 15 }], color: '#7fd0ff', glyph: '❄',
   },
   {
     id: 'charged_bolt', name: 'Charged Bolt', classId: 'arcanist', reqLevel: 6, kind: 'bolts', element: 'light',
-    mana: (l) => 3 + 0.4 * l, params: (l) => ({ min: 1 + l, max: 4 + 2 * l, count: Math.min(12, 3 + Math.floor(l / 2)) }),
+    mana: (l) => 3 + 0.4 * l, params: (l) => ({ min: 2 + 2 * l, max: 5 + 3 * l, count: Math.min(12, 3 + Math.floor(l / 2)) }),
     desc: 'Release a spray of crackling, wandering bolts.',
     lines: (p) => [`Lightning Damage: ${p.min}-${p.max} each`, `Bolts: ${p.count}`], color: '#cfe3ff', glyph: '⚡',
   },
   {
     id: 'frost_shell', name: 'Frost Shell', classId: 'arcanist', reqLevel: 6, prereq: ['ice_bolt'], kind: 'buff', element: 'cold',
-    mana: () => 9, params: (l) => ({ pct: 40 + 12 * l, duration: 120 + 12 * l }),
-    desc: 'A shell of ice raises defense and chills melee attackers.',
-    lines: (p) => [`+${p.pct}% Defense`, `Duration: ${p.duration}s`], color: '#a9e4ff', glyph: '🛡',
+    mana: () => 9, params: (l) => ({ pct: 40 + 12 * l, pct2: dim(15, 1.5, l, 45), duration: 120 + 12 * l }),
+    desc: 'A shell of ice raises defense, chills melee attackers, and takes part of every blow out of your mana instead of your life.',
+    lines: (p) => [`+${p.pct}% Defense`, `${p.pct2}% of damage taken from mana`, `Duration: ${p.duration}s`], color: '#a9e4ff', glyph: '🛡',
   },
   {
     id: 'frost_nova', name: 'Frost Nova', classId: 'arcanist', reqLevel: 12, prereq: ['frost_shell'], kind: 'nova', element: 'cold',
@@ -147,7 +148,7 @@ export const SKILLS: SkillDef[] = [
   },
   {
     id: 'fireball', name: 'Fireball', classId: 'arcanist', reqLevel: 18, prereq: ['fire_bolt'], kind: 'projectile', element: 'fire',
-    mana: (l) => 5 + 0.6 * l, params: (l) => ({ min: 8 + 7 * (l - 1), max: 16 + 9 * (l - 1), radius: 2.2 }),
+    mana: (l) => 5 + 0.6 * l, params: (l) => ({ min: 10 + 9 * (l - 1), max: 18 + 12 * (l - 1), radius: 2.2 }),
     desc: 'An exploding sphere of flame.',
     lines: (p) => [`Fire Damage: ${p.min}-${p.max}`, `Radius: ${p.radius} yards`],
     synergies: [{ skill: 'fire_bolt', pct: 14 }, { skill: 'meteor', pct: 14 }], color: '#ffae3a', glyph: '☄',

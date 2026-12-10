@@ -3606,7 +3606,7 @@ export class World {
       return false;
     }
     const res: Resists = { phys: 0, fire: st.res.fire, cold: st.res.cold, light: st.res.light, poison: st.res.poison };
-    const dd = { ...d, phys: d.phys > 0 ? reducePhysical(d.phys, st.dmgReduce) : 0 };
+    const dd = { ...d, phys: d.phys > 0 ? reducePhysical(d.phys, st.dmgReduce) * (1 - st.physReduce / 100) : 0 };
     let { total, poison } = applyResists(dd, res);
     const wardId = p.buffs.bone_ward ? 'bone_ward' : 'ward_of_faith';
     const ward = p.buffs[wardId];
@@ -3617,6 +3617,13 @@ export class World {
       poison *= 0.5;
       if (ward.p.min <= 0) delete p.buffs[wardId];
       if (ab >= 1) this.floatText(p.x, p.y, String(Math.round(ab)), '#d8ccb0');
+    }
+    // Frost Shell takes a share of the blow out of mana while there is mana to take.
+    const shell = p.buffs.frost_shell;
+    if (shell && total > 0 && p.mana > 0) {
+      const soak = Math.min(p.mana, total * ((shell.p.pct2 ?? 0) / 100));
+      p.mana -= soak;
+      total -= soak;
     }
     if (poison > 0) p.poison = { dps: poison / 4, t: 4 };
     // Cold chills for as long as the hit was hard: a big blow for the full 1.5 s, a splinter for under half a second.

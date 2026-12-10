@@ -45,6 +45,34 @@ describe('town', () => {
     expect(w.objective()).toMatch(/caravan south/);
   });
 
+  it('Iron Skin cuts physical damage taken by a share', () => {
+    const hit = (rank: number) => {
+      const w = makeWorld('reaver');
+      w.char.skills.iron_skin = rank;
+      w.refreshStats();
+      w.player.life = w.stats.maxLife;
+      w.player.invuln = 0;
+      const before = w.player.life;
+      w.damagePlayer(elemDamage('phys', 40), { level: 1 });
+      return before - w.player.life;
+    };
+    expect(hit(20)).toBeLessThan(hit(0) * 0.85);
+  });
+
+  it('Frost Shell takes part of a blow from mana instead of life', () => {
+    const w = makeWorld('arcanist');
+    w.char.skills.frost_shell = 5;
+    w.refreshStats();
+    w.player.mana = w.stats.maxMana = 100;
+    w.player.life = w.stats.maxLife;
+    w.player.invuln = 0;
+    w.player.buffs.frost_shell = { t: 100, p: { pct: 0, pct2: 20 } };
+    const life = w.player.life;
+    w.damagePlayer(elemDamage('fire', 30), { level: 1 });
+    expect(life - w.player.life).toBeCloseTo(24, 0);
+    expect(w.player.mana).toBeCloseTo(94, 0);
+  });
+
   it('talking to the healer restores life', () => {
     const w = makeWorld();
     w.player.life = 5;

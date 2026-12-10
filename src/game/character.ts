@@ -36,7 +36,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     start: ['short_sword', 'buckler'], starter: 'bash',
   },
   arcanist: {
-    id: 'arcanist', name: 'Arcanist', str: 10, dex: 25, vit: 10, ene: 35, life: 40, lifePerLvl: 1, lifePerVit: 2,
+    id: 'arcanist', name: 'Arcanist', str: 10, dex: 25, vit: 10, ene: 35, life: 45, lifePerLvl: 1.5, lifePerVit: 2.5,
     mana: 35, manaPerLvl: 2, manaPerEne: 2, arBonus: -15, castTime: 0.45, color: '#4f7bd8',
     desc: 'A scholar of fire, frost and storm. Fragile, but commands devastating elemental magic.',
     start: ['short_staff'], starter: 'fire_bolt',
@@ -394,6 +394,8 @@ export interface Stats {
   crit: number;
   evade: number;
   dmgReduce: number;
+  /** Percent cut from physical damage taken, after the flat reduction (Iron Skin). */
+  physReduce: number;
   lifeOnKill: number;
   manaOnKill: number;
   skillBonus: number;
@@ -523,6 +525,7 @@ export function computeStats(c: Character, buffs: Buffs = {}): Stats {
     crit: Math.min(75, g('crit') + (meleeMastery?.chill ?? 0) + (isBow ? (p('critical_eye')?.pct ?? 0) + (p('sky_hunter')?.pct ?? 0) : 0)),
     evade: p('phase_step')?.pct ?? 0,
     dmgReduce: g('dmgReduce') + (carapace?.min ?? 0),
+    physReduce: iron?.pct3 ?? 0,
     lifeOnKill: g('lifeOnKill'),
     manaOnKill: g('manaOnKill'),
     skillBonus: bonus,
