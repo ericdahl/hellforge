@@ -9,9 +9,10 @@ export const ACT = ['cinder_fields', 'hollow_cave', 'gloomwood', 'sunken_chapel'
 export const ACT3 = ['rimefall_pass', 'drowned_mines', 'bellfounders_halls', 'cold_furnace', 'hellforge_heart'];
 export const ACT2 = ['ashfall_road', 'whisper_cistern', 'glass_sea', 'carrion_mesa', 'buried_bazaar', 'hall_of_dials', 'noon_vault'];
 
-const PLAN: Record<ClassId, string[]> = {
+/** The order each class spends skill points in, gone through three times. A skill's prerequisites come before it. */
+export const PLAN: Record<ClassId, string[]> = {
   reaver: ['bash', 'iron_skin', 'bash', 'bash', 'bash', 'weapon_mastery', 'war_cry', 'weapon_mastery', 'iron_skin', 'weapon_mastery', 'frenzy', 'frenzy', 'frenzy', 'frenzy', 'frenzy', 'weapon_mastery', 'frenzy', 'frenzy'],
-  arcanist: ['fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'ice_bolt', 'frost_shell', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'teleport', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fireball', 'fireball', 'fireball'],
+  arcanist: ['fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'ice_bolt', 'frost_shell', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'charged_bolt', 'teleport', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fireball', 'fireball', 'fireball'],
   necromancer: ['raise_skeleton', 'raise_skeleton', 'bone_shards', 'raise_skeleton', 'frailty', 'skeletal_mastery', 'skeletal_mastery', 'raise_skeleton', 'skeletal_mastery', 'bone_ward', 'raise_skeleton', 'grave_golem', 'skeletal_mastery', 'raise_skeleton', 'bone_shards', 'skeletal_mastery', 'raise_skeleton', 'corpse_burst', 'bone_lance', 'bone_lance', 'bone_lance'],
   forgewright: ['ballista', 'temper', 'sunder', 'sunder', 'slag_burst', 'anvil_drop', 'sunder', 'temper', 'ballista', 'sunder', 'shockwave', 'brass_sentinel', 'shockwave', 'bellows', 'shockwave', 'gearwork', 'furnace', 'shockwave', 'slag_burst', 'white_heat', 'shockwave', 'gearwork', 'earthshaker', 'earthshaker', 'temper'],
   hiveborn: ['rend', 'carapace', 'rend', 'rend', 'carapace', 'many_hands', 'rend', 'mending', 'many_hands', 'carapace', 'rend', 'hold_the_line', 'ward_of_faith', 'many_hands', 'rend', 'hold_the_line', 'carapace', 'fourfold', 'fourfold', 'fourfold', 'rend', 'fourfold', 'many_hands'],
@@ -148,6 +149,8 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
   const c = w.char;
   const reports: AreaReport[] = [];
   let planIdx = 0;
+  // Strength and Dexterity to grow into: the requirements of the better gear the hero is carrying but cannot wear yet.
+  let want = { str: 0, dex: 0 };
   for (const area of route) {
     w.enterArea(area, 'start');
     const rep: AreaReport = { area, enterLevel: c.level, time: 0, deaths: 0, potions: 0, killed: 0, total: w.area.monsters.length, bossDead: false, weapon: '', forged: 0, frozen: 0, braziers: 0 };
@@ -181,7 +184,9 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
         think = 0.5;
         while (c.statPoints > 0) {
           const st = computeStats(c);
-          if (classId === 'reaver') allocStat(c, st.str < 60 ? 'str' : 'vit');
+          if (st.str < want.str) allocStat(c, 'str');
+          else if (st.dex < want.dex) allocStat(c, 'dex');
+          else if (classId === 'reaver') allocStat(c, st.str < 60 ? 'str' : 'vit');
           else if (classId === 'forgewright') allocStat(c, st.str < 75 ? 'str' : 'vit');
           else if (classId === 'hiveborn') allocStat(c, st.str < 70 ? 'str' : 'vit');
           else if (classId === 'hunter') allocStat(c, st.dex < 70 ? 'dex' : 'vit');
@@ -190,12 +195,25 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
         while (c.skillPoints > 0 && planIdx < PLAN[classId].length * 3) {
           const id = PLAN[classId][planIdx % PLAN[classId].length];
           if (learnSkill(c, id)) planIdx++;
+          // A skill already at its highest level is done with: go on to the next in the plan.
+          else if ((c.skills[id] ?? 0) >= 20) planIdx++;
           else if (!learnSkill(c, MAIN[classId][1])) break;
         }
+        want = { str: 0, dex: 0 };
         for (const e of c.inventory.slice()) {
           e.item.identified = true;
           const b = baseOf(e.item);
-          if (!slotsFor(e.item).length || requirementError(c, e.item)) continue;
+          if (!slotsFor(e.item).length) continue;
+          if (requirementError(c, e.item)) {
+            // Keep what is better than what is worn and a few levels' points away; sell the rest, or it fills the pack.
+            const st = computeStats(c);
+            const short = Math.max(0, (b.reqStr ?? 0) - st.str) + Math.max(0, (b.reqDex ?? 0) - st.dex);
+            if (c.level >= e.item.reqLvl && short <= 30 && score(w, e.item) > 0) {
+              want = { str: Math.max(want.str, b.reqStr ?? 0), dex: Math.max(want.dex, b.reqDex ?? 0) };
+            } else if (opts.forge) w.forge({ type: 'salvage', uid: e.item.uid });
+            else w.sell(e.item.uid);
+            continue;
+          }
           if (score(w, e.item) > 0) w.equip(e.item.uid, classId === 'hiveborn' && b.kind === 'weapon' ? 'weapon' : undefined);
           // The four-armed keep a second one-hander in the off hand rather than sell it.
           else if (classId === 'hiveborn' && b.kind === 'weapon' && !b.twoHanded && b.cat !== 'wand' && (!c.equipment.offhand || (baseOf(c.equipment.offhand).kind === 'weapon' && (b.maxDmg ?? 0) > (baseOf(c.equipment.offhand).maxDmg ?? 0)))) w.equip(e.item.uid, 'offhand');
@@ -271,6 +289,8 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
           continue;
         }
         let skill = MAIN[classId].find((id) => (c.skills[id] ?? 0) > 0 && SKILL_BY_ID[id].mana(c.skills[id]) <= p.mana) ?? 'attack';
+        // A spread of arrows wastes most of itself on one boss: a Hunter takes it on with single shots.
+        if (classId === 'hunter' && skill === 'multishot' && m.superId && !w.area.monsters.some((o) => o !== m && !o.dead && Math.hypot(o.x - p.x, o.y - p.y) < 6) && (c.skills.power_shot ?? 0) > 0 && SKILL_BY_ID.power_shot.mana(c.skills.power_shot) <= p.mana) skill = 'power_shot';
         // Fire stokes a Slag Golem: an Arcanist tempers it brittle with ice first, then goes back to fire.
         if (m.def.slag && (m.heat ?? 0) > SLAG_BRITTLE && (c.skills.ice_bolt ?? 0) > 0 && SKILL_BY_ID.ice_bolt.mana(c.skills.ice_bolt) <= p.mana) skill = 'ice_bolt';
         w.cmdSkill(skill, m.x, m.y, m.id);
