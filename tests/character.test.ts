@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  addPotion, addToInventory, addXp, allocStat, canLearn, choosePotion, computeStats, createCharacter, equipFromInventory, findSpace,
+  addPotion, addToInventory, BASE_MANA_REGEN, addXp, allocStat, canLearn, choosePotion, computeStats, createCharacter, equipFromInventory, findSpace,
   learnSkill, migrateCharacter, potionCount, skillLevel, sortGrid, takePotion, xpForLevel, INV_COLS, INV_ROWS, SAVE_VERSION, STASH_COLS, STASH_ROWS, type Character, type GridEntry,
   placeOnHotbar
 } from '../src/game/character';
@@ -31,6 +31,13 @@ describe('character', () => {
     const s = computeStats(c);
     expect(s.maxLife).toBe(55);
     expect(s.block).toBeGreaterThan(0);
+  });
+
+  it('every hero regains a little mana a second, however small their pool', () => {
+    const st = computeStats(createCharacter('T', 'reaver'));
+    expect(st.manaRegen).toBeGreaterThanOrEqual(BASE_MANA_REGEN);
+    // A level 1 Reaver can Bash again within a few seconds of running dry.
+    expect(2 / st.manaRegen).toBeLessThan(5);
   });
 
   it('levels up with stat and skill points', () => {
