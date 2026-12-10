@@ -5,7 +5,7 @@ import { BASE_BY_ID, SETS, UNIQUES } from '../src/game/items';
 import { COLD_THEMES, idx } from '../src/game/map';
 import { MONSTERS, type MonsterDef } from '../src/game/monsters';
 import { STORIES } from '../src/game/story';
-import { BRAZIER_RADIUS, BURST_FUSE, DEATH_FUSE, DODGE_COOLDOWN, elemDamage, EMBER_TIME, FROST_TIME, SLAG_BRITTLE, SLAG_MOLTEN, World, type Monster, type WorldObject } from '../src/game/world';
+import { BRAZIER_RADIUS, BURST_FUSE, DEATH_FUSE, DODGE_COOLDOWN, elemDamage, EMBER_LOW, EMBER_TIME, FROST_TIME, SLAG_BRITTLE, SLAG_MOLTEN, World, type Monster, type WorldObject } from '../src/game/world';
 import { floodOpen, makeWorld, run } from './helpers';
 
 const ACT3 = AREAS.filter((a) => a.act === 3);
@@ -127,7 +127,7 @@ describe('act 3 content', () => {
     }
     expect(quests[quests.length - 1].reward).toBe('Next difficulty unlocked');
     expect(QUESTS.find((q) => q.id === 'hollow_sun')!.reward).not.toContain('difficulty');
-    for (const id of ['ember_dims', 'north', 'frostwright', 'echo', 'unlit', 'rekindle'] as const) expect(STORIES[id].lines.length, id).toBeGreaterThanOrEqual(3);
+    for (const id of ['ember_dims', 'north', 'cold', 'frostwright', 'echo', 'unlit', 'rekindle'] as const) expect(STORIES[id].lines.length, id).toBeGreaterThanOrEqual(3);
   });
 
   it('adds gear for the act: new bases, ten uniques and a five-piece set', () => {
@@ -238,6 +238,21 @@ describe('warmth', () => {
     run(w, EMBER_TIME * 0.6);
     expect(w.ember).toBe(0);
     expect(w.sight).toBeLessThan(bright * 0.7);
+  });
+
+  it('the first step into the cold explains the ember, once, and a low ember is warned of', () => {
+    const w = makeWorld();
+    w.enterArea('rimefall_pass', 'start');
+    expect(w.events.filter((e) => e.type === 'story' && e.id === 'cold').length).toBe(1);
+    w.enterArea('drowned_mines', 'start');
+    expect(w.events.filter((e) => e.type === 'story' && e.id === 'cold').length).toBe(1);
+    w.player.invuln = 999;
+    w.area.monsters.length = 0;
+    w.ember = EMBER_LOW + 0.01;
+    w.events.length = 0;
+    run(w, 2);
+    expect(w.ember).toBeLessThan(EMBER_LOW);
+    expect(w.events.filter((e) => e.type === 'msg' && e.text.includes('burns low')).length).toBe(1);
   });
 
   it('once the ember is out frostbite builds: it slows first, then wounds', () => {

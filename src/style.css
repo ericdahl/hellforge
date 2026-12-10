@@ -1197,3 +1197,6 @@ button {
 .log-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
 .log-line { font-size: 13px; line-height: 1.35; padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
 .log-list .btn { margin-top: 8px; align-self: flex-start; }
+/* In the cold the ember meter takes the objective's line, so the objective drops below it. */
+.hud.has-ember .objective { top: calc(46px + var(--safe-t)); }
+.hud.has-ember.has-objective .msgs { top: calc(64px + var(--safe-t)); }

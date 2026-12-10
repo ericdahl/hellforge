@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.47.0',
+    date: '2026-12-10',
+    notes: [
+      'The first step into the cold in Act 3 stops for a moment while Wren tells you how the ember works: what burns it down, what feeds it, and what happens when it goes out.',
+      'A message warns you when the ember burns low, before it goes out.',
+      'How to Play explains the ember.',
+      'In the cold the quest objective no longer sits on top of the ember meter.',
+    ],
+  },
+  {
     version: '0.46.0',
     date: '2026-12-10',
     notes: [
