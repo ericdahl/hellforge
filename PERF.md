@@ -12,19 +12,19 @@ rectangles, images and gradients per frame, which do not depend on the machine.
 
 | Pixel ratio | Scene | Frames/s | Slowest 5% (ms) | Script ms/frame | Canvas calls/frame |
 |---|---|---|---|---|---|
-| 2 | empty field | 13 | 100.0 | 7.6 | 350 |
-| 2 | 3 monsters | 12 | 100.0 | 8.7 | 533 |
-| 2 | 6 monsters | 12 | 116.7 | 8.8 | 716 |
-| 2 | 12 monsters | 11 | 133.3 | 9.5 | 1082 |
-| 2 | 6 monsters, hit flash | 11 | 116.7 | 10.5 | 716 |
-| 2 | 6 monsters, chilled | 8 | 166.7 | 18.7 | 716 |
-| 2 | boss hall, veil up | 13 | 116.7 | 9.9 | 361 |
-| 2 | boss hall, fight | 12 | 116.7 | 11.1 | 709 |
-| 1 | empty field | 33 | 50.0 | 6.8 | 350 |
-| 1 | 3 monsters | 24 | 66.7 | 10.1 | 533 |
-| 1 | 6 monsters | 31 | 49.9 | 7.8 | 716 |
-| 1 | 12 monsters | 19 | 66.8 | 13.9 | 1082 |
-| 1 | 6 monsters, hit flash | 31 | 50.0 | 8.7 | 716 |
-| 1 | 6 monsters, chilled | 24 | 66.7 | 10.9 | 716 |
-| 1 | boss hall, veil up | 32 | 50.0 | 8.4 | 361 |
-| 1 | boss hall, fight | 29 | 50.0 | 10.0 | 709 |
+| 2 | empty field | 11 | 116.7 | 8.0 | 350 |
+| 2 | 3 monsters | 12 | 100.1 | 8.0 | 533 |
+| 2 | 6 monsters | 12 | 100.1 | 8.8 | 716 |
+| 2 | 12 monsters | 10 | 149.9 | 11.2 | 1082 |
+| 2 | 6 monsters, hit flash | 12 | 100.1 | 9.0 | 716 |
+| 2 | 6 monsters, chilled | 11 | 133.4 | 11.9 | 716 |
+| 2 | boss hall, veil up | 13 | 100.1 | 9.0 | 361 |
+| 2 | boss hall, fight | 12 | 100.0 | 10.4 | 709 |
+| 1 | empty field | 36 | 33.4 | 5.9 | 350 |
+| 1 | 3 monsters | 33 | 33.4 | 7.2 | 533 |
+| 1 | 6 monsters | 31 | 50.0 | 7.8 | 716 |
+| 1 | 12 monsters | 24 | 66.7 | 10.3 | 1082 |
+| 1 | 6 monsters, hit flash | 26 | 66.6 | 9.4 | 716 |
+| 1 | 6 monsters, chilled | 33 | 50.0 | 7.7 | 716 |
+| 1 | boss hall, veil up | 27 | 66.7 | 11.0 | 361 |
+| 1 | boss hall, fight | 28 | 50.0 | 10.1 | 709 |
