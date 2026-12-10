@@ -771,7 +771,7 @@ function helpPanel(host: PanelHost) {
       'The <span class="gold2">captain</span> in every town hires out one companion at a time: a Shieldbearer, a Bowman or an Ember-Keeper. They fight at your level, follow you between areas, and can be brought back at any captain for a fee if they fall.',
     ]],
     ['Loot and growth', [
-      'Gear drops in <span class="blue">magic</span>, <span class="gold2">rare</span>, <span class="green">set</span> and <span class="uniq">unique</span> qualities. Rare, set and unique items drop unidentified: the sage in each town identifies them for free. Insert gems into socketed gear.',
+      'Gear drops in <span class="blue">magic</span>, <span class="rare">rare</span>, <span class="green">set</span> and <span class="uniq">unique</span> qualities. Rare, set and unique items drop unidentified: the sage in each town identifies them for free. Insert gems into socketed gear.',
       'Each level grants 5 stat points and 1 skill point. Higher difficulties lower your resistances, so collect resist gear. Slaying Vhorza on Normal earns a <span class="gold2">respec</span>, and so does each difficulty you finish. It is spent from the Character or Skills panel: every point comes back to be placed again.',
       'At <span class="gold2">the Forge</span> beside the blacksmith, salvage loot you do not need into Cinders and Essences, then spend them on the gear you keep: Heat it up to +10, Temper or Quench its affixes, Smelt three items into a better one. Heating past +5 can fail and crack the item back a level. Forge mastery grows with every job and teaches new ones.',
     ]],

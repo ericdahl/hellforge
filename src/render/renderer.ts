@@ -1031,7 +1031,7 @@ export class Renderer {
       // Rares are the commonest of the three, so their beam is shorter.
       const h = (item.rarity === 'rare' ? 85 : 120) * z;
       const g = ctx.createLinearGradient(0, s.y - h, 0, s.y);
-      const c = item.rarity === 'unique' ? '200,160,90' : item.rarity === 'set' ? '60,210,80' : '245,225,90';
+      const c = item.rarity === 'unique' ? '240,144,58' : item.rarity === 'set' ? '60,210,80' : '245,225,90';
       g.addColorStop(0, `rgba(${c},0)`);
       g.addColorStop(1, `rgba(${c},0.45)`);
       ctx.fillStyle = g;
