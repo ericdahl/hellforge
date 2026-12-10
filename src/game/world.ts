@@ -4041,8 +4041,8 @@ export class World {
       if (m.def.ai === 'hexer' && m.abilityCd <= 0 && this.tryRevive(m)) continue;
       if (ranged && los && d <= m.def.range + 1) {
         if (d < 3 && m.def.ai !== 'boss') {
-          // Keep some distance from the player.
-          this.moveEntity(m, (-dx / d) * speed * 0.8 * dt, (-dy / d) * speed * 0.8 * dt, m.def.radius);
+          // Keep some distance from the player, but slowly enough that a hero on foot, even chilled, closes in.
+          this.moveEntity(m, (-dx / d) * speed * RANGED_BACKOFF * dt, (-dy / d) * speed * RANGED_BACKOFF * dt, m.def.radius);
           m.walk += dt * speed;
           m.facing = Math.atan2(dy, dx);
           if (m.atkCd > 0) continue;
@@ -5872,6 +5872,9 @@ export class World {
     return CLASSES[this.char.classId];
   }
 }
+
+/** How fast an archer or caster steps back from a hero within 3 tiles, as a share of its speed. */
+export const RANGED_BACKOFF = 0.55;
 
 /** How far through a monster's melee swing the blow lands; the pose is drawn from the same fraction. */
 const MELEE_STRIKE_AT = 0.55;

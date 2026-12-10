@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.63.0 | | Archers and casters back away from you more slowly |
 | 0.62.0 | | Item labels on the ground show a green arrow when the item is an upgrade |
 | 0.61.0 | | NPC names and roles are nudged in from the edge of the screen when they would run off it (`keepOnScreen` in `src/render/renderer.ts`) |
 | 0.60.0 | | The death screen names what landed the killing blow (`World.killedBy`, from the source of each landed hit; missiles name their shooter) and the exact gold lost (`deathGoldLoss`, `DEATH_GOLD_SHARE`) |
