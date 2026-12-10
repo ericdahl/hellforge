@@ -1209,6 +1209,8 @@ button {
 /* A phone on its side: the paper doll and the backpack sit side by side, so the cells can be bigger and easier to tap. */
 @media (max-height: 460px) and (orientation: landscape) {
   .panel.inv { --cell: clamp(26px, calc((100vw - 270px) / 16.4), 44px); }
+  /* In a shop the backpack sits between the price list and the item's details: as big as that leaves room for. */
+  .panel.vend { --cell: clamp(26px, calc((100vw - 480px) / 10.6), 38px); }
   .panel.inv .p-body.two { grid-template-columns: auto minmax(190px, 1fr); }
   .panel.inv .p-body.two > .col {
     display: grid;
