@@ -19,6 +19,12 @@ test('inventory separates worn gear and compares a selected item', async ({ page
   await expect(page.locator('.cmp-h').first()).toHaveText('Selected');
   await expect(page.locator('.cmp .tt')).toHaveCount(2);
   await expect(page.locator('.delta .drow.up').first()).toBeVisible();
+  // A better stat's row spans the box, its name and numbers side by side. (0.51 to 0.57 shrank it to nothing, so the rows piled up.)
+  const rows = await page.locator('.delta .drow').evaluateAll((els) => els.map((e) => ({ w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height, box: e.parentElement!.getBoundingClientRect().width })));
+  for (const r of rows) {
+    expect(r.w).toBeGreaterThan(r.box * 0.8);
+    expect(r.h).toBeLessThan(40);
+  }
   await expect(page.locator('.delta')).toContainText('Fire Resist');
   await page.screenshot({ path: `test-results/${info.project.name}-compare.png` });
   // A slot with nothing worn says so.

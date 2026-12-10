@@ -83,7 +83,7 @@ function itemTile(host: PanelHost, it: Item, opts: { x?: number; y?: number; fro
     h('img', { src: itemIconUrl(it), alt: '', draggable: 'false' }),
     it.sockets ? h('span', { class: 'socks' }, '◦'.repeat(it.gems.length) + '·'.repeat(it.sockets - it.gems.length)) : null,
     forgeBadge(it),
-    opts.up ? h('span', { class: 'up', title: 'An upgrade' }) : null,
+    opts.up ? h('span', { class: 'upg', title: 'An upgrade' }) : null,
   );
   return el;
 }
@@ -334,7 +334,7 @@ function vendorPanel(host: PanelHost, kind: 'healer' | 'smith') {
         'button',
         { class: `vrow ${sel ? 'sel' : ''}`, 'data-uid': it.uid, 'data-from': 'vendor', onclick: () => host.select(sel ? null : { uid: it.uid, from: 'vendor' }) },
         h('img', { src: itemIconUrl(it), alt: '', style: { aspectRatio: `${b.w}/${b.h}` } }),
-        h('span', { class: 'vname', style: { color: itemColor(it) } }, displayName(it), isUpgrade(c, it, buffs) ? h('span', { class: 'up', title: 'An upgrade' }) : null),
+        h('span', { class: 'vname', style: { color: itemColor(it) } }, displayName(it), isUpgrade(c, it, buffs) ? h('span', { class: 'upg', title: 'An upgrade' }) : null),
         h('span', { class: `vprice ${c.gold < buyPrice(it) ? 'red' : 'gold'}` }, buyPrice(it).toLocaleString()),
       ),
     );

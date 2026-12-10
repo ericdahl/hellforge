@@ -1226,8 +1226,8 @@ button {
   .panel.inv .doll { grid-template-columns: repeat(4, calc(var(--cell) * 1.6)); grid-template-rows: repeat(4, calc(var(--cell) * 1.25)); }
 }
 
-/* A plain upgrade over what is worn: a small green arrow in the item's corner. */
-.up {
+/* A plain upgrade over what is worn: a small green arrow in the item's corner. (Not .up: a better stat's row in a comparison is .drow.up.) */
+.upg {
   width: 0;
   height: 0;
   border-left: 5px solid transparent;
@@ -1236,5 +1236,5 @@ button {
   filter: drop-shadow(0 0 2px #000);
   pointer-events: none;
 }
-.itm .up { position: absolute; top: 2px; right: 2px; }
-.vname .up { display: inline-block; margin-left: 6px; vertical-align: middle; }
+.itm .upg { position: absolute; top: 2px; right: 2px; }
+.vname .upg { display: inline-block; margin-left: 6px; vertical-align: middle; }
