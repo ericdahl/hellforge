@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.48.0 | | How to Play in sections, for your class and your device |
 | 0.47.0 | | The cold explains itself, and a low ember is warned of |
 | 0.46.0 | | A respec for slaying Vhorza on Normal |
 | 0.45.0 | | `Game.log` keeps the last 40 messages, shown newest first in a **Message Log** panel (`'log'`) opened from the Game Menu; gold (`#e8c860`) messages stay up 6.4 s instead of 3.2; `announce` queues (newest two kept) instead of replacing the one on screen, except that a boss's name card cuts in over anything that is not a boss's |

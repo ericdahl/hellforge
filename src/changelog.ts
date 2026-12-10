@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.48.0',
+    date: '2026-12-10',
+    notes: [
+      'How to Play is split into short sections, starting with your own class. Notes for other classes are gone.',
+      'Its controls table shows only touch controls on a phone and only mouse and keys on a computer.',
+    ],
+  },
+  {
     version: '0.47.0',
     date: '2026-12-10',
     notes: [

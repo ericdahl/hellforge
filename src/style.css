@@ -1200,3 +1200,6 @@ button {
 /* In the cold the ember meter takes the objective's line, so the objective drops below it. */
 .hud.has-ember .objective { top: calc(46px + var(--safe-t)); }
 .hud.has-ember.has-objective .msgs { top: calc(64px + var(--safe-t)); }
+.help-sec { margin-bottom: 10px; }
+.help-h { color: var(--gold); font-size: 14px; margin: 4px 0 2px; border-bottom: 1px solid #3a2e1e; padding-bottom: 2px; }
+.help-sec p { margin: 4px 0; }
