@@ -478,4 +478,25 @@ describe('long simulation', () => {
       expect(w.char.level).toBeGreaterThan(1);
     });
   }
+
+  it('points the way: the exit that leads toward the objective', () => {
+    const w = makeWorld('reaver');
+    // A new hero is sent to the Hollow Cave, off the Cinder Fields.
+    expect(w.objectiveArea()).toBe('hollow_cave');
+    expect(w.wayExit()?.to).toBe('cinder_fields');
+    w.enterArea('cinder_fields', 'start');
+    expect(w.wayExit()?.to).toBe('hollow_cave');
+    w.enterArea('hollow_cave', 'start');
+    expect(w.wayExit()).toBeNull();
+    // Further on, the road to the Hellforge runs through Gloomwood and the Catacombs.
+    w.setQuest('hollow', 'rewarded');
+    w.setQuest('bishop', 'rewarded');
+    w.setQuest('forge', 'active');
+    w.enterArea('gloomwood', 'start');
+    expect(w.wayExit()?.to).toBe('catacombs1');
+    // With a reward waiting, the way leads home.
+    w.setQuest('forge', 'done');
+    expect(w.objectiveArea()).toBe('town');
+    expect(w.wayExit()?.to).toBe('cinder_fields');
+  });
 });
