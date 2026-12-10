@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.58.0',
+    date: '2026-12-10',
+    notes: [
+      'Fixed the "If you equip it" comparison: since 0.51, lines for stats that would go up shrank to nothing and piled on top of each other. They read as a tidy list again.',
+    ],
+  },
+  {
     version: '0.57.0',
     date: '2026-12-10',
     notes: [
