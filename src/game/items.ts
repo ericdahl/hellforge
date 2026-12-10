@@ -1196,13 +1196,13 @@ export function nextLabelLevel(l: LabelLevel): LabelLevel {
 
 /**
  * Whether a ground item's label is drawn at this level. `item` is undefined for a pile of gold.
- * Gold, potions, gems, and set and unique items are labelled at every level but Off.
+ * Gold, potions, scrolls, gems, and set and unique items are labelled at every level but Off.
  */
 export function labelShown(item: Item | undefined, level: LabelLevel): boolean {
   if (level === 'off') return false;
   if (level === 'all' || !item) return true;
   const kind = baseOf(item).kind;
-  if (kind === 'potion' || kind === 'gem') return true;
+  if (kind === 'potion' || kind === 'scroll' || kind === 'gem') return true;
   return RARITY_RANK[item.rarity] >= RARITY_RANK[level];
 }
 

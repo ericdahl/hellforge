@@ -22,7 +22,7 @@ URL options: `?seed=123` fixes the world layout, `?autostart&class=hunter` skips
 | Skills | The three buttons around ⚔ | Right click (slot 2), or `Q` `W` `E` `R` for slots 1-4 |
 | Dodge | ➠ button (rolls the way you are steering) | `Space` (rolls toward the cursor) |
 | Pick up, talk, take stairs | Tap the item or its label / NPC / stairs, or the context button that appears nearby | Click it, or `F` for the nearest thing |
-| Item labels | **Item labels** in the menu: All, Magic and better, Rare and better, Off (gold, potions, gems, set and unique items are labelled at every level but Off) | `Z` cycles the level |
+| Item labels | **Item labels** in the menu: All, Magic and better, Rare and better, Off; new players start at Magic and better (gold, potions, scrolls, gems, set and unique items are labelled at every level but Off) | `Z` cycles the level |
 | Potions | Tap a potion slot (long-press for details) | `1` health, `2` mana, `3` rejuvenation |
 | Town Portal | ◎ button | `T` |
 | Panels | Buttons on the bottom bar | `I` inventory, `C` character, `K` skills, `Tab`/`M` automap, `Esc` menu |
@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.55.0 | | New settings start item labels at Magic and better (`DEFAULT_LABELS` in `src/ui/save.ts`); Town Portal scrolls are labelled at every level but Off |
 | 0.54.0 | | Gold is gathered as you walk past |
 | 0.53.0 | | The way to your objective is marked |
 | 0.52.0 | | More magic and rare drops |

@@ -14,6 +14,8 @@ const labelCount = (page: Page) =>
 test('label levels show 3, 2, 1, then 0 labels, and a hidden item can still be picked up', async ({ page, isMobile }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  // A new player starts at Magic and better; this test steps through from All.
+  await page.addInitScript(() => localStorage.setItem('hellforge.settings.v1', JSON.stringify({ labels: 'all' })));
   await page.goto('/?autostart&class=reaver&seed=3');
   await page.waitForFunction(() => !!(window as any).game);
   await page.evaluate(() => {
