@@ -55,6 +55,8 @@ export class Renderer {
   /** The ground labels drawn last frame, and only those: taps and clicks are tested against them. */
   labels: LabelRect[] = [];
   labelLevel: LabelLevel = 'all';
+  /** Whether an item on the ground would be an upgrade for the hero; its label then carries a green arrow. */
+  isUpgrade: (item: Item) => boolean = () => false;
   automap: 'off' | 'mini' | 'full' = 'mini';
   hoverId = -1;
   /** The monster a Hunter's Quarry has marked, copied from the world each frame. */
@@ -2576,7 +2578,8 @@ export class Renderer {
     ctx.font = '12px Georgia, serif';
     const placed: LabelRect[] = [];
     for (const { g, s, l } of list) {
-      const tw = ctx.measureText(l.text).width + 10;
+      const up = !!g.item && this.isUpgrade(g.item);
+      const tw = ctx.measureText(l.text).width + 10 + (up ? 14 : 0);
       const rect = { x: s.x - tw / 2, y: s.y - 30 * z, w: tw, h: 17, groundId: g.id };
       for (let tries = 0; tries < 12 && placed.some((o) => overlap(o, rect)); tries++) rect.y -= 18;
       placed.push(rect);
@@ -2585,7 +2588,18 @@ export class Renderer {
       ctx.fillStyle = l.color;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(l.text, s.x, rect.y + rect.h / 2 + 1);
+      ctx.fillText(l.text, s.x - (up ? 7 : 0), rect.y + rect.h / 2 + 1);
+      if (up) {
+        const ax = rect.x + rect.w - 10;
+        const ay = rect.y + rect.h / 2;
+        ctx.fillStyle = '#5ae06a';
+        ctx.beginPath();
+        ctx.moveTo(ax - 5, ay + 4);
+        ctx.lineTo(ax + 5, ay + 4);
+        ctx.lineTo(ax, ay - 4);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
     this.labels = placed;
   }

@@ -1,6 +1,6 @@
 import { AREA_BY_ID } from '../game/areas';
 import { POTION_POOLS, potionCount, potionSummary, potionTiers, type Character, type DailyResult } from '../game/character';
-import { LABEL_LEVEL_NAMES, nextLabelLevel } from '../game/items';
+import { LABEL_LEVEL_NAMES, nextLabelLevel, type Item } from '../game/items';
 import { MOD_LABEL } from '../game/monsters';
 import { SKILL_BY_ID } from '../game/skills';
 import { STORIES, type StoryBeat } from '../game/story';
@@ -11,6 +11,7 @@ import { Audio } from './audio';
 import { h, isTouch } from './dom';
 import { forgeKey, resetForgeUi } from './forge';
 import { BUZZ, Haptics } from './haptics';
+import { isUpgrade } from './compare';
 import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
 import { resetSkillUi } from './skilltree';
 import { dailyCard } from './daily';
@@ -89,6 +90,7 @@ export class Game implements PanelHost {
     root.append(this.canvas);
     this.renderer = new Renderer(this.canvas);
     this.renderer.labelLevel = this.settings.labels;
+    this.renderer.isUpgrade = this.upgradeOnGround();
     this.renderer.showWeather = this.settings.weather;
     this.renderer.screenFx = this.settings.screenFx;
     this.renderer.automap = this.settings.automap === 'full' ? 'mini' : this.settings.automap;
@@ -251,6 +253,23 @@ export class Game implements PanelHost {
   }
 
   /** Notes each blow on the hero as it lands, and how much it took: the world's events only say that a hit was loud. */
+  /**
+   * Upgrade checks for labels on the ground, remembered for half a second per item: each one weighs the hero's
+   * stats twice, and labels are drawn every frame.
+   */
+  private upgradeOnGround(): (item: Item) => boolean {
+    const known = new Map<number, { at: number; up: boolean }>();
+    return (item) => {
+      const now = performance.now();
+      const k = known.get(item.uid);
+      if (k && now - k.at < 500) return k.up;
+      if (known.size > 200) known.clear();
+      const up = isUpgrade(this.world.char, item, this.world.buffTotals());
+      known.set(item.uid, { at: now, up });
+      return up;
+    };
+  }
+
   private feelHits() {
     const w = this.world;
     const damagePlayer = w.damagePlayer.bind(w);
