@@ -221,6 +221,8 @@ export const EMBER_TIME = 60;
 export const FROST_TIME = 10;
 /** The ember's heat below which the hero is warned to find a fire. */
 export const EMBER_LOW = 0.3;
+/** How far away gold on the ground is picked up just by walking past. */
+export const GOLD_REACH = 1.6;
 export type Ally = 'skeleton' | 'golem' | 'ballista' | 'bellows' | 'sentinel' | 'furnace' | 'worker' | 'hireling';
 const ALLY_DEF: Record<Exclude<Ally, 'hireling'>, string> = {
   skeleton: 'raised_skeleton', golem: 'grave_golem', ballista: 'ballista_turret', bellows: 'bellows_turret', sentinel: 'brass_sentinel', furnace: 'furnace',
@@ -2539,7 +2541,9 @@ export class World {
     const p = this.player;
     const a = this.area;
     for (const g of a.ground.slice()) {
-      if (Math.hypot(g.x - p.x, g.y - p.y) > 0.7) continue;
+      const d = Math.hypot(g.x - p.x, g.y - p.y);
+      // Gold is gathered from a stride away, so it never needs a detour; anything else only underfoot.
+      if (d > GOLD_REACH || (!g.gold && d > 0.7)) continue;
       if (g.gold) this.pickup(g);
       else if (g.item) {
         const b = baseOf(g.item);
