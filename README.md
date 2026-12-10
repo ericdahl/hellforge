@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.44.0 | | The healer's and smith's panels get a **Sell N plain items (G gold)** button under the pack (`World.junkForSale()`, `World.sellJunk()`), selling what the forge's `isJunk` would salvage: normal equipment never heated and holding no gems |
 | 0.43.0 | | Mana regeneration is `(BASE_MANA_REGEN + maxMana / 90) × (1 + manaRegen%)`, with `BASE_MANA_REGEN` 0.4 a second (was `maxMana / 90` alone) |
 | 0.42.0 | | A unique rolled from the item-level pool is weighted by `uniqueFit` (the hero's class piece ×3, another class's ×0.2, a weapon in `CLASS_WEAPONS` ×2, another weapon ×0.3); magic items are made identified; `spawnDrops` raises the drop level outside the Underforge to `max(mlvl, min(mlvl + DROP_LEVEL_REACH, clvl − DROP_LEVEL_LAG))` (6 and 4); How to Play no longer says Old Corvin identifies items |
 | 0.41.0 | | Every melee blow the hero lands emits a `MELEE_HITSTOP` (0.03 s) hitstop; in `Game`, a freeze longer than the last one always lands even inside the 0.4 s gap, so a crit right after a plain blow still freezes (`lastFreeze`) |

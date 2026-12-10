@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.44.0',
+    date: '2026-12-10',
+    notes: [
+      'At the healer and the smith, a new button under your pack sells every plain item in it at once, and says how many and for how much before you press it.',
+      'It only sells plain white and grey gear. Magic and better items, anything you have worked at the forge and anything with a gem in it always stay in your pack.',
+    ],
+  },
+  {
     version: '0.43.0',
     date: '2026-12-10',
     notes: [

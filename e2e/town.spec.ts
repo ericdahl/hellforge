@@ -23,7 +23,7 @@ test('town services: smith, stash, sage and waypoint', async ({ page }, info) =>
   await expect(page.locator('.grid .itm')).toHaveCount(1);
   await page.screenshot({ path: `test-results/${info.project.name}-smith.png` });
   await page.locator('.grid .itm').first().click();
-  await page.getByRole('button', { name: /^Sell/ }).click();
+  await page.getByRole('button', { name: /^Sell \(/ }).click();
   await expect(page.locator('.grid .itm')).toHaveCount(0);
   await page.locator('.p-close').click();
 
