@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-// One respec for each difficulty finished, spent from the Character or Skills panel behind a second ask.
-test('a finished difficulty earns a respec that gives every point back', async ({ page }, info) => {
+// One respec for slaying Vhorza on Normal and one for each difficulty finished, spent from the Character or Skills panel behind a second ask.
+test('slaying Vhorza earns a respec that gives every point back', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/?autostart&seed=5&class=arcanist');
@@ -15,18 +15,18 @@ test('a finished difficulty earns a respec that gives every point back', async (
     g.world.refreshStats();
     g.open('skills');
   });
-  await expect(page.locator('.panel.skl .respec')).toContainText('Finish a difficulty to earn a respec');
+  await expect(page.locator('.panel.skl .respec')).toContainText('Slay Vhorza in the Hellforge to earn a respec');
   await expect(page.locator('.respec-btn')).toHaveCount(0);
 
   await page.evaluate(() => {
     const g = (window as any).game;
-    g.world.setQuest('rekindle', 'rewarded');
+    g.world.setQuest('forge', 'rewarded');
     g.refresh();
   });
   await expect(page.locator('.respec-btn')).toHaveText('Respec (1 respec left)');
   await page.locator('.respec-btn').scrollIntoViewIfNeeded();
   await page.locator('.respec-btn').click();
-  await expect(page.locator('.respec')).toContainText('it is your last');
+  await expect(page.locator('.respec')).toContainText('it is your last until you finish Normal');
   await page.screenshot({ path: `test-results/${info.project.name}-respec-ask.png` });
   // Backing out changes nothing.
   await page.locator('.respec-no').click();
@@ -40,11 +40,11 @@ test('a finished difficulty earns a respec that gives every point back', async (
   });
   expect(c).toEqual({ skills: { fire_bolt: 1 }, sp: 12, st: 95, alloc: { str: 0, dex: 0, vit: 0, ene: 0 }, used: 1 });
   await expect(page.locator('.panel.skl .p-sub')).toHaveText('12 points to spend');
-  await expect(page.locator('.respec')).toContainText('Finish Nightmare to earn another');
+  await expect(page.locator('.respec')).toContainText('Finish Normal to earn another');
 
   await page.evaluate(() => (window as any).game.open('character'));
   await expect(page.locator('.panel.char')).toContainText('Stat points: 95');
-  await expect(page.locator('.panel.char .respec')).toContainText('Finish Nightmare to earn another');
+  await expect(page.locator('.panel.char .respec')).toContainText('Finish Normal to earn another');
   await page.screenshot({ path: `test-results/${info.project.name}-respec-done.png` });
   expect(errors).toEqual([]);
 });

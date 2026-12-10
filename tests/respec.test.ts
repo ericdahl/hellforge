@@ -32,6 +32,38 @@ describe('respec', () => {
     expect(respecsLeft(c)).toBe(3);
   });
 
+  it('one more, early, for slaying Vhorza on Normal', () => {
+    const c = built();
+    c.quests['0:forge'] = 'active';
+    expect(respecsLeft(c)).toBe(0);
+    c.quests['0:forge'] = 'done';
+    expect(respecsLeft(c)).toBe(1);
+    // Vhorza on a later difficulty gives nothing more.
+    c.quests['1:forge'] = 'rewarded';
+    expect(respecsLeft(c)).toBe(1);
+    expect(respec(c)).toBe(true);
+    expect(respecsLeft(c)).toBe(0);
+    finish(c, 0);
+    finish(c, 1);
+    finish(c, 2);
+    expect(respecsLeft(c)).toBe(3);
+  });
+
+  it('is announced when Vhorza falls on Normal', () => {
+    const w = makeWorld('reaver');
+    w.enterArea('hellforge', 'start');
+    w.enterHall();
+    const boss = w.area.monsters.find((m) => m.superId === 'mother')!;
+    boss.life = 1;
+    w.events.length = 0;
+    w.damageMonster(boss, elemDamage('phys', 1e6));
+    run(w, 0.2);
+    const said = w.events.flatMap((e) => (e.type === 'msg' ? [e.text] : []));
+    expect(w.questState('forge')).toBe('done');
+    expect(respecsLeft(w.char)).toBe(1);
+    expect(said.some((t) => t.includes('earned a respec'))).toBe(true);
+  });
+
   it('gives back every point and leaves the hero as a fresh one of the same level', () => {
     for (const cls of Object.keys(CLASSES) as (keyof typeof CLASSES)[]) {
       const c = built(cls);

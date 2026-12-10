@@ -3535,7 +3535,10 @@ export class World {
         this.setQuest(a.def.quest, 'done');
         this.msg(`${m.name} has been slain! Return to ${this.sageName()} in town.`, '#e8c860');
         this.sound('quest');
-        if (m.superId === 'mother') this.tellOnce('forge_end');
+        if (m.superId === 'mother') {
+          this.tellOnce('forge_end');
+          if (this.char.difficulty === 0) this.msg('You have earned a respec: see the Character or Skills panel', '#e8c860');
+        }
         if (m.superId === 'embalmer') this.tellOnce('vizier');
         if (m.superId === 'corvin') this.tellOnce('finale');
         if (m.superId === 'frostwright') this.tellOnce('frostwright');
