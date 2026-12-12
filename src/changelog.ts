@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.68.0',
+    date: '2026-12-12',
+    notes: [
+      'Your hero\'s footsteps can be heard now, in time with their legs. They crunch on snow, tap on stone, hiss softly on sand and glass, and pad on earth and grass, and they sit quietly under every other sound.',
+    ],
+  },
+  {
     version: '0.67.0',
     date: '2026-12-12',
     notes: [

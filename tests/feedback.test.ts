@@ -92,3 +92,58 @@ describe("the hero's death", () => {
     expect(w.player.deadT).toBeGreaterThan(0.4);
   });
 });
+
+describe('footsteps', () => {
+  function steps(w: ReturnType<typeof makeWorld>) {
+    return w.events.filter((e) => e.type === 'sound' && e.id === 'step').length;
+  }
+  function walk(dt: number, seconds = 3) {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    w.area.monsters.length = 0;
+    w.events.length = 0;
+    w.player.moveDir = { x: 1, y: 0 };
+    for (let t = 0; t < seconds - 1e-9; t += dt) w.step(dt);
+    return steps(w);
+  }
+
+  it('lands a foot every so often while walking, the same at any frame rate', () => {
+    const slow = walk(1 / 30);
+    expect(slow).toBeGreaterThanOrEqual(6);
+    expect(slow).toBeLessThanOrEqual(16);
+    expect(walk(1 / 120)).toBe(slow);
+  });
+
+  it('makes no sound standing still', () => {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    w.area.monsters.length = 0;
+    w.events.length = 0;
+    run(w, 3);
+    expect(steps(w)).toBe(0);
+  });
+
+  it('makes no sound while dodging', () => {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    w.area.monsters.length = 0;
+    w.player.walk = Math.PI / 3.2 - 0.001; // a foot is about to land
+    w.events.length = 0;
+    expect(w.cmdDodge({ x: 1, y: 0 })).toBe(true);
+    while (w.player.action) w.step(1 / 60);
+    expect(steps(w)).toBe(0);
+  });
+
+  it('makes no sound once dead', () => {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    w.area.monsters.length = 0;
+    w.player.moveDir = { x: 1, y: 0 };
+    w.player.invuln = 0;
+    w.damagePlayer(elemDamage('phys', 1e9), { level: 99 });
+    expect(w.player.dead).toBe(true);
+    w.events.length = 0;
+    run(w, 3);
+    expect(steps(w)).toBe(0);
+  });
+});
