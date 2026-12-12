@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.65.0 | | Crows, rats, fireflies and moths bring small life to the world |
 | 0.64.0 | | The death screen names what killed you from the ground too |
 | 0.63.0 | | Archers and casters back away from you more slowly |
 | 0.62.0 | | Item labels on the ground show a green arrow when the item is an upgrade |
@@ -285,10 +286,11 @@ npm run perf       # times set scenes on a phone-sized screen with the CPU slowe
 | `src/game/skilltree.ts` | Where each class's skills sit in the tree (`SKILL_TREES`: three branches, optional second column). Rows come from `reqLevel` and lines from `prereq`, so a new skill only needs adding to its branch. `tests/skilltree.test.ts` fails if a line would cross another skill |
 | `src/render/` | Canvas renderer: isometric camera, procedural sprites, lighting, automap, item/skill icons |
 | `src/render/ground.ts` | The floor as one picture: drawn once around the screen, shifted when the camera nears its edge (only the uncovered strip is drawn) and added to as tiles are explored. A boss hall's floor is painted once to suit its boss (`paintHall`) and cut into the hall's tiles, so it costs nothing a frame. Lava and quicksand are drawn over it each frame |
+| `src/render/weather.ts`, `critters.ts` | Atmosphere drawn over the world: ash, fog, leaves and drips (`Weather`), and crows, rats, fireflies and moths (`Critters`), which are decoration only and never touch the world. Both follow the Weather effects setting and `?off=weather` |
 | `src/render/figures.ts`, `creatures.ts`, `looks.ts` | Character art: the shading kit and humanoids, monster bodies, and what the hero and townsfolk wear |
 | `gallery.html` | Dev-only page (`npm run dev`, then `/gallery.html`) showing every character model in several poses; `?zoom=4&m=imp,bat` narrows it |
 | `src/ui/heroselect.ts` | The New Hero campfire scene and saved-hero portraits, drawn with the game's own figure code (`drawHumanoid`), so a new class or a change to a look shows up there with no extra art |
 | `src/ui/` | DOM HUD, panels, title screen, input, audio, saves |
 | `tests/` | Vitest suites (`bot.ts` is the playthrough bot used by `act.test.ts`; `balance.ts` turns its runs into `BALANCE.md`, and `balance.report.ts` is the runner behind `npm run balance`) |
 | `e2e/` | Playwright specs. `perf.spec.ts` holds the canvas-call budgets for the world, for each monster, plain and tinted, and for a boss hall's veil and sigil |
-| `perf/`, `playwright.perf.config.ts`, `PERF.md` | `npm run perf`: frame rate, slowest frames, script time and canvas calls for an empty field, crowds of 3, 6 and 12 imps (plain, flashing, chilled) and a boss hall (veil up, and the fight inside) at pixel ratios 2 and 1, with the world and the weather held still so canvas calls are the same every run. Headless Chromium paints in software, so compare runs rather than reading the frame rates as a phone's. `PERF_THROTTLE=1` runs at full speed, `PERF_OUT=path` writes somewhere else |
+| `perf/`, `playwright.perf.config.ts`, `PERF.md` | `npm run perf`: frame rate, slowest frames, script time and canvas calls for an empty field, crowds of 3, 6 and 12 imps (plain, flashing, chilled) and a boss hall (veil up, and the fight inside) at pixel ratios 2 and 1, with the world, the weather and the critters held still so canvas calls are the same every run. Headless Chromium paints in software, so compare runs rather than reading the frame rates as a phone's. `PERF_THROTTLE=1` runs at full speed, `PERF_OUT=path` writes somewhere else |

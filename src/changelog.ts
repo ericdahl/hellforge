@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.65.0',
+    date: '2026-12-12',
+    notes: [
+      'The world has small life in it now. Crows peck beside bones and graves in the Cinder Fields and the deserts and fly off as you come near, rats run across the floors of caves, chapels, catacombs and the cistern, fireflies drift through Gloomwood, and moths circle torches and fires. They are only scenery: you can\'t hit them and monsters ignore them. They follow the Weather effects setting.',
+    ],
+  },
+  {
     version: '0.64.0',
     date: '2026-12-10',
     notes: [

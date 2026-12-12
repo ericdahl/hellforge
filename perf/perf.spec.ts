@@ -43,9 +43,9 @@ async function setRatio(page: Page, ratio: number) {
 }
 
 /**
- * With the world held still, the weather is the one thing left moving, and it is random and follows the frame rate, so
- * a scene would draw a few more or fewer particles each run. Lay down a fresh fall of it from a fixed seed and stop it
- * there, so the same scene draws the same picture every run. A shake or flash left from setting the scene up goes too.
+ * With the world held still, the weather and the critters are the things left moving, and they are random and follow the
+ * frame rate, so a scene would draw a few more or fewer of them each run. Lay down a fresh fall from a fixed seed and stop
+ * it there, so the same scene draws the same picture every run. A shake or flash left from setting the scene up goes too.
  */
 async function holdStill(page: Page) {
   await page.evaluate(() => {
@@ -66,10 +66,14 @@ async function holdStill(page: Page) {
       // A new theme starts the air already full.
       sky.theme = '';
       update.call(sky, g.world, 0);
+      // The crows by the bones, likewise placed afresh and held where they stand.
+      r.critters.clear();
+      Object.getPrototypeOf(r.critters).update.call(r.critters, g.world, 0);
     } finally {
       Math.random = random;
     }
     sky.update = () => {};
+    r.critters.update = () => {};
     r.cam.shake = 0;
     r.flashFx.a = 0;
   });

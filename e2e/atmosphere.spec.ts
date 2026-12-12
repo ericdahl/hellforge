@@ -64,3 +64,96 @@ test('music plays, follows the area and the settings; weather fills each area', 
   await page.screenshot({ path: `test-results/${info.project.name}-vignette.png` });
   expect(errors).toEqual([]);
 });
+
+test('crows, rats, fireflies and moths come and go, and follow the weather switch', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const shot = (name: string) => page.screenshot({ path: `test-results/${info.project.name}-critters-${name}.png` });
+  type Seen = { kind: string; state: string; x: number; y: number; z: number };
+  const critters = (): Promise<Seen[]> => page.evaluate(() => (window as any).game.renderer.critters.list.map((c: any) => ({ kind: c.kind, state: c.state, x: c.x, y: c.y, z: c.z })));
+  /** Enters an area with the hero safe and nothing near enough to bother him. */
+  const enter = (id: string) =>
+    page.evaluate((id) => {
+      const w = (window as any).game.world;
+      w.enterArea(id, 'start');
+      w.player.invuln = 999;
+      for (const m of w.area.monsters) m.alert = false;
+    }, id);
+  /** Stands the hero on a floor tile about `d` tiles from a point, with no monster within reach. */
+  const standNear = (x: number, y: number, d: number) =>
+    page.evaluate(
+      ([x, y, d]) => {
+        const g = (window as any).game;
+        const w = g.world;
+        const l = w.area.level;
+        const p = w.player;
+        for (let i = 0; i < 32; i++) {
+          const a = (i / 32) * Math.PI * 2;
+          const tx = x + Math.cos(a) * d;
+          const ty = y + Math.sin(a) * d;
+          if (l.tiles[Math.floor(ty) * l.w + Math.floor(tx)] !== 1) continue;
+          p.x = tx;
+          p.y = ty;
+          break;
+        }
+        w.area.monsters = w.area.monsters.filter((m: any) => Math.hypot(m.x - p.x, m.y - p.y) > 25);
+        g.renderer.cam.snap(p.x, p.y);
+      },
+      [x, y, d] as const,
+    );
+
+  await page.goto('/?autostart&class=reaver&seed=1');
+  await page.waitForFunction(() => !!(window as any).game);
+
+  // Crows peck beside the bones and graves of the Cinder Fields, and take off as the hero comes near.
+  await enter('cinder_fields');
+  await expect.poll(async () => (await critters()).filter((c) => c.kind === 'crow').length).toBeGreaterThan(0);
+  const crow = (await critters()).find((c) => c.kind === 'crow')!;
+  await standNear(crow.x, crow.y, 4.6);
+  await page.waitForTimeout(400);
+  expect((await critters()).find((c) => c.kind === 'crow' && c.x === crow.x && c.y === crow.y)?.state).toBe('idle');
+  await shot('crow-ground');
+  await standNear(crow.x, crow.y, 1.6);
+  await expect.poll(async () => (await critters()).some((c) => c.kind === 'crow' && c.state === 'flee'), { timeout: 1000 }).toBe(true);
+  await page.waitForTimeout(500);
+  await shot('crow-air');
+  const t0 = Date.now();
+  await expect.poll(async () => (await critters()).filter((c) => c.state === 'flee').length, { timeout: 3000 }).toBe(0);
+  expect(Date.now() - t0).toBeLessThan(3000);
+
+  // A rat runs across the floor of the Hollow Cave within 15 seconds.
+  await enter('hollow_cave');
+  const ratAfter = await page.evaluate(async () => {
+    const c = (window as any).game.renderer.critters;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 15_000) {
+      await new Promise(requestAnimationFrame);
+      if (c.list.some((q: any) => q.kind === 'rat')) return (performance.now() - t0) / 1000;
+    }
+    return -1;
+  });
+  expect(ratAfter).toBeGreaterThanOrEqual(0);
+  await shot('rat');
+
+  // Fireflies in Gloomwood, moths round the fires in camp.
+  await enter('gloomwood');
+  await page.waitForTimeout(1200);
+  expect((await critters()).filter((c) => c.kind === 'firefly').length).toBeGreaterThanOrEqual(7);
+  await shot('fireflies');
+  await enter('town');
+  await page.waitForTimeout(1200);
+  expect((await critters()).filter((c) => c.kind === 'moth').length).toBeGreaterThanOrEqual(2);
+  for (const c of await critters()) expect(c.kind).toBe('moth');
+
+  // With the weather off there are none at all.
+  await page.goto('/?autostart&class=reaver&seed=1&off=weather');
+  await page.waitForFunction(() => !!(window as any).game);
+  for (const id of ['town', 'cinder_fields', 'gloomwood']) {
+    await enter(id);
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => (window as any).game.renderer.critters.count)).toBe(0);
+  }
+  expect(errors).toEqual([]);
+});
