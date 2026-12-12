@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.66.0 | | Monsters go home and heal after you die, and none start by a level's entrance or waypoint |
 | 0.65.0 | | Crows, rats, fireflies and moths bring small life to the world |
 | 0.64.0 | | The death screen names what killed you from the ground too |
 | 0.63.0 | | Archers and casters back away from you more slowly |

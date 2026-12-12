@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AREAS } from '../src/game/areas';
-import { isWalkable } from '../src/game/map';
+import { floodDistances, isWalkable } from '../src/game/map';
 import { baseOf } from '../src/game/items';
 import { MOD_LABEL, UNIQUE_MODS } from '../src/game/monsters';
 import { lineOfSight } from '../src/game/path';
-import { DODGE_COOLDOWN, ECHO_DELAY, elemDamage, SHRINE_KINDS, SPREE_TIERS, SPREE_WINDOW, type ShrineKind, type World } from '../src/game/world';
+import { DODGE_COOLDOWN, ECHO_DELAY, elemDamage, ENTRY_CLEAR, SHRINE_KINDS, SPREE_TIERS, SPREE_WINDOW, type ShrineKind, type World } from '../src/game/world';
 import { makeWorld, nextToMonster, run } from './helpers';
 
 const BIG = elemDamage('phys', 1e7);
@@ -397,4 +397,90 @@ describe('purging an area', () => {
       run(w, 0.5);
     }
   });
+});
+
+describe('after the hero falls', () => {
+  /** A monster led 15 tiles from where it was made, hurt, with the hero dead beside it. */
+  function ledAway() {
+    const w = makeWorld('reaver', 7);
+    w.enterArea('cinder_fields', 'start');
+    const l = w.area.level;
+    const m = w.area.monsters.find((x) => !x.dead && x.rarity === 'normal' && !x.thief)!;
+    for (const o of w.area.monsters) if (o !== m) o.dead = true;
+    const dist = floodDistances(l, Math.floor(m.homeX), Math.floor(m.homeY));
+    const far = dist.findIndex((d) => d === 15);
+    expect(far).toBeGreaterThan(0);
+    m.x = (far % l.w) + 0.5;
+    m.y = Math.floor(far / l.w) + 0.5;
+    m.alert = true;
+    m.life = m.maxLife * 0.7;
+    w.player.x = m.x + 0.6;
+    w.player.y = m.y;
+    w.player.invuln = 0;
+    w.damagePlayer(elemDamage('phys', 1e9), { level: 99 });
+    expect(w.player.dead).toBe(true);
+    return { w, m };
+  }
+
+  it('the monsters lose interest after three seconds, walk home and mend there', () => {
+    const { w, m } = ledAway();
+    run(w, 2);
+    expect(m.alert).toBe(true);
+    run(w, 1.5);
+    expect(m.alert).toBe(false);
+    expect(m.homeward).toBe('walk');
+    run(w, 16.5);
+    expect(Math.hypot(m.x - m.homeX, m.y - m.homeY)).toBeLessThanOrEqual(1.5);
+    expect(m.life).toBe(m.maxLife);
+    expect(m.homeward).toBeUndefined();
+  });
+
+  it('a hero who gets up at once still finds them gone home on the way back', () => {
+    const { w, m } = ledAway();
+    const area = w.area.def.id;
+    w.respawn();
+    expect(m.homeward).toBe('walk');
+    // Long enough in town for the walk and the mending.
+    run(w, 30);
+    w.enterArea(area, 'start');
+    expect(Math.hypot(m.x - m.homeX, m.y - m.homeY)).toBeLessThanOrEqual(1.5);
+    expect(m.life).toBe(m.maxLife);
+  });
+
+  it('what a monster called up stays where it is', () => {
+    const { w, m } = ledAway();
+    const add = w.spawnMonster(w.area, 'imp', m.x, m.y + 0.8, 'normal', {});
+    add.summoned = true;
+    add.alert = true;
+    run(w, 5);
+    expect(add.homeward).toBeUndefined();
+    expect(m.homeward).toBeDefined();
+  });
+
+  it('no monster in a fresh level starts near the way in or the waypoint', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const w = makeWorld('reaver', seed);
+      for (const def of AREAS) {
+        if (def.town) continue;
+        w.enterArea(def.id, 'start');
+        const l = w.area.level;
+        const ways = [{ x: Math.floor(w.player.x), y: Math.floor(w.player.y) }];
+        if (l.waypoint) {
+          w.enterArea(def.id, 'waypoint');
+          ways.push({ x: Math.floor(w.player.x), y: Math.floor(w.player.y) });
+        }
+        for (const q of ways) {
+          const dist = floodDistances(l, q.x, q.y);
+          for (const m of w.area.monsters) {
+            if (m.calm || m.superId) continue;
+            const hx = Math.floor(m.homeX);
+            const hy = Math.floor(m.homeY);
+            const d = dist[hy * l.w + hx];
+            expect(d < 0 || d > ENTRY_CLEAR, `${def.id} seed ${seed}: ${m.name} ${d} tiles from the way in`).toBe(true);
+            expect(Math.hypot(hx - q.x, hy - q.y), `${def.id} seed ${seed}: ${m.name}`).toBeGreaterThan(ENTRY_CLEAR);
+          }
+        }
+      }
+    }
+  }, 60_000);
 });
