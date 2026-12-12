@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.66.0',
+    date: '2026-12-12',
+    notes: [
+      'When you die, the monsters that killed you lose interest a few seconds later and walk back to where they started, and heal once they are home. Walking back, you no longer find the whole pack waiting in a doorway for you, but you can\'t wear a pack down by dying over and over either. Bosses in their halls still keep their wounds.',
+      'No monster starts close to where you come into a level or to its waypoint any more.',
+    ],
+  },
+  {
     version: '0.65.0',
     date: '2026-12-12',
     notes: [

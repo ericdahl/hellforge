@@ -138,6 +138,10 @@ export interface Monster {
   /** A corpse that was raised or exploded and can't be used again. */
   used?: boolean;
   stuckT?: number;
+  /** Gave up on a dead hero: walking back to its post, then mending there until whole. */
+  homeward?: 'walk' | 'mend';
+  homePath?: Point[];
+  homeRepath?: number;
   deathKind?: DeathKind;
   /** Seconds left underground. Buried monsters can't be hit or targeted. */
   sub?: number;
@@ -313,6 +317,14 @@ const DODGE_DIST = 3.1;
 /** Seconds a Tithe Imp runs before its portal opens, and how long the portal takes. */
 const THIEF_RUN = 15;
 const THIEF_CHANNEL = 1.6;
+/** Seconds after the hero falls before the monsters lose interest and go home. */
+export const LOSE_INTEREST = 3;
+/** Share of its life a monster back at its post regains each second. */
+export const HOME_MEND = 0.05;
+/** Tiles from its post that count as home. */
+export const HOME_NEAR = 1.5;
+/** No monster's post is this close, in tiles, to where the hero comes into a level. */
+export const ENTRY_CLEAR = 6;
 
 export interface WorldObject {
   id: number;
@@ -441,6 +453,8 @@ export interface AreaState {
   purged?: boolean;
   /** The boss's hall, while this area has one with a boss in it (or had). */
   arena?: ArenaState;
+  /** World time the hero last left, so what was walking home here can be caught up on the way back in. */
+  leftAt?: number;
 }
 
 /**
@@ -600,6 +614,8 @@ export class World {
   /** A Hunter's passives, looked up once per stat refresh rather than on every hit. */
   hunt: Partial<Record<'toxin' | 'drawn' | 'phase' | 'quarry' | 'corrode' | 'bloom', SkillParams>> = {};
   focusT = 0;
+  /** Seconds the hero has been lying dead. */
+  deadFor = 0;
   private nextId = 1;
   private exploreT = 0;
   private msgCd: Record<string, number> = {};
@@ -1209,8 +1225,9 @@ export class World {
     const spots = rng.shuffle(l.spawns.filter((s) => !boss || Math.hypot(s.x - boss.x, s.y - boss.y) > 12));
     let packId = 1;
     const occupied = new Set<number>();
+    const nearEntry = this.entryGuard(l);
     const place = (cx: number, cy: number) => {
-      const p = nearestFloor(l, { x: cx + rng.range(-1.5, 1.5), y: cy + rng.range(-1.5, 1.5) }, (x, y) => occupied.has(idx(l, x, y)));
+      const p = nearestFloor(l, { x: cx + rng.range(-1.5, 1.5), y: cy + rng.range(-1.5, 1.5) }, (x, y) => occupied.has(idx(l, x, y)) || nearEntry(x, y));
       occupied.add(idx(l, p.x, p.y));
       return { x: p.x + 0.5, y: p.y + 0.5 };
     };
@@ -1559,10 +1576,13 @@ export class World {
     const prev = this.area;
     if (prev) prev.projectiles.length = 0;
     if (prev) this.leaveArena(prev);
+    if (prev) prev.leftAt = this.time;
     this.boss = null;
     this.introduced.clear();
     const a = this.getArea(id);
     this.area = a;
+    if (a.leftAt !== undefined && a !== prev) this.catchUpHomeward(a, this.time - a.leftAt);
+    a.leftAt = undefined;
     // Floors left behind on the way down are let go, apart from one a town portal still leads back to.
     if (a.def.depth) for (const [k, o] of this.areas) if (o.def.depth && o.def.depth < a.def.depth && this.portal?.area !== k) this.areas.delete(k);
     const run = this.char.daily.run;
@@ -2413,6 +2433,7 @@ export class World {
     for (const o of a.orbs) o.t += dt;
     if (a.orbs.length) a.orbs = a.orbs.filter((o) => o.t < ORB_LIFE);
     this.focusT -= dt;
+    this.deadFor = this.player.dead ? this.deadFor + dt : 0;
     this.runTimers(dt);
     this.updateEchoes();
     this.updatePlayer(dt);
@@ -3806,6 +3827,9 @@ export class World {
     this.refreshStats();
     p.life = this.stats.maxLife;
     p.mana = this.stats.maxMana;
+    this.deadFor = 0;
+    // The hero has gone: whatever was waiting by the body gives up and starts back to its post.
+    for (const m of this.area.monsters) if (this.hasHome(this.area, m)) this.loseInterest(m);
     this.enterArea(this.homeTown, 'start');
     if (lost) this.msg(`You lost ${lost} gold`, '#ff8a6a');
     if (this.hallPortal && this.portal) this.msg(`A portal stands open, back to the door of ${this.hallPortal.replace(/^The /, 'the ')}'s hall`, '#9ad0ff');
@@ -3910,6 +3934,8 @@ export class World {
     const p = this.player;
     const l = a.level;
     const safe = this.inTown || p.dead;
+    // A few seconds after the hero falls the fight is over: everything with a post to go back to goes back.
+    const giveUp = p.dead && this.deadFor >= LOSE_INTEREST;
     // While the hero fights in a boss's hall, the veil hides them from everything left outside it.
     const shut = a.arena?.engaged ? a.arena.rect : null;
     for (const m of a.monsters) {
@@ -3924,7 +3950,8 @@ export class World {
       if (m.invulnT && (m.invulnT -= dt) <= 0) m.invulnT = 0;
       if (m.burnT && (m.burnT -= dt) <= 0) m.burnT = 0;
       if (m.drainT && (m.drainT -= dt) <= 0) m.drainT = 0;
-      if (Math.abs(m.x - p.x) > 32 || Math.abs(m.y - p.y) > 32) continue;
+      // Far from the hero nothing stirs, apart from what is on its way home.
+      if (!m.homeward && (Math.abs(m.x - p.x) > 32 || Math.abs(m.y - p.y) > 32)) continue;
       if (m.calm) continue;
       if (m.poison.t > 0) {
         m.poison.t -= dt;
@@ -3973,6 +4000,16 @@ export class World {
           this.alertPack(m);
           if (m.rarity === 'boss') this.sound('roar');
         }
+      }
+      if (giveUp && !m.homeward && this.hasHome(a, m)) this.loseInterest(m);
+      if (m.homeward) {
+        // Seeing the hero again on the way puts it back in the fight.
+        if (!m.alert) {
+          this.goHome(m, dt, slow);
+          continue;
+        }
+        m.homeward = undefined;
+        m.homePath = undefined;
       }
       if (m.superId === 'corvin' && m.alert) this.tellOnce('corvin');
       if (m.superId === 'echo' && m.alert) this.tellOnce('echo');
@@ -4112,6 +4149,101 @@ export class World {
     }
     m.foe = best?.id;
     return best;
+  }
+
+  /** A monster made where it stands that can walk: what a level placed, not what was called up, built or hired. */
+  private hasHome(a: AreaState, m: Monster): boolean {
+    if (m.dead || m.calm || m.summoned || m.illusion || m.ally || m.fixed || m.thief || m.wyrm || m.def.ai === 'totem') return false;
+    // A boss's hall keeps its own rule: what is in it goes back to its post, as hurt as it was, when the hero falls.
+    if (a.arena?.sealed && inRect(a.arena.rect, m)) return false;
+    return true;
+  }
+
+  /** Drops whatever it was doing and starts back to its post, unless it is there already and whole. */
+  private loseInterest(m: Monster) {
+    m.alert = false;
+    m.foe = undefined;
+    m.action = null;
+    m.charge = undefined;
+    m.sub = undefined;
+    m.subStrike = undefined;
+    m.fleeT = 0;
+    m.wanderTo = null;
+    m.homePath = undefined;
+    m.homeRepath = 0;
+    const home = Math.hypot(m.homeX - m.x, m.homeY - m.y) <= HOME_NEAR;
+    m.homeward = !home ? 'walk' : this.mends(m) ? 'mend' : undefined;
+  }
+
+  /** Whether a monster back at its post still has wounds to mend. (A boss in a hall never gets here: it keeps its wounds.) */
+  private mends(m: Monster): boolean {
+    return m.life < m.maxLife;
+  }
+
+  /** Walks back to its post at its own pace, then stands there and mends until it is whole. */
+  private goHome(m: Monster, dt: number, slow: number) {
+    const l = this.area.level;
+    const d = Math.hypot(m.homeX - m.x, m.homeY - m.y);
+    if (m.homeward === 'walk' && d <= HOME_NEAR) {
+      m.homeward = this.mends(m) ? 'mend' : undefined;
+      m.homePath = undefined;
+      if (!m.homeward) return;
+    } else if (m.homeward === 'mend' && d > HOME_NEAR * 2) m.homeward = 'walk';
+    if (m.homeward === 'mend') {
+      m.life = Math.min(m.maxLife, m.life + m.maxLife * HOME_MEND * dt);
+      if (m.life >= m.maxLife) m.homeward = undefined;
+      return;
+    }
+    m.homeRepath = (m.homeRepath ?? 0) - dt;
+    if (!m.homePath?.length && m.homeRepath <= 0) {
+      m.homeRepath = 1;
+      m.homePath = findPath(l, m, { x: m.homeX, y: m.homeY });
+    }
+    const next = m.homePath?.[0] ?? { x: m.homeX, y: m.homeY };
+    const dx = next.x - m.x;
+    const dy = next.y - m.y;
+    const dn = Math.hypot(dx, dy);
+    if (dn < 0.35 && m.homePath?.length) {
+      m.homePath.shift();
+      return;
+    }
+    const speed = m.speed * slow * (m.def.ai !== 'bat' && this.inQuicksand(m) ? 0.6 : 1);
+    const step = Math.min(dn, speed * dt);
+    if (!this.moveEntity(m, (dx / (dn || 1)) * step, (dy / (dn || 1)) * step, m.def.radius)) m.homePath = undefined;
+    m.facing = Math.atan2(dy, dx);
+    m.walk += dt * speed;
+  }
+
+  /** What was walking home while the hero was away has got on with it: home and mending, if there was time. */
+  private catchUpHomeward(a: AreaState, away: number) {
+    for (const m of a.monsters) {
+      if (m.dead || !m.homeward) continue;
+      let t = away;
+      if (m.homeward === 'walk') {
+        // Corridors wind: a little longer than the straight line.
+        const trip = (Math.hypot(m.homeX - m.x, m.homeY - m.y) * 1.3) / Math.max(0.1, m.speed);
+        if (t < trip) continue;
+        this.placeEntity(m, m.homeX, m.homeY, m.def.radius);
+        m.homePath = undefined;
+        m.homeward = this.mends(m) ? 'mend' : undefined;
+        t -= trip;
+      }
+      if (!m.homeward) continue;
+      m.life = Math.min(m.maxLife, m.life + m.maxLife * HOME_MEND * t);
+      if (m.life >= m.maxLife) m.homeward = undefined;
+    }
+  }
+
+  /** Whether a tile is too close to where the hero comes into this level (its entrance or its waypoint) for a monster to be put there. */
+  private entryGuard(l: Level): (x: number, y: number) => boolean {
+    const at = [this.arrivalNear(l, l.start)];
+    if (l.waypoint) at.push(nearestFloor(l, { x: l.waypoint.x, y: l.waypoint.y + 1 }));
+    const dists = at.map((q) => floodDistances(l, Math.floor(q.x), Math.floor(q.y)));
+    return (x, y) =>
+      at.some((q, i) => {
+        const d = dists[i][idx(l, x, y)];
+        return (d >= 0 && d <= ENTRY_CLEAR) || Math.hypot(x - q.x, y - q.y) <= ENTRY_CLEAR;
+      });
   }
 
   private wander(m: Monster, dt: number) {
