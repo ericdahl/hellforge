@@ -318,6 +318,8 @@ const DODGE_DIST = 3.1;
 const THIEF_RUN = 15;
 const THIEF_CHANNEL = 1.6;
 /** Seconds after the hero falls before the monsters lose interest and go home. */
+/** How fast the legs swing against `walk` in drawHumanoid; a foot lands every PI / STEP_SWING of walk. */
+export const STEP_SWING = 3.2;
 export const LOSE_INTEREST = 3;
 /** Share of its life a monster back at its post regains each second. */
 export const HOME_MEND = 0.05;
@@ -2567,7 +2569,12 @@ export class World {
     } else if (p.intent) {
       this.processIntent(dt, speed);
     }
-    if (p.moving) p.walk += dt * speed;
+    if (p.moving) {
+      // A foot lands each time the legs' swing (sin(walk * 3.2) in drawHumanoid) passes zero.
+      const before = Math.floor((p.walk * STEP_SWING) / Math.PI);
+      p.walk += dt * speed;
+      if (!p.dead && Math.floor((p.walk * STEP_SWING) / Math.PI) !== before) this.sound('step');
+    }
     this.collectOrbs();
     this.autoPickup();
     this.checkExits();

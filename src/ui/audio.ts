@@ -2,6 +2,11 @@ import { AREA_BY_ID, type AreaDef } from '../game/areas';
 import type { SoundId } from '../game/world';
 import { Music } from './music';
 
+/** Area themes whose ground is hard: footsteps tap. */
+const STONE_GROUND = new Set(['crypt', 'chapel', 'vault', 'ruins', 'cistern', 'icemine', 'foundry', 'furnace', 'heart', 'hell']);
+/** Area themes whose ground is sand or glass: footsteps hiss softly. */
+const SAND_GROUND = new Set(['desert', 'glass', 'mesa', 'oasis']);
+
 /** Tiny procedural sound bank on WebAudio; no audio files needed. */
 export class Audio {
   private ctx: AudioContext | null = null;
@@ -80,6 +85,19 @@ export class Audio {
     o.stop(t + dur + 0.02);
   }
 
+  /** A footstep for the ground of the current area, with its pitch varied a little so a walk doesn't sound like a machine. */
+  private step() {
+    const v = 0.85 + Math.random() * 0.3;
+    const t = this.areaTheme;
+    if (t === 'snow' || t === 'snowtown') return this.hiss(0.07, 0.07, 2200 * v, 0.8);
+    if (STONE_GROUND.has(t)) {
+      this.hiss(0.03, 0.06, 1400 * v, 2);
+      return this.tone('sine', 120 * v, 80 * v, 0.04, 0.04);
+    }
+    if (SAND_GROUND.has(t)) return this.hiss(0.06, 0.04, 900 * v, 0.6);
+    return this.hiss(0.04, 0.05, 300 * v, 1);
+  }
+
   private hiss(dur: number, vol: number, freq: number, q = 1, type: BiquadFilterType = 'bandpass', delay = 0) {
     const c = this.ctx!;
     const s = c.createBufferSource();
@@ -130,7 +148,7 @@ export class Audio {
       case 'thud': this.hiss(0.1, 0.35, 180, 0.7, 'lowpass'); return this.tone('sine', 110, 55, 0.16, 0.3);
       case 'roar': this.tone('sawtooth', 110, 60, 0.6, 0.18); return this.hiss(0.6, 0.2, 300, 0.8, 'lowpass');
       case 'quest': return [523, 659, 784, 659, 1046].forEach((f, i) => this.tone('triangle', f, f, 0.35, 0.12, i * 0.13));
-      case 'step': return this.hiss(0.04, 0.05, 300, 1);
+      case 'step': return this.step();
       case 'dodge': this.hiss(0.16, 0.22, 900, 0.7, 'highpass'); return this.tone('sine', 420, 180, 0.14, 0.05);
       case 'orb': this.tone('sine', 620, 1240, 0.22, 0.12); return this.tone('triangle', 930, 1860, 0.2, 0.05, 0.05);
       case 'spree': this.hiss(0.3, 0.2, 240, 0.7, 'lowpass'); [196, 294, 392].forEach((f, i) => this.tone('sawtooth', f, f * 1.01, 0.42, 0.09, i * 0.07)); return;
