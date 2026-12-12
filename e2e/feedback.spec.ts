@@ -77,7 +77,9 @@ test('the hero falls before the death screen comes up', async ({ page }, info) =
   await expect(page.locator('.overlay')).toBeHidden();
   await expect(page.locator('.panel.inv')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Respawn in Town' })).toBeVisible({ timeout: 5000 });
-  expect(await page.evaluate(() => (window as any).game.world.player.deadT)).toBeGreaterThan(0.8);
+  // The fall (0.45 s of game time) has finished by then. The screen waits 0.9 s of real time, of
+  // which the death's freeze frame holds the game clock still for 0.12 s.
+  expect(await page.evaluate(() => (window as any).game.world.player.deadT)).toBeGreaterThan(0.5);
   await page.screenshot({ path: `test-results/${info.project.name}-hero-dead.png` });
   expect(errors).toEqual([]);
 });
