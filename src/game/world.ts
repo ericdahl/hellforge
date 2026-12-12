@@ -30,7 +30,7 @@ export type SoundId =
   | 'swing' | 'hit' | 'miss' | 'death' | 'hurt' | 'gold' | 'item' | 'unique' | 'potion' | 'levelup' | 'fire' | 'cold'
   | 'light' | 'bow' | 'portal' | 'nova' | 'block' | 'shrine' | 'chest' | 'boom' | 'nomana' | 'roar' | 'quest' | 'step' | 'thud' | 'rare'
   | 'spree' | 'orb' | 'dodge' | 'jackpot' | 'cackle' | 'curse' | 'bell' | 'kindle' | 'snuff' | 'anvil' | 'crack' | 'shatter' | 'quench'
-  | 'bossfall';
+  | 'bossfall' | 'herodeath';
 
 /** Seconds a ground item takes to bounce when it lands or refuses to be picked up. */
 export const LOOT_BOUNCE = 0.4;
@@ -559,6 +559,8 @@ export interface PlayerState {
   frenzy: { stacks: number; t: number };
   invuln: number;
   dead: boolean;
+  /** Seconds since the hero fell, for the fall and the pool under the body. 0 while alive. */
+  deadT: number;
   chill: number;
   poison: { dps: number; t: number };
   hurt: number;
@@ -672,7 +674,7 @@ export class World {
     this.forgeRng = new Rng(hashSeed(seed, 'forge'));
     this.player = {
       x: 0, y: 0, life: 1, mana: 1, facing: Math.PI / 4, moving: false, walk: 0, path: [], pathT: 0, moveDir: null,
-      intent: null, action: null, heal: [], buffs: {}, frenzy: { stacks: 0, t: 0 }, invuln: 0, dead: false, chill: 0,
+      intent: null, action: null, heal: [], buffs: {}, frenzy: { stacks: 0, t: 0 }, invuln: 0, dead: false, deadT: 0, chill: 0,
       poison: { dps: 0, t: 0 }, hurt: 0, xpBonus: 0, heat: 0, heatT: 0, overheat: false, drawn: 0,
     };
     this.refreshStats();
@@ -2434,6 +2436,7 @@ export class World {
     if (a.orbs.length) a.orbs = a.orbs.filter((o) => o.t < ORB_LIFE);
     this.focusT -= dt;
     this.deadFor = this.player.dead ? this.deadFor + dt : 0;
+    if (this.player.dead) this.player.deadT += dt;
     this.runTimers(dt);
     this.updateEchoes();
     this.updatePlayer(dt);
@@ -3772,12 +3775,16 @@ export class World {
     }
     p.life = 0;
     p.dead = true;
+    p.deadT = 0;
     p.action = null;
     p.intent = null;
     p.path = [];
     this.minions = [];
     this.endSpree(true);
-    this.sound('death');
+    // The hero's own fall: the action holds for an instant, the screen jolts once, and a sound no monster makes.
+    this.sound('herodeath');
+    this.emit({ type: 'hitstop', t: 0.12 });
+    this.emit({ type: 'shake', amount: 6 });
     const run = this.char.daily.run;
     if (run) run.deaths++;
     if (this.char.hardcore) this.char.dead = true;
@@ -3816,6 +3823,7 @@ export class World {
       c.xp = Math.max(floor, c.xp - Math.floor(span * 0.05 * c.difficulty));
     }
     p.dead = false;
+    p.deadT = 0;
     p.buffs = {};
     this.ember = 1;
     this.frost = 0;

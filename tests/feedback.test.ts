@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deathKindOf, elemDamage } from '../src/game/world';
-import { makeWorld, nextToMonster } from './helpers';
+import { makeWorld, nextToMonster, run } from './helpers';
 
 const res = { phys: 0, fire: 0, cold: 0, light: 0, poison: 0 };
 
@@ -44,5 +44,51 @@ describe('hit feedback', () => {
     expect(m.deathKind).toBe('shatter');
     expect(w.area.fx.some((f) => f.kind === 'shatter')).toBe(true);
     expect(w.findCorpse(m.x, m.y, 0.5)).toBeNull();
+  });
+});
+
+describe("the hero's death", () => {
+  function killed() {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    nextToMonster(w);
+    w.events.length = 0;
+    w.damagePlayer(elemDamage('phys', 1e9), { level: 99 });
+    expect(w.player.dead).toBe(true);
+    return w;
+  }
+
+  it('starts the fall clock at 0, runs it while dead, and resets it on respawn', () => {
+    const w = killed();
+    expect(w.player.deadT).toBe(0);
+    run(w, 0.5);
+    expect(w.player.deadT).toBeCloseTo(0.5, 1);
+    w.respawn();
+    expect(w.player.deadT).toBe(0);
+    run(w, 0.5);
+    expect(w.player.deadT).toBe(0);
+  });
+
+  it('has a sound of its own, a freeze frame and one shake, and not a monster death sound', () => {
+    const w = killed();
+    const sounds = w.events.filter((e) => e.type === 'sound').map((e) => (e as { id: string }).id);
+    expect(sounds).toContain('herodeath');
+    expect(sounds).not.toContain('death');
+    expect(w.events.some((e) => e.type === 'hitstop' && e.t === 0.12)).toBe(true);
+    expect(w.events.filter((e) => e.type === 'shake' && e.amount === 6)).toHaveLength(1);
+    expect(w.events.some((e) => e.type === 'death')).toBe(true);
+  });
+
+  it('looks the same in hardcore', () => {
+    const w = makeWorld('reaver');
+    w.char.hardcore = true;
+    w.enterArea('cinder_fields', 'start');
+    nextToMonster(w);
+    w.events.length = 0;
+    w.damagePlayer(elemDamage('phys', 1e9), { level: 99 });
+    expect(w.char.dead).toBe(true);
+    expect(w.events.some((e) => e.type === 'sound' && e.id === 'herodeath')).toBe(true);
+    run(w, 0.5);
+    expect(w.player.deadT).toBeGreaterThan(0.4);
   });
 });

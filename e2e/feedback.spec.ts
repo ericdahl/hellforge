@@ -47,3 +47,37 @@ test('kill effects by damage type, crit numbers and freeze frames', async ({ pag
   await page.screenshot({ path: `test-results/${info.project.name}-flash.png` });
   expect(errors).toEqual([]);
 });
+
+test('the hero falls before the death screen comes up', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/?autostart&seed=7&class=reaver');
+  await page.waitForFunction(() => !!(window as any).game);
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.enterArea('cinder_fields', 'start');
+    w.player.invuln = 999;
+    // Clear the ground round the hero so the body is easy to see.
+    for (const m of w.area.monsters) if (Math.hypot(m.x - w.player.x, m.y - w.player.y) < 12) m.dead = true;
+  });
+  // Let the area's name fade first.
+  await expect(page.locator('.announce')).toHaveCount(0, { timeout: 10000 });
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.player.invuln = 0;
+    w.damagePlayer({ phys: 1e9, fire: 0, cold: 0, light: 0, poison: 0 }, { level: 99 });
+  });
+  await page.waitForTimeout(250);
+  // Part-way down, with nothing over it; a key pressed now opens nothing.
+  await page.keyboard.press('i');
+  const mid = await page.evaluate(() => (window as any).game.world.player.deadT);
+  await page.screenshot({ path: `test-results/${info.project.name}-hero-falling.png` });
+  expect(mid).toBeGreaterThan(0);
+  expect(mid).toBeLessThan(0.9);
+  await expect(page.locator('.overlay')).toBeHidden();
+  await expect(page.locator('.panel.inv')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Respawn in Town' })).toBeVisible({ timeout: 5000 });
+  expect(await page.evaluate(() => (window as any).game.world.player.deadT)).toBeGreaterThan(0.8);
+  await page.screenshot({ path: `test-results/${info.project.name}-hero-dead.png` });
+  expect(errors).toEqual([]);
+});

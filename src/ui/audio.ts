@@ -107,6 +107,8 @@ export class Audio {
       case 'hit': this.hiss(0.08, 0.5, 600, 1); return this.tone('square', 140, 60, 0.08, 0.12);
       case 'miss': return this.hiss(0.08, 0.15, 2500, 2);
       case 'death': this.tone('sawtooth', 220, 50, 0.4, 0.12); return this.hiss(0.3, 0.2, 400, 0.6);
+      // The hero going down: a long low fall, then the thud of the body landing.
+      case 'herodeath': this.tone('sawtooth', 200, 45, 0.7, 0.16); this.tone('sine', 110, 40, 0.8, 0.2); return this.hiss(0.12, 0.35, 160, 0.7, 'lowpass', 0.4);
       case 'hurt': return this.tone('sawtooth', 160, 90, 0.18, 0.2);
       case 'gold': [1500, 2100, 2600].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.08, 0.08, i * 0.04)); return;
       case 'item': return this.tone('triangle', 520, 380, 0.12, 0.15);
