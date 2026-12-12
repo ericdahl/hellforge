@@ -275,22 +275,28 @@ export class Critters {
           const hx = s.x + f * (4 + peck) * sc;
           const hy = by - (2 - peck * 3.5) * sc;
           ctx.fillStyle = '#141216';
+          if (flying) {
+            // Wings first, in a path of their own so they don't cut holes in the body: a broad triangle each side
+            // whose tip beats up and down.
+            const flap = Math.sin(c.t * 22);
+            ctx.beginPath();
+            for (const side of [-1, 1]) {
+              ctx.moveTo(s.x - side * 0.5 * sc, by - 2.2 * sc);
+              ctx.lineTo(s.x + side * 11 * sc, by - 1.5 * sc - flap * 8 * sc);
+              ctx.lineTo(s.x + side * 3.5 * sc, by + 0.8 * sc);
+              ctx.closePath();
+            }
+            ctx.fill();
+          }
           ctx.beginPath();
           ctx.ellipse(s.x, by, 4.5 * sc, 2.7 * sc, 0, 0, Math.PI * 2);
           ctx.moveTo(hx + 1.9 * sc, hy);
           ctx.arc(hx, hy, 1.9 * sc, 0, Math.PI * 2);
-          // Tail.
+          // Tail, wound the same way as the body so the two don't cancel where they overlap.
+          const [t1, t2] = f > 0 ? [0.5, -2.5] : [-2.5, 0.5];
           ctx.moveTo(s.x - f * 3.5 * sc, by - 1 * sc);
-          ctx.lineTo(s.x - f * 8 * sc, by - 2.5 * sc);
-          ctx.lineTo(s.x - f * 7.5 * sc, by + 0.5 * sc);
-          if (flying) {
-            const flap = Math.sin(c.t * 22);
-            for (const side of [-1, 1]) {
-              ctx.moveTo(s.x - 2.2 * sc, by - 1.5 * sc);
-              ctx.lineTo(s.x + side * 10 * sc, by - 1.5 * sc - flap * 8 * sc);
-              ctx.lineTo(s.x + 2.2 * sc, by - 1.5 * sc);
-            }
-          }
+          ctx.lineTo(s.x - f * (t1 > 0 ? 7.5 : 8) * sc, by + t1 * sc);
+          ctx.lineTo(s.x - f * (t2 > 0 ? 7.5 : 8) * sc, by + t2 * sc);
           ctx.fill();
           ctx.fillStyle = '#6a5a3a';
           ctx.beginPath();
@@ -302,7 +308,8 @@ export class Critters {
         }
         case 'rat': {
           const k = c.t / c.life;
-          const a = lit * Math.min(1, k * 8, (1 - k) * 6);
+          // Rats keep to the edge of the light, so they fade a little less with distance than the weather does.
+          const a = Math.min(1, lit + 0.25) * Math.min(1, k * 8, (1 - k) * 6);
           if (a <= 0.01) break;
           // Facing the way it runs, on screen.
           const ang = Math.atan2((c.vx + c.vy) * 16, (c.vx - c.vy) * 32);
@@ -310,11 +317,11 @@ export class Critters {
           const cy = Math.sin(ang);
           ctx.globalCompositeOperation = 'source-over';
           ctx.globalAlpha = a;
-          ctx.fillStyle = '#3a2618';
+          ctx.fillStyle = '#5c4230';
           ctx.beginPath();
           ctx.ellipse(s.x, s.y - 1.4 * z, 2.5 * z, 1.4 * z, ang, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = '#5a4034';
+          ctx.strokeStyle = '#7a5e4e';
           ctx.lineWidth = 0.8 * z;
           ctx.beginPath();
           ctx.moveTo(s.x - cx * 2.3 * z, s.y - 1.4 * z - cy * 2.3 * z);
@@ -340,9 +347,10 @@ export class Critters {
         }
         case 'moth':
           ctx.globalCompositeOperation = 'source-over';
-          ctx.globalAlpha = Math.min(1, c.t * 2) * 0.9;
-          ctx.fillStyle = '#efe6cc';
-          ctx.fillRect(s.x - 0.5 * z, sy - 0.5 * z, Math.max(1, z), Math.max(1, z));
+          ctx.globalAlpha = Math.min(1, c.t * 2) * (0.75 + 0.25 * Math.sin(c.t * 40 + c.phase));
+          ctx.fillStyle = '#fff8e4';
+          const m = Math.max(1.2, 1.2 * z);
+          ctx.fillRect(s.x - m / 2, sy - m / 2, m, m);
           break;
       }
     }
