@@ -21,6 +21,8 @@ const TOUCH_JOY_ZONE = 0.42;
 
 /** How many messages the Message Log keeps. */
 const LOG_LINES = 40;
+/** Seconds the death screen waits after the hero falls, so the fall is seen. */
+const DEATH_SCREEN_DELAY = 0.9;
 /** The colour of messages worth keeping up longer: quests, levels, points to spend. */
 const GOLD_LINE = '#e8c860';
 
@@ -67,6 +69,9 @@ export class Game implements PanelHost {
   private hudCache: Record<string, string> = {};
   private paused = false;
   private storyOpen = false;
+  /** Seconds left before the death screen comes up, so the hero's fall is seen. Nothing the player presses counts meanwhile. */
+  private deathWait = 0;
+  private deathDaily: DailyResult | undefined;
   /** A boss's name that arrived while a story beat was up, shown when the beat is dismissed. */
   private heldAnnounce: { text: string; sub?: string; color: string } | null = null;
   private onExit: () => void;
@@ -184,6 +189,7 @@ export class Game implements PanelHost {
       if (this.acc >= 1 / 60) this.acc = 0;
     } else this.acc = 0;
     this.drainEvents();
+    if (this.deathWait > 0 && (this.deathWait -= dt) <= 0) this.showDeath(this.deathDaily);
     this.updateMusic();
     this.renderer.render(w, this.paused ? 0 : frozen ? dt * 0.1 : dt);
     this.adaptResolution(performance.now() - t0, dt);
@@ -343,7 +349,10 @@ export class Game implements PanelHost {
           if (e.panel === 'daily') this.save();
           break;
         case 'death':
-          this.showDeath(e.daily);
+          // Saved at once, as ever: only the screen waits for the fall.
+          this.save();
+          this.deathWait = DEATH_SCREEN_DELAY;
+          this.deathDaily = e.daily;
           break;
         case 'victory':
           this.showVictory();
@@ -849,6 +858,8 @@ export class Game implements PanelHost {
   // ---------------------------------------------------------------- panels
 
   open(p: PanelKind) {
+    // The hero is falling: the death screen comes next, and nothing opens over it.
+    if (this.deathWait > 0) return;
     this.audio.unlock();
     if (this.panel !== p) {
       this.sel = null;
@@ -914,6 +925,7 @@ export class Game implements PanelHost {
   }
 
   private toggleMap() {
+    if (this.deathWait > 0) return;
     const r = this.renderer;
     r.automap = r.automap === 'mini' ? 'full' : r.automap === 'full' ? 'off' : 'mini';
     this.settings.automap = r.automap;
@@ -928,7 +940,7 @@ export class Game implements PanelHost {
 
   private showDeath(daily?: DailyResult) {
     const c = this.world.char;
-    this.save();
+    this.deathWait = 0;
     this.overlayEl.innerHTML = '';
     this.overlayEl.classList.remove('hidden');
     const hc = c.hardcore;
@@ -1226,6 +1238,7 @@ export class Game implements PanelHost {
     const code = e.code;
     const repeat = this.keysDown.has(code);
     this.keysDown.add(code);
+    if (this.deathWait > 0) return;
     // The forge's sub-menus and its hammer-timing game take their keys first.
     if (this.panel === 'forge' && forgeKey(this, e)) return;
     if (code === 'Escape') {

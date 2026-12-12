@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.67.0',
+    date: '2026-12-12',
+    notes: [
+      'When you die, your hero now falls over and lands in a pool of blood, with a heavy hit, a shake of the screen and a death cry of their own in place of the monster death sound. The death screen comes up a moment later, once you have seen it happen.',
+    ],
+  },
+  {
     version: '0.66.0',
     date: '2026-12-12',
     notes: [

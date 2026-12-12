@@ -533,12 +533,23 @@ export class Renderer {
       ctx.fill();
       ctx.restore();
     }
+    if (p.dead && p.deadT > 0.2) {
+      // A dark pool spreads under the fallen hero, as under a fallen monster.
+      const g = Math.min(1, p.deadT);
+      ctx.fillStyle = 'rgba(90,0,0,0.55)';
+      ctx.beginPath();
+      ctx.ellipse(s.x - 6 * z, s.y, g * 18 * z, g * 8 * z, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.save();
     ctx.translate(s.x, s.y - lift * z);
     ctx.scale(z, z);
     if (p.dead) {
-      ctx.rotate(-Math.PI / 2);
-      ctx.translate(0, 10);
+      // Falls over in under half a second: slow to start and landing hard.
+      const k = Math.min(1, p.deadT / 0.45);
+      const fall = k * k;
+      ctx.rotate(-fall * Math.PI / 2);
+      ctx.translate(0, 10 * fall);
     }
     if (act?.kind === 'whirl') ctx.scale(Math.cos(p.facing * 2) > 0 ? 1 : -1, 1);
     if (dodging) {
