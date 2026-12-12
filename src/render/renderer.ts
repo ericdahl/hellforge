@@ -5,6 +5,7 @@ import { tileHash } from '../game/rng';
 import { BRAZIER_RADIUS, lighten, LOOT_BOUNCE, NPC_ROLE, ORB_LIFE, SLAG_BRITTLE, SLAG_MOLTEN, type AreaState, type Fx, type Monster, type Npc, type Orb, type Projectile, type World } from '../game/world';
 import { Camera, TILE_H, TILE_W } from './camera';
 import { baseIconCanvas } from './icons';
+import { Critters } from './critters';
 import { Weather } from './weather';
 import { treeSprite, wallBlock, WALL_H, TREE_W, TREE_H } from './sprites';
 import { BLOCKING, Ground } from './ground';
@@ -70,6 +71,8 @@ export class Renderer {
   private corpses = new WeakMap<Monster, { baked: Baked; zoom: number }>();
   private time = 0;
   private weather = new Weather();
+  /** Crows, rats, fireflies and moths: decoration that follows the Weather effects setting. */
+  readonly critters = new Critters();
   private flashFx = { color: '#fff', a: 0 };
   /** Shake, flashes and freeze frames (the Screen effects setting). */
   screenFx = true;
@@ -369,7 +372,9 @@ export class Renderer {
     if (this.showWeather) {
       this.weather.update(w, dt);
       this.weather.draw(ctx, cam, w);
-    }
+      this.critters.update(w, dt);
+      this.critters.draw(ctx, cam, w);
+    } else if (this.critters.count) this.critters.clear();
 
     // Screen-space overlays.
     this.drawLabels(w);
