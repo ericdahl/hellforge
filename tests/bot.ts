@@ -1,10 +1,12 @@
 import {
-  allocStat, branchBonusFromItems, computeStats, learnSkill, requirementError, skillBonusFromItems, skillLevel, slotsFor, type Stats,
+  allocStat, branchBonusFromItems, CLASSES, computeStats, learnSkill, requirementError, skillBonusFromItems, skillLevel, slotsFor, type Stats,
 } from '../src/game/character';
 import { baseOf, isCharm, type ClassId, type Item } from '../src/game/items';
 import { heatOdds } from '../src/game/forge';
 import { SKILL_BY_ID } from '../src/game/skills';
 import { SLAG_BRITTLE, type World } from '../src/game/world';
+import { isWalkable } from '../src/game/map';
+import type { MonsterDef } from '../src/game/monsters';
 import { makeWorld } from './helpers';
 
 export const ACT = ['cinder_fields', 'hollow_cave', 'gloomwood', 'sunken_chapel', 'catacombs1', 'catacombs2', 'hellforge'];
@@ -168,6 +170,38 @@ function forgeThink(w: World) {
   if (boss && has('anvil_drop') && p.mana > 20) w.cmdSkill('anvil_drop', boss.x, boss.y, boss.id);
 }
 
+/** What fights up close: anything a Hunter should not stand next to. */
+const closeIn = (m: { def: { ai: string } }) => m.def.ai !== 'ranged' && m.def.ai !== 'caster' && m.def.ai !== 'totem';
+
+/** Monsters that ring a bell the hero has to roll through. */
+const tolls = (d: MonsterDef) => !!d.tolls || d.ai === 'totem' || !!d.abilities?.includes('toll') || !!d.phases?.some((ph) => ph.abilities?.includes('toll'));
+
+/** A Hunter does not trade blows: when something that fights up close reaches it, it rolls away from the pack, as a person would. */
+function kite(w: World): boolean {
+  const p = w.player;
+  if (w.dodgeCd > 0 || p.action?.kind === 'dodge') return false;
+  const close = w.area.monsters.filter((m) => !m.dead && !m.ally && !m.calm && closeIn(m) && Math.hypot(m.x - p.x, m.y - p.y) < 1.4);
+  if (!close.length) return false;
+  // The roll is what gets a hero through a bell's toll: keep it for that while anything that rings is about.
+  if (w.area.monsters.some((m) => !m.dead && tolls(m.def) && Math.hypot(m.x - p.x, m.y - p.y) < 14)) return false;
+  let ax = 0;
+  let ay = 0;
+  for (const m of w.area.monsters) {
+    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    if (m.dead || m.ally || m.calm || d > 4 || d < 0.01) continue;
+    ax += (p.x - m.x) / d / d;
+    ay += (p.y - m.y) / d / d;
+  }
+  const base = Math.atan2(ay, ax);
+  const l = w.area.level;
+  for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+    const dx = Math.cos(base + turn);
+    const dy = Math.sin(base + turn);
+    if ([1, 2, 3].every((r) => isWalkable(l, p.x + dx * r, p.y + dy * r))) return w.cmdDodge({ x: dx, y: dy });
+  }
+  return false;
+}
+
 /** A Soldier who prays: keep the ward up, plant the feet when there is a fight, and mend when hurt. */
 function hiveThink(w: World) {
   const c = w.char;
@@ -242,7 +276,8 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
           if (st.str < want.str) allocStat(c, 'str');
           else if (st.dex < want.dex) allocStat(c, 'dex');
           else if (classId === 'reaver') allocStat(c, st.str < 60 ? 'str' : 'vit');
-          else if (classId === 'forgewright') allocStat(c, st.str < 75 ? 'str' : 'vit');
+          // A smith has no shield and nothing to guard with early on: a point in Vitality for every two in Strength.
+          else if (classId === 'forgewright') allocStat(c, st.str < Math.min(75, CLASSES.forgewright.str + c.alloc.vit * 2) ? 'str' : 'vit');
           else if (classId === 'hiveborn') allocStat(c, st.str < 70 ? 'str' : 'vit');
           else if (classId === 'hunter') allocStat(c, st.dex < 70 ? 'dex' : 'vit');
           else allocStat(c, c.alloc.vit <= c.alloc.ene * 2 ? 'vit' : 'ene');
@@ -306,6 +341,10 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
         continue;
       }
       for (const g of w.area.ground.slice()) if (Math.hypot(g.x - p.x, g.y - p.y) < 3 && (g.gold || (g.item && (g.item.rarity !== 'normal' || slotsFor(g.item).length)))) w.pickup(g);
+      if (classId === 'hunter' && kite(w)) {
+        w.step(dt);
+        continue;
+      }
       if (!p.action && !p.intent) {
         // A boss behind a phylactery cannot be hurt: go for the phylactery.
         const warded = (m: { wardId?: number }) => m.wardId !== undefined && w.area.monsters.some((o) => o.id === m.wardId && !o.dead);
