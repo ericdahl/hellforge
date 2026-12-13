@@ -1,5 +1,6 @@
 import { isWalkable } from '../game/map';
 import type { Level } from '../game/map';
+import type { Interactable } from '../game/world';
 import { TILE_H, TILE_W } from '../render/camera';
 
 /** Button numbers in the browser's standard layout, named as on an Xbox pad (A is Cross on a PlayStation pad). */
@@ -17,6 +18,34 @@ export const DEAD_ZONE = 0.2;
 
 /** How far ahead of the hero, in tiles, the left stick walks to. */
 export const MOVE_AHEAD = 3;
+
+/** How near, in tiles, A reaches for something to pick up, open or talk to. */
+export const PAD_REACH = 2.5;
+
+/** The right stick aims this far from the hero, in tiles: the nearer end barely pushed, the further pushed all the way. */
+export const AIM_NEAR = 1.5;
+export const AIM_FAR = 7;
+
+/** What A reaches for first when several things are in reach: what lies on the ground, then chests and shrines, people, the rest, and the ways out last. */
+const PICK_ORDER: Record<Interactable['kind'], number> = { item: 0, object: 1, npc: 2, waypoint: 3, stash: 3, forge: 3, wyrm: 3, portal: 3, exit: 4 };
+
+/** The one of these (from `World.interactablesNear`) that A picks: the first kind in `PICK_ORDER`, and of that kind the nearest. */
+export function padPick(near: readonly { target: Interactable; d: number }[]): Interactable | null {
+  let best: { target: Interactable; d: number } | null = null;
+  for (const n of near) {
+    const a = PICK_ORDER[n.target.kind];
+    const b = best ? PICK_ORDER[best.target.kind] : Infinity;
+    if (a < b || (a === b && n.d < best!.d)) best = n;
+  }
+  return best?.target ?? null;
+}
+
+/** Where the right stick aims, as an offset in tiles from the hero. */
+export function aimOffset(s: Stick): { x: number; y: number } {
+  const d = screenDirToWorld(s.x, s.y);
+  const r = AIM_NEAR + (AIM_FAR - AIM_NEAR) * s.mag;
+  return { x: d.x * r, y: d.y * r };
+}
 
 /** With no pad seen yet, the pads are only looked for this often (in frames), so a game with none costs nothing. */
 const IDLE_POLL = 30;

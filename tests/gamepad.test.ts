@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FLOOR, type Level } from '../src/game/map';
-import { DEAD_ZONE, GamepadInput, PAD, padMoveTarget, readStick, stickToWorld, type PadLike } from '../src/ui/gamepad';
+import { AIM_FAR, AIM_NEAR, aimOffset, DEAD_ZONE, GamepadInput, PAD, padMoveTarget, padPick, readStick, stickToWorld, type PadLike } from '../src/ui/gamepad';
 
 const S = Math.SQRT1_2;
 
@@ -137,5 +137,32 @@ describe('left stick walking', () => {
     // Head on into a corner there is nowhere to go.
     const box: [number, number][] = [[11, 9], [11, 10], [11, 11], [10, 11], [9, 11], [10, 9], [9, 10]];
     expect(padMoveTarget(level(20, 20, box), { x: 10.8, y: 10.8 }, { x: S, y: S })).toBeNull();
+  });
+});
+
+describe('A and the right stick', () => {
+  it('reaches for items first, then objects, people and the rest, and ways out last', () => {
+    const exit = { target: { kind: 'exit' as const, index: 0 }, d: 0.2 };
+    const npc = { target: { kind: 'npc' as const, id: 4 }, d: 1.5 };
+    const chest = { target: { kind: 'object' as const, id: 7 }, d: 2 };
+    const far = { target: { kind: 'item' as const, id: 2 }, d: 2.3 };
+    const near = { target: { kind: 'item' as const, id: 3 }, d: 1.1 };
+    const stash = { target: { kind: 'stash' as const }, d: 0.5 };
+    expect(padPick([exit, npc, chest, far, near, stash])).toEqual({ kind: 'item', id: 3 });
+    expect(padPick([exit, npc, chest, stash])).toEqual({ kind: 'object', id: 7 });
+    expect(padPick([exit, npc, stash])).toEqual({ kind: 'npc', id: 4 });
+    expect(padPick([exit, stash])).toEqual({ kind: 'stash' });
+    expect(padPick([exit])).toEqual(exit.target);
+    expect(padPick([])).toBeNull();
+  });
+
+  it('aims nearer barely pushed and further pushed all the way, the way it points on screen', () => {
+    const full = aimOffset(readStick(1, 0)!);
+    expect(Math.hypot(full.x, full.y)).toBeCloseTo(AIM_FAR);
+    expect(full.x).toBeGreaterThan(0);
+    expect(full.y).toBeCloseTo(-full.x);
+    const light = aimOffset(readStick(0, 0.21)!);
+    expect(Math.hypot(light.x, light.y)).toBeCloseTo(AIM_NEAR, 0);
+    expect(light.x).toBeCloseTo(light.y);
   });
 });

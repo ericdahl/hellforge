@@ -462,6 +462,8 @@ button {
 .hud.pad .key[data-pad='X'] { color: #6ab4ff; }
 .hud.pad .key[data-pad='Y'] { color: #f4d35a; }
 .hud.pad .bslot .key { font-size: 8px; }
+/* What A would reach for. */
+.hud.pad .ctxbtn::before { content: 'A'; display: inline-block; width: 1.3em; height: 1.3em; line-height: 1.3em; margin-right: 6px; border-radius: 50%; background: rgba(0, 0, 0, 0.78); color: #7ed86a; font-weight: bold; text-align: center; }
 
 .spree {
   --spree: #c8b890;

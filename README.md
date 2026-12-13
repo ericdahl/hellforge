@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.90.0 | | Controller: A picks things up, the right stick aims |
 | 0.89.0 | | Play with a game controller: walk, fight, dodge and drink |
 | 0.88.0 | | A boss's heaviest blows crack and shatter the pillars of its hall |
 | 0.87.0 | | Deeds: twelve goals, each with a reward |

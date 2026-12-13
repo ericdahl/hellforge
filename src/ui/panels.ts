@@ -821,10 +821,10 @@ function logPanel(host: PanelHost) {
 function helpPanel(host: PanelHost) {
   const rows: [string, string, string, string][] = [
     ['Move', 'Left-side joystick, or tap the ground', 'Left click / hold', 'Left stick'],
-    ['Attack', 'Big ⚔ button (auto-targets), or tap a monster', 'Left click a monster', 'A (auto-targets)'],
-    ['Skills', 'Skill buttons around ⚔ (hold to repeat)', 'Right click, or Q W E R', 'A X Y B (hold to repeat)'],
+    ['Attack', 'Big ⚔ button (auto-targets), or tap a monster', 'Left click a monster', 'A: at the right stick\'s aim, or the nearest monster'],
+    ['Skills', 'Skill buttons around ⚔ (hold to repeat)', 'Right click, or Q W E R', 'A X Y B, at the aim like A (hold to repeat)'],
     ['Dodge', '➠ button: roll the way you are steering', 'Space: roll toward the cursor', 'LB: roll the way you are steering'],
-    ['Pick up / talk', 'Tap the item, its label, or the context button', 'Click it', ''],
+    ['Pick up / talk', 'Tap the item, its label, or the context button', 'Click it', 'A with nothing to fight close by: items first, then chests and shrines, people, ways out'],
     ['Item labels', 'Menu: All, Magic and better, Rare and better, Off', 'Z cycles them', 'D-pad down cycles them'],
     ['Potions', 'Tap a potion slot (hold for details)', '1 health, 2 mana, 3 rejuvenation', 'LT health · hold LT and pull RT for mana · RT rejuvenation'],
     ['Town Portal', 'Portal button', 'T', 'RB'],

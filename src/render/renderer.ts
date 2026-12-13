@@ -62,6 +62,8 @@ export class Renderer {
   isUpgrade: (item: Item) => boolean = () => false;
   automap: 'off' | 'mini' | 'full' = 'mini';
   hoverId = -1;
+  /** Where a controller's right stick aims, and whether a monster is in its sights: drawn as a small reticle. */
+  aim: { x: number; y: number; locked: boolean } | null = null;
   /** The monster a Hunter's Quarry has marked, copied from the world each frame. */
   private quarryId = -1;
   /** Whether Vhorza's ember burns in the town forge. */
@@ -400,6 +402,8 @@ export class Renderer {
       this.critters.update(w, dt);
       this.critters.draw(ctx, cam, w);
     } else if (this.critters.count) this.critters.clear();
+
+    if (this.aim) this.drawAim(this.aim);
 
     // Screen-space overlays.
     this.drawLabels(w);
@@ -1880,6 +1884,34 @@ export class Renderer {
       ctx.arc(0, 0, rr * k, 0, Math.PI * 2);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  /** The controller's reticle: a ring on the ground with four ticks, red-gold when it has a monster in its sights. */
+  private drawAim(a: { x: number; y: number; locked: boolean }) {
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    const s = this.cam.toScreen(a.x, a.y);
+    const r = (a.locked ? 16 : 11) * z;
+    const pulse = 0.75 + 0.25 * Math.sin(this.time * 6);
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.scale(1, 0.5);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    for (let k = 0; k < 4; k++) {
+      const c = Math.cos((k * Math.PI) / 2);
+      const n = Math.sin((k * Math.PI) / 2);
+      ctx.moveTo(c * r * 0.55, n * r * 0.55);
+      ctx.lineTo(c * r * 1.45, n * r * 1.45);
+    }
+    // A dark edge under the line keeps it seen on bright ground and in the dark.
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 4.5 * z;
+    ctx.stroke();
+    ctx.strokeStyle = a.locked ? `rgba(255,128,80,${pulse})` : `rgba(255,236,190,${pulse})`;
+    ctx.lineWidth = 2 * z;
+    ctx.stroke();
     ctx.restore();
   }
 
