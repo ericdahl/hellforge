@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.69.0 | | Arriving in an area fades in from black instead of cutting (`Renderer.fadeIn`, 0.35 s) |
 | 0.68.0 | | Footsteps you can hear, with a sound for each kind of ground |
 | 0.67.0 | | The hero falls with a death cry of their own before the death screen comes up |
 | 0.66.0 | | Monsters go home and heal after you die, and none start by a level's entrance or waypoint |
