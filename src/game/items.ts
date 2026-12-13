@@ -559,7 +559,9 @@ export function affixFits(a: Affix, b: BaseItem): boolean {
 // ---------------------------------------------------------------- uniques & sets
 
 /** A power a unique carries: it changes how a skill works, not just a number. */
-export type PowerId = 'firewalk' | 'shatter' | 'second_wind' | 'momentum';
+export type PowerId =
+  | 'firewalk' | 'shatter' | 'second_wind' | 'momentum'
+  | 'maelstrom' | 'tribolt' | 'volley' | 'legion' | 'stoked' | 'brood';
 
 /** Each power's line on the tooltip. */
 export const POWERS: Record<PowerId, string> = {
@@ -567,6 +569,12 @@ export const POWERS: Record<PowerId, string> = {
   shatter: 'Chilled enemies you kill burst into ice',
   second_wind: 'Once a minute, a blow that would kill you leaves you at a quarter of your life',
   momentum: 'Every third melee blow you land in a row is a critical strike',
+  maelstrom: 'Whirlwind drags nearby enemies toward you',
+  tribolt: 'Fire Bolt throws three bolts',
+  volley: 'Multishot looses two more arrows',
+  legion: 'Raise Skeleton raises two at once, and you command two more',
+  stoked: 'Slag Burst keeps half your Heat',
+  brood: 'Congregation calls two more workers',
 };
 
 export interface UniqueDef {
@@ -584,7 +592,7 @@ export const UNIQUES: UniqueDef[] = [
   U('ember_fang', 'The Ember Fang', 'short_sword', 2, [m('edPct', 50, 80), m('fireMin', 2, 2), m('fireMax', 6, 6), m('ar', 30, 30), m('lifeSteal', 3, 3)]),
   U('gravedigger', "Gravedigger's Mattock", 'club', 3, [m('edPct', 60, 90), m('str', 5, 5), m('ias', 10, 10), m('life', 10, 10)]),
   U('whisperbough', 'Whisperbough', 'short_bow', 3, [m('edPct', 60, 80), m('dex', 5, 5), m('ias', 20, 20), m('frw', 10, 10), m('coldMin', 1, 1), m('coldMax', 4, 4)]),
-  U('spark_old_mage', 'Spark of the Old Mage', 'yew_wand', 3, [m('skills_arcanist', 1, 1), m('mana', 15, 15), m('fcr', 10, 10), m('lightRes', 15, 15)]),
+  U('spark_old_mage', 'Spark of the Old Mage', 'yew_wand', 3, [m('skills_arcanist', 1, 1), m('mana', 15, 15), m('fcr', 10, 10), m('lightRes', 15, 15)], 'tribolt'),
   U('pilgrims_cowl', "Pilgrim's Cowl", 'cap', 2, [m('defPct', 40, 60), m('life', 15, 15), m('allRes', 5, 5), m('mf', 15, 15)]),
   U('wanderers_band', "Wanderer's Band", 'ring', 4, [m('dex', 4, 4), m('str', 4, 4), m('mf', 10, 10), m('life', 10, 10)]),
   U('hollowmail', 'Hollowmail', 'leather_armor', 4, [m('defPct', 60, 80), m('vit', 6, 6), m('poisonRes', 25, 25), m('thorns', 4, 4)]),
@@ -594,11 +602,11 @@ export const UNIQUES: UniqueDef[] = [
   U('wyrmscale', 'Wyrmscale Ward', 'small_shield', 9, [m('block', 15, 15), m('allRes', 15, 15), m('defPct', 70, 90)]),
   U('coldheart', 'Coldheart Loop', 'ring', 10, [m('coldRes', 25, 25), m('mana', 20, 20), m('manaSteal', 4, 4), m('coldMin', 2, 2), m('coldMax', 6, 6)], 'shatter'),
   U('gloomshroud', 'Gloomshroud', 'studded_leather', 10, [m('defPct', 100, 120), m('frw', 10, 10), m('ias', 10, 10), m('dex', 10, 10), m('allRes', 10, 10)]),
-  U('marrowcall', 'Marrowcall', 'bone_wand', 11, [m('skills_necromancer', 2, 2), m('fcr', 20, 20), m('mana', 30, 30), m('poisonRes', 25, 25), m('life', 15, 15)]),
+  U('marrowcall', 'Marrowcall', 'bone_wand', 11, [m('skills_necromancer', 2, 2), m('fcr', 20, 20), m('mana', 30, 30), m('poisonRes', 25, 25), m('life', 15, 15)], 'legion'),
   U('cryptkeepers_shroud', "Cryptkeeper's Shroud", 'hard_leather', 7, [m('skills_necromancer', 1, 1), m('defPct', 60, 80), m('mana', 25, 25), m('poisonRes', 20, 20)]),
-  U('ironwrath', 'Ironwrath', 'war_axe', 12, [m('skills_reaver', 2, 2), m('edPct', 80, 110), m('ar', 60, 60), m('life', 20, 20)]),
+  U('ironwrath', 'Ironwrath', 'war_axe', 12, [m('skills_reaver', 2, 2), m('edPct', 80, 110), m('ar', 60, 60), m('life', 20, 20)], 'maelstrom'),
   U('stormcaller', 'Stormcaller', 'gnarled_staff', 12, [m('skills_arcanist', 2, 2), m('fcr', 20, 20), m('lightRes', 30, 30), m('mana', 40, 40)]),
-  U('vaels_requiem', "Vael's Requiem", 'long_bow', 13, [m('edPct', 100, 140), m('skills_hunter', 1, 1), m('ias', 20, 20), m('lightMin', 1, 1), m('lightMax', 25, 25)]),
+  U('vaels_requiem', "Vael's Requiem", 'long_bow', 13, [m('edPct', 100, 140), m('skills_hunter', 1, 1), m('ias', 20, 20), m('lightMin', 1, 1), m('lightMax', 25, 25)], 'volley'),
   U('butchers_oath', "Butcher's Oath", 'great_axe', 14, [m('edPct', 120, 160), m('crit', 15, 15), m('lifeSteal', 6, 6), m('str', 10, 10)]),
   U('plaguevine', 'Plaguevine Grips', 'chain_gloves', 14, [m('poisonDmg', 30, 30), m('poisonRes', 30, 30), m('dex', 8, 8), m('ias', 20, 20)]),
   U('eye_of_hellforge', 'Eye of the Hellforge', 'amulet', 14, [m('allSkills', 1, 1), m('allRes', 15, 15), m('life', 20, 20), m('mf', 20, 20)]),
@@ -622,7 +630,7 @@ export const UNIQUES: UniqueDef[] = [
   U('bell_of_the_deep', 'Bell of the Deep', 'bell_shield', 28, [m('defPct', 120, 150), m('block', 18, 18), m('dmgReduce', 6, 6), m('thorns', 20, 20), m('coldRes', 25, 25)]),
   U('hearthstriders', 'Hearthstriders', 'snow_treads', 26, [m('frw', 35, 35), m('coldRes', 35, 35), m('fireRes', 20, 20), m('lifeRegen', 3, 3), m('vit', 10, 10)]),
   U('first_strike', 'The First Strike', 'sledge', 3, [m('skills_forgewright', 1, 1), m('edPct', 60, 90), m('fireMin', 1, 1), m('fireMax', 5, 5), m('life', 12, 12)]),
-  U('bellowsmaw', 'Bellowsmaw', 'war_hammer', 11, [m('skills_forgewright', 2, 2), m('edPct', 90, 120), m('fireMin', 4, 4), m('fireMax', 14, 14), m('fireRes', 25, 25)]),
+  U('bellowsmaw', 'Bellowsmaw', 'war_hammer', 11, [m('skills_forgewright', 2, 2), m('edPct', 90, 120), m('fireMin', 4, 4), m('fireMax', 14, 14), m('fireRes', 25, 25)], 'stoked'),
   U('quenchers_mitts', "Quencher's Mitts", 'heavy_gloves', 9, [m('skills_forgewright', 1, 1), m('ias', 15, 15), m('fireRes', 30, 30), m('str', 8, 8)]),
   U('anvil_of_imhara', 'Anvil of Imhara', 'obsidian_maul', 24, [m('skills_forgewright', 2, 2), m('edPct', 130, 170), m('crit', 12, 12), m('str', 15, 15), m('allRes', 12, 12)]),
   // Gear that only a Hiveborn gets the best of: plates, a cowl, and things for the lower arms and the off hand.
@@ -631,7 +639,7 @@ export const UNIQUES: UniqueDef[] = [
   U('slayers_grips', 'Twin Grips of the Slayer', 'chain_gloves', 13, [m('offhandPct', 30, 30), m('ias', 15, 15), m('dex', 10, 10), m('ar', 50, 50)]),
   U('fine_feather', 'A Very Fine Feather', 'amulet', 10, [m('skills_hiveborn', 1, 1), m('crit', 10, 10), m('ar', 60, 60), m('frw', 10, 10)]),
   U('checkered_sash', 'The Checkered Sash', 'light_belt', 8, [m('clawPct', 25, 25), m('str', 8, 8), m('vit', 8, 8), m('allRes', 8, 8)]),
-  U('first_claw', 'Firstclaw', 'hand_axe', 4, [m('skills_hiveborn', 1, 1), m('edPct', 60, 90), m('ias', 15, 15), m('life', 12, 12)]),
+  U('first_claw', 'Firstclaw', 'hand_axe', 4, [m('skills_hiveborn', 1, 1), m('edPct', 60, 90), m('ias', 15, 15), m('life', 12, 12)], 'brood'),
   U('free_queens_fang', "The Free Queen's Fang", 'jambiya', 19, [m('skills_hiveborn', 2, 2), m('edPct', 110, 150), m('ias', 20, 20), m('poisonDmg', 30, 30), m('dex', 12, 12)]),
   U('skywatcher', 'Skywatcher', 'long_bow', 10, [m('skills_hiveborn', 2, 2), m('edPct', 80, 110), m('crit', 12, 12), m('ar', 60, 60)]),
   U('crown_of_ash', 'Crown of Ash', 'full_helm', 18, [m('defPct', 100, 130), m('allSkills', 1, 1), m('life', 30, 30), m('fireRes', 30, 30), m('lifeSteal', 4, 4)]),

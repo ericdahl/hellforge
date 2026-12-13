@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.83.0',
+    date: '2026-12-13',
+    notes: [
+      'Six more uniques have a power, each changing one class\'s skill: Ironwrath\'s Whirlwind drags nearby enemies toward you, Spark of the Old Mage makes Fire Bolt throw three bolts, Vael\'s Requiem adds two arrows to Multishot, Marrowcall raises two skeletons from one corpse and lets you command two more, Bellowsmaw makes Slag Burst keep half your Heat, and Firstclaw makes Congregation call two more workers.',
+    ],
+  },
+  {
     version: '0.82.0',
     date: '2026-12-13',
     notes: [

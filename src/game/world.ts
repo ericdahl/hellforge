@@ -82,6 +82,18 @@ export const SECOND_WIND_LIFE = 0.25;
 export const SECOND_WIND_CD = 60;
 /** Graspfist: this many blows landed in a row and the last one is a crit. */
 export const MOMENTUM_HITS = 3;
+/** Ironwrath: how far Whirlwind reaches for enemies as it starts, and how far it drags them. */
+export const MAELSTROM_RADIUS = 4;
+export const MAELSTROM_PULL = 1.5;
+/** Spark of the Old Mage: the angle between Fire Bolts and the share of damage each keeps. */
+export const TRIBOLT_SPREAD = 0.18;
+export const TRIBOLT_DAMAGE = 0.6;
+/** Extra arrows (Vael's Requiem), skeletons commanded (Marrowcall) and workers called (Firstclaw). */
+export const VOLLEY_EXTRA = 2;
+export const LEGION_EXTRA = 2;
+export const BROOD_EXTRA = 2;
+/** Bellowsmaw: the share of Heat Slag Burst leaves behind. */
+export const STOKED_KEEP = 0.5;
 
 /** A nemesis gets this much more life and damage when promoted, and holds at most NEMESIS_MAX_MODS modifiers. */
 export const NEMESIS_BOOST = 1.25;
@@ -2953,6 +2965,7 @@ export class World {
       const ang = Math.atan2(ty - p.y, tx - p.x);
       const d = Math.max(2, Math.min(pr.range!, Math.hypot(tx - p.x, ty - p.y)));
       p.action = { ...base, kind: 'whirl', dur: d / 7, hitAt: 0, x: p.x + Math.cos(ang) * d, y: p.y + Math.sin(ang) * d, tick: 0 };
+      if (this.powers.has('maelstrom')) this.maelstrom();
       return;
     }
     if (def.kind === 'attack' || def.kind === 'multishot' || def.kind === 'strafe' || def.kind === 'cone' || def.kind === 'quake' || def.kind === 'beam') {
@@ -3179,7 +3192,7 @@ export class World {
     if (act.kind === 'shoot') {
       if (def.kind === 'beam') return this.fireBeam(def, pr, ang);
       if (def.kind === 'multishot') {
-        const n = pr.count!;
+        const n = pr.count! + (this.powers.has('volley') ? VOLLEY_EXTRA : 0);
         const spread = Math.min(1.1, 0.12 * n);
         for (let i = 0; i < n; i++) this.fireArrow(def, pr, ang + (n === 1 ? 0 : -spread / 2 + (spread * i) / (n - 1)));
       } else {
@@ -3196,10 +3209,15 @@ export class World {
     switch (def.kind) {
       case 'projectile': {
         const kind = def.id === 'fire_bolt' ? 'firebolt' : def.id === 'ice_bolt' ? 'icebolt' : def.id === 'bone_lance' ? 'bonelance' : 'fireball';
-        this.spawnProjectile({
-          x: p.x, y: p.y, ang, speed: def.id === 'fireball' ? 9 : 11, ttl: 1.3, owner: 'player', dmg: spellDmg(), kind,
-          radius: 0.35, explode: pr.radius, chill: pr.chill, srcLevel: this.char.level, pierce: def.id === 'bone_lance',
-        });
+        // Spark of the Old Mage: Fire Bolt goes out as three, each a little weaker.
+        const tri = def.id === 'fire_bolt' && this.powers.has('tribolt');
+        for (const off of tri ? [-TRIBOLT_SPREAD, 0, TRIBOLT_SPREAD] : [0]) {
+          const dmg = spellDmg();
+          this.spawnProjectile({
+            x: p.x, y: p.y, ang: ang + off, speed: def.id === 'fireball' ? 9 : 11, ttl: 1.3, owner: 'player', dmg: tri ? scaleDamage(dmg, TRIBOLT_DAMAGE) : dmg, kind,
+            radius: 0.35, explode: pr.radius, chill: pr.chill, srcLevel: this.char.level, pierce: def.id === 'bone_lance',
+          });
+        }
         this.sound(el === 'cold' ? 'cold' : el === 'phys' ? 'swing' : 'fire');
         break;
       }
@@ -3266,8 +3284,10 @@ export class World {
           // Workers come up out of the ground around the hero. A new call sends the last ones home.
           for (const o of this.minions) if (o.ally === 'worker') this.scrapConstruct(o);
           this.minions = this.minions.filter((mi) => !mi.dead);
-          for (let i = 0; i < pr.count!; i++) {
-            const a2 = ang + ((i + 0.5) / pr.count!) * TAU;
+          // Firstclaw: two more answer the call.
+          const n = pr.count! + (this.powers.has('brood') ? BROOD_EXTRA : 0);
+          for (let i = 0; i < n; i++) {
+            const a2 = ang + ((i + 0.5) / n) * TAU;
             const s = nearestFloor(this.area.level, { x: p.x + Math.cos(a2) * 1.4, y: p.y + Math.sin(a2) * 1.4 });
             const mi = this.raiseMinion('worker', s.x + 0.5, s.y + 0.5, pr);
             mi.ttl = pr.duration;
@@ -3283,10 +3303,16 @@ export class World {
           const c = this.findCorpse(act.x, act.y, 2.5) ?? this.findCorpse(p.x, p.y, 10);
           if (!c) break;
           c.used = true;
-          const skels = this.minions.filter((mi) => mi.ally === 'skeleton' && !mi.dead);
-          // At the cap, the oldest skeleton crumbles to make room.
-          if (skels.length >= pr.count!) skels[0].dead = true;
-          this.raiseMinion('skeleton', c.x, c.y, pr);
+          // Marrowcall: two rise from one corpse, and the hero commands two more.
+          const legion = this.powers.has('legion');
+          const cap = pr.count! + (legion ? LEGION_EXTRA : 0);
+          for (let i = 0; i < (legion ? 2 : 1); i++) {
+            const skels = this.minions.filter((mi) => mi.ally === 'skeleton' && !mi.dead);
+            // At the cap, the oldest skeleton crumbles to make room.
+            if (skels.length >= cap) skels[0].dead = true;
+            const s = i ? nearestFloor(this.area.level, { x: c.x + 0.7, y: c.y }) : null;
+            this.raiseMinion('skeleton', s ? s.x + 0.5 : c.x, s ? s.y + 0.5 : c.y, pr);
+          }
         }
         this.minions = this.minions.filter((mi) => !mi.dead);
         this.sound('fire');
@@ -3335,7 +3361,8 @@ export class World {
             burnDps: ((pr.min! + pr.max!) / 2) * syn * 0.3, srcLevel: this.char.level, fired: true, quiet: true,
           });
         }
-        p.heat = 0;
+        // Bellowsmaw: the vent lets out only half the fire.
+        p.heat = this.powers.has('stoked') ? p.heat * STOKED_KEEP : 0;
         p.heatT = 0;
         p.overheat = false;
         if (p.buffs.white_heat) {
@@ -3590,6 +3617,23 @@ export class World {
       this.sound('miss');
     }
     return hit;
+  }
+
+  /** Ironwrath: as Whirlwind starts, everything close that is not a boss is dragged about 1.5 tiles toward the hero. */
+  private maelstrom() {
+    const p = this.player;
+    this.fx({ kind: 'shout', x: p.x, y: p.y, dur: 0.4, r: MAELSTROM_RADIUS, color: '#c8b8a0' });
+    for (const m of this.monstersNear(p.x, p.y, MAELSTROM_RADIUS)) {
+      if (m.rarity === 'boss' || m.def.ai === 'totem') continue;
+      const dx = p.x - m.x;
+      const dy = p.y - m.y;
+      const len = Math.hypot(dx, dy);
+      const pull = Math.min(MAELSTROM_PULL, len - 0.8);
+      if (pull <= 0) continue;
+      // A knock slows by a factor of 50 a second, so it carries v / ln 50 tiles.
+      const v = pull * Math.log(50);
+      m.knock = { x: (dx / len) * v, y: (dy / len) * v };
+    }
   }
 
   monstersNear(x: number, y: number, r: number): Monster[] {
@@ -5559,7 +5603,8 @@ export class World {
   skeletonCount(): { alive: number; max: number } | null {
     const lvl = skillLevel(this.char, 'raise_skeleton');
     if (!lvl) return null;
-    return { alive: this.minions.filter((mi) => mi.ally === 'skeleton' && !mi.dead).length, max: SKILL_BY_ID.raise_skeleton.params(lvl).count! };
+    const max = SKILL_BY_ID.raise_skeleton.params(lvl).count! + (this.powers.has('legion') ? LEGION_EXTRA : 0);
+    return { alive: this.minions.filter((mi) => mi.ally === 'skeleton' && !mi.dead).length, max };
   }
 
   /** Living constructs of the kind a skill builds against its cap, or null if the skill is not learned or builds nothing. */
