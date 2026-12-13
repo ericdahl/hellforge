@@ -2836,6 +2836,9 @@ export class Renderer {
     if (pp) mark(pp.x, pp.y, '#6aa8ff', 3);
     if (full) for (const m of w.area.monsters) if (!m.dead && !m.dummy && Math.hypot(m.x - p.x, m.y - p.y) < w.sight + 1) mark(m.x, m.y, '#ff4030', 2);
     for (const m of w.stragglers()) mark(m.x, m.y, '#ffb030', 3);
+    // The monster that killed the hero, waiting for them.
+    const nem = w.nemesisHere();
+    if (nem) mark(nem.x, nem.y, '#ff3a2a', 4);
     // Braziers found so far: lit ones glow, and the last few dark beacons of the quest are shown wherever they are.
     const dark = w.unlitBeacons();
     for (const o of w.area.objects) {

@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.81.0',
+    date: '2026-12-13',
+    notes: [
+      'The monster that kills you is promoted: it gets a name, a new power and more life and damage, and announces that it has tasted blood. It waits in that area, marked in red on the map, until you come back.',
+      'Killing your nemesis pays back the gold that death cost you, with a cry of Vengeance. Die to it again and it gains another power, up to four. Die to something else and the old one goes back to being an ordinary monster.',
+      'Your nemesis keeps the wounds you gave it, so every attempt counts. Bosses and anything in a boss\'s hall never become one, and hardcore heroes don\'t come back to face theirs.',
+      'Long messages across the screen now wrap on a phone instead of running off the edges.',
+    ],
+  },
+  {
     version: '0.80.0',
     date: '2026-12-13',
     notes: [

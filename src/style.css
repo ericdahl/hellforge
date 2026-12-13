@@ -489,7 +489,8 @@ button {
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
-  white-space: nowrap;
+  width: max-content;
+  max-width: 94vw;
   text-shadow: 0 2px 6px #000, 0 0 22px currentColor;
   animation: announce 2.4s ease-out forwards;
 }
