@@ -120,3 +120,42 @@ test('a controller walks, fights, drinks and opens the menu', async ({ page }, i
   await expect(page.locator('.sbtn.s0 .key')).toHaveText('Q');
   expect(errors).toEqual([]);
 });
+
+test('A picks up what lies in reach, and the right stick aims', async ({ page }, info) => {
+  const errors = await start(page, 'reaver', 3);
+  // Drop the sword at the hero's feet, step away, and pick it up again with A.
+  const uid = await world<number>(page, "(() => { const it = w.char.equipment.weapon; w.unequip('weapon'); w.dropFromInventory(it.uid); w.player.x += 1.2; return it.uid; })()");
+  expect(await world(page, 'w.area.ground.length')).toBe(1);
+  await press(page, B.Y);
+  await expect(page.locator('.ctxbtn')).toBeVisible();
+  await expect(page.locator('.ctxbtn')).toContainText(/sword|blade|axe|falchion|mace|club/i);
+  await page.screenshot({ path: `test-results/${info.project.name}-gamepad-pickup.png` });
+  await press(page, B.A);
+  await expect.poll(() => world(page, `w.char.inventory.some((e) => e.item.uid === ${uid})`)).toBe(true);
+  expect(await world(page, 'w.area.ground.length')).toBe(0);
+
+  // Out in the fields, the right stick puts a reticle on a monster to the right of the hero, and A strikes that one.
+  await world(page, "w.enterArea('cinder_fields', 'start')");
+  await frames(page, 10);
+  await world(page, `(() => {
+    const ms = w.area.monsters.filter((x) => !x.dead && !x.sub);
+    const m = ms[0];
+    // Everything else far away, so nothing else is nearer to strike.
+    for (const o of ms.slice(1)) o.x = o.y = -100;
+    // Right on screen is +x and -y in the world.
+    w.player.x = m.x - 2.5;
+    w.player.y = m.y + 2.5;
+    w.player.invuln = 5;
+    m.calm = false;
+    m.maxLife = m.life = 100000;
+    g.__m = m;
+  })()`);
+  await stick(page, 1, 0, 'right');
+  await expect.poll(() => world(page, 'g.renderer.aim && g.renderer.aim.locked')).toBe(true);
+  await page.screenshot({ path: `test-results/${info.project.name}-gamepad-aim.png` });
+  await press(page, B.A);
+  await expect.poll(() => world(page, 'g.__m.life < g.__m.maxLife'), { timeout: 5000 }).toBe(true);
+  await stick(page, 0, 0, 'right');
+  await expect.poll(() => world(page, 'g.renderer.aim')).toBe(null);
+  expect(errors).toEqual([]);
+});

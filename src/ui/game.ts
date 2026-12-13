@@ -11,7 +11,7 @@ import { Audio, placeSound } from './audio';
 import { h, isTouch } from './dom';
 import { forgeKey, resetForgeUi } from './forge';
 import { BUZZ, Haptics } from './haptics';
-import { GamepadInput, padMoveTarget, PAD, screenDirToWorld } from './gamepad';
+import { aimOffset, GamepadInput, PAD, PAD_REACH, padMoveTarget, padPick, screenDirToWorld } from './gamepad';
 import { isUpgrade } from './compare';
 import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
 import { resetSkillUi } from './skilltree';
@@ -23,6 +23,12 @@ const TOUCH_JOY_ZONE = 0.42;
 /** The pad buttons for hotbar slots 1 to 4, and what each is called on the hotbar. */
 const PAD_SLOTS = [PAD.A, PAD.X, PAD.Y, PAD.B];
 const PAD_SLOT_GLYPHS = ['A', 'X', 'Y', 'B'];
+/** Seconds the aim stays put after the right stick is let go, so a flick then a press still lands where it pointed. */
+const AIM_LINGER = 0.6;
+/** A monster this near the line the right stick points along, in tiles past its own size, can be the one aimed at. */
+const AIM_SNAP = 0.8;
+/** With a monster this near, in tiles, A fights rather than reaching for something to pick up. */
+const PAD_FIGHT = 4;
 
 /** How many messages the Message Log keeps. */
 const LOG_LINES = 40;
@@ -111,6 +117,10 @@ export class Game implements PanelHost {
   private padCombo = false;
   /** The left stick's walk: whether it is steering, the way it last pointed, and when to look for a path again. */
   private padWalk = { on: false, x: 0, y: 0, t: 0 };
+  /** Where the right stick aims, from the hero, and how many seconds it stays there once the stick is let go. */
+  private padAim: { x: number; y: number; t: number } | null = null;
+  /** Whether A, still held, was pressed to pick something up: it does not go on to swing at the air. */
+  private padReached = false;
 
   constructor(root: HTMLElement, char: Character, onExit: () => void, seed?: number, intro = false) {
     this.root = root;
@@ -824,13 +834,13 @@ export class Game implements PanelHost {
       H.objective.classList.toggle('hidden', !goal);
       H.root.classList.toggle('has-objective', !!goal);
     }
-    // Context button: nearest interactable.
-    const near = w.interactablesNear(p.x, p.y, 2.6)[0];
+    // Context button: nearest interactable, or with a controller in hand, what A would reach for.
+    const near = this.padMode ? this.padTarget() : w.interactablesNear(p.x, p.y, 2.6)[0]?.target;
     if (near && !p.dead) {
-      const label = w.interactLabel(near.target);
+      const label = w.interactLabel(near);
       this.setText('ctx', H.ctx, label);
       H.ctx.classList.remove('hidden');
-      (H.ctx as unknown as { _t: Interactable })._t = near.target;
+      (H.ctx as unknown as { _t: Interactable })._t = near;
     } else H.ctx.classList.add('hidden');
   }
 
@@ -1238,6 +1248,7 @@ export class Game implements PanelHost {
   private updatePad(dt: number) {
     const g = this.pad;
     const was = g.connected;
+    this.renderer.aim = null;
     if (!g.poll()) {
       if (was && this.padSeen) {
         this.toast('Controller disconnected');
@@ -1297,16 +1308,23 @@ export class Game implements PanelHost {
     }
     if (g.released[PAD.LT] && !this.padCombo) w.usePotion('hp');
 
+    // The right stick aims; the aim stays a moment after it is let go.
+    if (g.right) this.padAim = { ...aimOffset(g.right), t: AIM_LINGER };
+    else if (this.padAim && (this.padAim.t -= dt) <= 0) this.padAim = null;
+    const aim = this.aimPoint();
+    this.renderer.aim = aim && { x: aim.x, y: aim.y, locked: aim.id !== undefined };
+
     const move = g.left ? screenDirToWorld(g.left.x, g.left.y) : null;
-    if (g.pressed[PAD.LB]) w.cmdDodge(move);
+    if (g.pressed[PAD.LB]) w.cmdDodge(move ?? (this.padAim && { x: this.padAim.x, y: this.padAim.y }));
 
     // A skill button fires once when pressed, and again whenever the hero is free while it is held, as holding a
     // skill button on a phone does.
     let skilled = false;
+    if (!g.down[PAD.A]) this.padReached = false;
     PAD_SLOTS.forEach((b, slot) => {
       if (skilled) return;
-      const free = !p.action && (!p.intent || p.intent.kind === 'move');
-      if (g.pressed[b] || (g.down[b] && free)) skilled = this.padSkill(slot);
+      const free = !p.action && (!p.intent || p.intent.kind === 'move') && !(slot === 0 && this.padReached);
+      if (g.pressed[b] || (g.down[b] && free)) skilled = this.padSkill(slot, !g.pressed[b]);
     });
 
     if (!move) {
@@ -1343,12 +1361,60 @@ export class Game implements PanelHost {
     if (this.world.player.intent?.kind === 'move') this.world.stop();
   }
 
-  /** Uses the skill in a hotbar slot at the best target nearby, as the skill buttons on a phone do. */
-  private padSkill(slot: number): boolean {
+  /**
+   * The point the right stick aims at, or the monster it is aimed at: one close to the line it points along, short of
+   * the aim point or a little past it, the closest to the line first and then the closest to the point.
+   */
+  private aimPoint(): { x: number; y: number; id?: number } | null {
+    const a = this.padAim;
+    if (!a) return null;
     const w = this.world;
+    const p = w.player;
+    const r = Math.hypot(a.x, a.y);
+    const dx = a.x / r;
+    const dy = a.y / r;
+    let best: Monster | null = null;
+    let bs = Infinity;
+    for (const m of w.area.monsters) {
+      if (m.dead || m.sub || m.calm) continue;
+      const along = (m.x - p.x) * dx + (m.y - p.y) * dy;
+      const off = Math.abs((m.x - p.x) * dy - (m.y - p.y) * dx) - m.def.radius;
+      if (along <= 0 || along > r + 1 || off > AIM_SNAP) continue;
+      const score = Math.max(0, off) * 2 + Math.abs(along - r) * 0.25;
+      if (score < bs) (bs = score), (best = m);
+    }
+    return best ? { x: best.x, y: best.y, id: best.id } : { x: p.x + a.x, y: p.y + a.y };
+  }
+
+  /** What A would pick up, open or talk to now: nothing while a fight is close, so A fights instead. */
+  private padTarget(): Interactable | null {
+    const w = this.world;
+    const p = w.player;
+    if (p.dead || (w.skillsAllowedAt(p.x, p.y) && w.autoTarget(PAD_FIGHT))) return null;
+    return padPick(w.interactablesNear(p.x, p.y, PAD_REACH));
+  }
+
+  /**
+   * Uses the skill in a hotbar slot: at the aim point while the right stick aims, otherwise at the best target nearby
+   * as the skill buttons on a phone do. A first reaches for something in reach, when nothing is being aimed at; held
+   * down, it only fights, so holding it by a doorway never walks out.
+   */
+  private padSkill(slot: number, repeat: boolean): boolean {
+    const w = this.world;
+    const aim = this.aimPoint();
+    if (slot === 0 && !aim && !repeat) {
+      const t = this.padTarget();
+      if (t) {
+        w.cmdInteract(t);
+        this.padReached = true;
+        return true;
+      }
+    }
     const s = w.char.hotbar[slot] ?? (slot === 0 ? 'attack' : null);
     if (!s) return false;
-    w.cmdAutoSkill(s);
+    if (!aim) w.cmdAutoSkill(s);
+    else if (w.skillsAllowedAt(aim.x, aim.y)) w.cmdSkill(s, aim.x, aim.y, aim.id);
+    else return false;
     return true;
   }
 

@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.90.0',
+    date: '2026-12-13',
+    notes: [
+      'With a controller, A picks up or uses what lies within reach when nothing is fighting nearby: items first, then chests and shrines, people, and exits last. The button on screen shows what it will pick.',
+      'The right stick aims your skills. A reticle shows where they will go, and it locks onto a monster near the line.',
+    ],
+  },
+  {
     version: '0.89.0',
     date: '2026-12-13',
     notes: [
