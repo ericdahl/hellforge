@@ -396,6 +396,7 @@ export interface Buffs {
   frw?: number;
   edPct?: number;
   ar?: number;
+  lifeSteal?: number;
 }
 
 export interface Stats {
@@ -573,7 +574,7 @@ export function computeStats(c: Character, buffs: Buffs = {}): Stats {
     isBow,
     res: { fire: r('fireRes'), cold: r('coldRes'), light: r('lightRes'), poison: r('poisonRes') },
     block: Math.min(75, block),
-    lifeSteal: g('lifeSteal'),
+    lifeSteal: g('lifeSteal') + (buffs.lifeSteal ?? 0),
     manaSteal: g('manaSteal'),
     mf: g('mf'),
     gf: g('gf'),

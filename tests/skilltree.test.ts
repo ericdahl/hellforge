@@ -21,7 +21,8 @@ describe('skill trees', () => {
     for (const c of IDS) {
       const t = skillTree(c);
       expect(t.levels).toEqual([1, 6, 12, 18, 24]);
-      expect(t.cols).toBeLessThanOrEqual(4);
+      // Five columns still fit a phone held upright: e2e/skilltree.spec.ts checks every class's tree on screen.
+      expect(t.cols).toBeLessThanOrEqual(5);
       expect(t.branches.reduce((n, b) => n + b.span, 0)).toBe(t.cols);
       for (const n of t.nodes) {
         expect(t.levels[n.row]).toBe(n.skill.reqLevel);

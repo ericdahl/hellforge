@@ -71,6 +71,9 @@ export const BOSS_HOARD_DELAY = 1;
 export const DUMMY_RANGE = 6;
 export const DUMMY_WINDOW = 5;
 export const DUMMY_FADE = 4;
+/** Cleave: how far either side of the swing (radians) it reaches. */
+export const CLEAVE_ARC = 1.2;
+
 /** Cinderstep's burning ground: how long it burns and how wide. */
 export const FIREWALK_TIME = 3;
 export const FIREWALK_RADIUS = 1.2;
@@ -912,8 +915,14 @@ export class World {
     if (p.white_heat) add('ias', p.white_heat.p.pct!);
     if (p.hold_the_line) add('defPct', p.hold_the_line.p.pct!), add('edPct', p.hold_the_line.p.pct2!);
     if (p.hymn) add('ias', p.hymn.p.pct2!);
+    if (p.blood_rage) add('edPct', p.blood_rage.p.pct!), add('lifeSteal', p.blood_rage.p.pct2!);
     // A spree quickens the feet: each rank is worth a little more speed.
-    if (this.streak.tier >= 0) add('frw', 5 * (this.streak.tier + 1));
+    if (this.streak.tier >= 0) {
+      add('frw', 5 * (this.streak.tier + 1));
+      // Bloodlust: and the arm.
+      const bl = skillLevel(this.char, 'bloodlust');
+      if (bl) add('ias', SKILL_BY_ID.bloodlust.params(bl).pct2!);
+    }
     const fr = this.player.frenzy;
     if (fr.stacks > 0) {
       const lvl = skillLevel(this.char, 'frenzy');
@@ -3144,13 +3153,19 @@ export class World {
     const pr = def.params(lvl);
     const ang = Math.atan2(act.y - p.y, act.x - p.x);
     if (act.kind === 'melee' && def.kind === 'cone') {
-      // Shockwave: everything in an arc in front of the hammer.
+      // Shockwave: everything in an arc in front of the hammer. Cleave: everything in the arc of the swing.
+      const cleave = def.id === 'cleave';
       const wpr = this.withSynergy(def, pr);
       const reach = pr.range!;
       let landed = false;
       for (const m of this.monstersNear(p.x, p.y, reach)) {
-        if (Math.abs(angleDiff(Math.atan2(m.y - p.y, m.x - p.x), ang)) > 0.7 || !lineOfSight(this.area.level, p, m)) continue;
-        landed = this.playerWeaponHit(m, def, wpr, { knock: 1.3 }) || landed;
+        if (Math.abs(angleDiff(Math.atan2(m.y - p.y, m.x - p.x), ang)) > (cleave ? CLEAVE_ARC : 0.7) || !lineOfSight(this.area.level, p, m)) continue;
+        landed = this.playerWeaponHit(m, def, wpr, { knock: cleave ? 0 : 1.3 }) || landed;
+      }
+      if (cleave) {
+        this.fx({ kind: 'wave', x: p.x, y: p.y, dur: 0.3, r: reach, ang, color: '#d8e0ec' });
+        this.sound('swing');
+        return;
       }
       this.fx({ kind: 'wave', x: p.x, y: p.y, dur: 0.45, r: reach, ang });
       this.emit({ type: 'shake', amount: 4 });
@@ -3383,6 +3398,17 @@ export class World {
         break;
       }
       case 'nova': {
+        if (def.id === 'howl') {
+          // Howl: the weak turn and run. Bosses, uniques and wardens hold their ground; nothing is hurt.
+          this.fx({ kind: 'shout', x: p.x, y: p.y, dur: 0.6, r: pr.radius, color: '#c8b8a0' });
+          this.sound('roar');
+          for (const m of this.monstersNear(p.x, p.y, pr.radius!)) {
+            if (m.rarity === 'boss' || m.rarity === 'unique' || m.warden || m.superId) continue;
+            m.fleeT = pr.duration!;
+            m.alert = true;
+          }
+          break;
+        }
         this.fx({ kind: el === 'cold' ? 'nova' : 'shout', x: p.x, y: p.y, dur: 0.45, r: pr.radius, color: el === 'cold' ? '#a8e8ff' : el === 'poison' ? '#8ad040' : '#f0d070' });
         this.sound(el === 'cold' ? 'nova' : 'roar');
         for (const m of this.monstersNear(p.x, p.y, pr.radius!)) {
@@ -3424,9 +3450,9 @@ export class World {
       }
       case 'buff': {
         p.buffs[def.id] = { t: pr.duration!, p: pr };
-        const col = def.id === 'frost_shell' ? '#bfefff' : def.id === 'bone_ward' ? '#e8dcc0' : def.id === 'white_heat' ? '#ffd8a0' : def.id === 'hold_the_line' ? '#c8a878' : '#ffe080';
-        this.fx({ kind: def.id === 'battle_shout' ? 'shout' : 'nova', x: p.x, y: p.y, dur: 0.6, r: 1.6, color: col });
-        this.sound(def.id === 'battle_shout' || def.id === 'hold_the_line' ? 'roar' : def.id === 'bone_ward' ? 'swing' : def.id === 'white_heat' ? 'fire' : def.id === 'hymn' || def.id === 'ward_of_faith' ? 'shrine' : 'cold');
+        const col = def.id === 'frost_shell' ? '#bfefff' : def.id === 'bone_ward' ? '#e8dcc0' : def.id === 'white_heat' ? '#ffd8a0' : def.id === 'hold_the_line' ? '#c8a878' : def.id === 'blood_rage' ? '#ff3a2a' : '#ffe080';
+        this.fx({ kind: def.id === 'battle_shout' || def.id === 'blood_rage' ? 'shout' : 'nova', x: p.x, y: p.y, dur: 0.6, r: 1.6, color: col });
+        this.sound(def.id === 'battle_shout' || def.id === 'hold_the_line' || def.id === 'blood_rage' ? 'roar' : def.id === 'bone_ward' ? 'swing' : def.id === 'white_heat' ? 'fire' : def.id === 'hymn' || def.id === 'ward_of_faith' ? 'shrine' : 'cold');
         if (def.id === 'white_heat') {
           p.heat = HEAT_MAX;
           p.overheat = false;
@@ -3842,6 +3868,9 @@ export class World {
     if (gained) this.levelUp();
     const p = this.player;
     p.life = Math.min(this.stats.maxLife, p.life + this.stats.lifeOnKill);
+    // Bloodlust: every kill feeds the Reaver.
+    const bl = skillLevel(this.char, 'bloodlust');
+    if (bl && !p.dead) p.life = Math.min(this.stats.maxLife, p.life + (this.stats.maxLife * SKILL_BY_ID.bloodlust.params(bl).pct!) / 100);
     p.mana = Math.min(this.stats.maxMana, p.mana + this.stats.manaOnKill);
     const tier: DropTier = m.rarity === 'boss' ? 'boss' : m.rarity === 'unique' ? 'unique' : m.rarity === 'champion' ? 'champion' : 'normal';
     if (!m.summoned) this.spawnDrops(m.x, m.y, m.level, tier);
@@ -4046,6 +4075,9 @@ export class World {
     const res: Resists = { phys: 0, fire: st.res.fire, cold: st.res.cold, light: st.res.light, poison: st.res.poison };
     const dd = { ...d, phys: d.phys > 0 ? reducePhysical(d.phys, st.dmgReduce) * (1 - st.physReduce / 100) : 0 };
     let { total, poison } = applyResists(dd, res);
+    // Blood Rage: the red mist leaves the Reaver open.
+    const rage = p.buffs.blood_rage;
+    if (rage) total *= 1 + rage.p.pct3! / 100;
     const wardId = p.buffs.bone_ward ? 'bone_ward' : 'ward_of_faith';
     const ward = p.buffs[wardId];
     if (ward && total > 0) {

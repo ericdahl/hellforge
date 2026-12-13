@@ -11,7 +11,7 @@ import { Critters } from './critters';
 import { Weather } from './weather';
 import { treeSprite, wallBlock, WALL_H, TREE_W, TREE_H } from './sprites';
 import { BLOCKING, Ground } from './ground';
-import { bake, drawBaked, drawHumanoid, drawTinted, drawWithTints, shade, type Baked, type HumanoidLook, type Pose, type Tint } from './figures';
+import { bake, drawBaked, drawHumanoid, drawTinted, drawWithTints, rgbOf, shade, type Baked, type HumanoidLook, type Pose, type Tint } from './figures';
 import { drawMonsterShape } from './creatures';
 import { heroLook, npcLook } from './looks';
 
@@ -597,10 +597,10 @@ export class Renderer {
       ctx.stroke();
       ctx.restore();
     }
-    if (p.frenzy.stacks > 0 || p.buffs.battle_shout) {
+    if (p.frenzy.stacks > 0 || p.buffs.battle_shout || p.buffs.blood_rage) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = p.frenzy.stacks > 0 ? 'rgba(200,40,20,0.25)' : 'rgba(255,220,120,0.18)';
+      ctx.fillStyle = p.buffs.blood_rage ? 'rgba(230,20,10,0.32)' : p.frenzy.stacks > 0 ? 'rgba(200,40,20,0.25)' : 'rgba(255,220,120,0.18)';
       ctx.beginPath();
       ctx.ellipse(s.x, s.y, 22 * z, 11 * z, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -2590,7 +2590,7 @@ export class Renderer {
           const kk = Math.max(0, k - i * 0.12);
           if (kk <= 0) continue;
           const r = (f.r ?? 4) * unitX * 1.25 * kk;
-          ctx.strokeStyle = `rgba(232,208,150,${(0.85 - i * 0.2) * (1 - k)})`;
+          ctx.strokeStyle = `rgba(${f.color ? rgbOf(f.color).join(',') : '232,208,150'},${(0.85 - i * 0.2) * (1 - k)})`;
           ctx.lineWidth = (7 - i * 2) * z * (1 - k) + 1;
           ctx.beginPath();
           ctx.ellipse(s.x, s.y, r, r * 0.5, 0, sa - 0.75, sa + 0.75);
