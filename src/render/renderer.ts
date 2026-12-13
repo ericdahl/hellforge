@@ -75,6 +75,8 @@ export class Renderer {
   /** Crows, rats, fireflies and moths: decoration that follows the Weather effects setting. */
   readonly critters = new Critters();
   private flashFx = { color: '#fff', a: 0 };
+  /** The braziers of a hall whose boss has just fallen burn this many times as wide. */
+  private hallFlare: { rect: { x: number; y: number; w: number; h: number }; f: number } | null = null;
   /** How black the picture still is after arriving in an area (1 = black, 0 = clear). */
   private fade = 0;
   private fadeDur = 0.35;
@@ -159,6 +161,10 @@ export class Renderer {
   render(w: World, dt: number) {
     this.quarryId = w.quarryId;
     this.time += dt;
+    // A boss has just fallen in its hall: the braziers there burn twice as wide for two seconds, then settle.
+    const hallAr = w.area.arena;
+    const since = hallAr && !hallAr.sealed && hallAr.openedAt > 0 ? w.time - hallAr.openedAt : Infinity;
+    this.hallFlare = since < 2.6 && hallAr ? { rect: hallAr.rect, f: since < 2 ? 2 : 2 - (since - 2) / 0.6 } : null;
     this.ember = hasEmber(w.char);
     const ctx = this.ctx;
     const cam = this.cam;
@@ -307,7 +313,7 @@ export class Renderer {
       });
       if (o.kind === 'shrine' && !o.used) lights.push({ x: o.x, y: o.y, r: 2.5, a: 0.5 });
       if (o.trophy && !o.used) lights.push({ x: o.x, y: o.y, r: 3.5, a: 0.8 });
-      if (o.kind === 'brazier' && o.used) lights.push({ x: o.x, y: o.y, r: BRAZIER_RADIUS + 1.5, a: 0.9 });
+      if (o.kind === 'brazier' && o.used) lights.push({ x: o.x, y: o.y, r: (BRAZIER_RADIUS + 1.5) * this.flareAt(o.x, o.y), a: 0.9 });
     }
 
     // Ground items (below creatures).
@@ -1173,6 +1179,13 @@ export class Renderer {
     ctx.fill();
   }
 
+  /** How many times as wide a brazier at (x, y) burns: more than 1 in a hall whose boss has just fallen. */
+  private flareAt(x: number, y: number) {
+    const h = this.hallFlare;
+    if (!h) return 1;
+    return x >= h.rect.x && y >= h.rect.y && x < h.rect.x + h.rect.w && y < h.rect.y + h.rect.h ? h.f : 1;
+  }
+
   private drawProp(pr: Prop, lights: Light[]) {
     const ctx = this.ctx;
     const z = this.cam.zoom;
@@ -1209,7 +1222,7 @@ export class Renderer {
         ctx.ellipse(s.x, s.y - 22 * z, 10 * z, 4 * z, 0, 0, Math.PI);
         ctx.fill();
         flame(s.x, s.y - 26 * z, 9 * z);
-        lights.push({ x: pr.x + 0.5, y: pr.y + 0.5, r: 5, a: 0.85 });
+        lights.push({ x: pr.x + 0.5, y: pr.y + 0.5, r: 5 * this.flareAt(pr.x, pr.y), a: 0.85 });
         break;
       case 'well':
         ctx.fillStyle = '#7a6444';
@@ -2129,6 +2142,18 @@ export class Renderer {
           ctx.fillStyle = 'rgba(150,220,255,0.15)';
           ctx.fill();
         }
+        break;
+      }
+      case 'bosswave': {
+        // A fallen boss's shockwave: one bright ring racing out to its reach, fading as it goes.
+        const r = (f.r ?? 8) * unitX * 1.4 * k;
+        ctx.strokeStyle = f.color ?? '#ffe8b0';
+        ctx.globalAlpha = 0.9 * (1 - k * k);
+        ctx.lineWidth = (10 * (1 - k) + 2) * z;
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y, r, r * 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        lights.push({ x: f.x, y: f.y, r: (f.r ?? 8) * k + 1, a: 0.6 * (1 - k) });
         break;
       }
       case 'explosion': {

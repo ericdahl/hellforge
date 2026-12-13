@@ -97,6 +97,8 @@ test('a boss hall is sealed by a veil, the fight starts on walking in, and the b
   expect(h.dead).toBe(true);
   expect(h.sealed).toBe(false);
   await expect(page.locator('.bossbar')).toBeHidden({ timeout: 10000 });
+  // The hoard arrives as the boss's shockwave fades.
+  await expect.poll(() => page.evaluate(() => (window as any).game.world.area.objects.some((x: any) => x.trophy)), { timeout: 10000 }).toBe(true);
   // The hero gathers gold heaps within a stride, so count gold picked up as well as gold on the ground.
   const loot = () => page.evaluate(() => {
     const w = (window as any).game.world;
@@ -295,5 +297,61 @@ test('a boss hall plays the boss mood while the bar is up, and the area mood aft
   });
   await expect(page.locator('.bossbar')).toBeHidden({ timeout: 10000 });
   await expect.poll(theme).toBe('chapel');
+  expect(errors).toEqual([]);
+});
+
+// A boss's death is a moment: a freeze, a slow fall, a ring that sweeps the hall, and the hoard as it fades.
+test('a boss falls slowly and its shockwave clears the hall', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/?autostart&seed=3&class=arcanist');
+  await page.waitForFunction(() => !!(window as any).game);
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.char.level = 20;
+    w.refreshStats();
+    w.enterArea('sunken_chapel', 'start');
+    w.enterHall();
+    w.player.invuln = 999;
+    w.area.explored.fill(1);
+  });
+  await expect(page.locator('.announce')).toHaveCount(0, { timeout: 15000 });
+  const minions = await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const ar = w.area.arena;
+    const boss = w.area.monsters.find((m: any) => m.id === ar.bossId);
+    // Two of the boss's flock still stand in the hall.
+    const rest = w.area.monsters.filter((m: any) => !m.dead && m !== boss).slice(0, 2);
+    rest.forEach((m: any, i: number) => {
+      m.x = boss.x + (i ? -2.5 : 3);
+      m.y = boss.y + (i ? 1.5 : -1);
+      m.calm = false;
+      m.speed = 0;
+    });
+    w.damageMonster(boss, { phys: 1e9, fire: 0, cold: 0, light: 0, poison: 0 });
+    return rest.map((m: any) => m.id);
+  });
+  // Mid-ring, slowed: hold the world still for the screenshot, which takes longer than the ring itself.
+  await page.waitForFunction(() => {
+    const w = (window as any).game.world;
+    const f = w.area.fx.find((x: any) => x.kind === 'bosswave');
+    return f && f.t / f.dur > 0.4;
+  }, null, { polling: 'raf', timeout: 10000 });
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.__step = w.step;
+    w.step = () => {};
+  });
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => (window as any).game.world.slowT)).toBeGreaterThan(0);
+  await page.screenshot({ path: `test-results/${info.project.name}-bossfall-ring.png` });
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.step = w.__step;
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).game.world.area.objects.some((o: any) => o.trophy)), { timeout: 10000 }).toBe(true);
+  expect(await page.evaluate((ids) => (window as any).game.world.area.monsters.filter((m: any) => ids.includes(m.id)).every((m: any) => m.dead), minions)).toBe(true);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `test-results/${info.project.name}-bossfall-hoard.png` });
   expect(errors).toEqual([]);
 });

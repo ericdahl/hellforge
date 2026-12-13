@@ -55,6 +55,15 @@ export function equipSound(item: Item): SoundId {
   return b.reqStr ? 'equip_metal' : 'equip_leather';
 }
 
+/** A boss's fall: the world runs at BOSS_SLOW speed for BOSS_SLOW_T seconds while it goes down. */
+export const BOSS_SLOW = 0.35;
+export const BOSS_SLOW_T = 1.2;
+/** The fallen boss's shockwave: how far it reaches, in tiles, and how long it takes to get there. */
+export const BOSS_WAVE_R = 8;
+export const BOSS_WAVE_T = 0.6;
+/** The hoard arrives as the ring fades, this long after the fall. */
+export const BOSS_HOARD_DELAY = 1;
+
 /** Seconds a ground item takes to bounce when it lands or refuses to be picked up. */
 export const LOOT_BOUNCE = 0.4;
 
@@ -83,7 +92,7 @@ export type FxKind =
   | 'shrine' | 'text' | 'shout' | 'revive' | 'whirl' | 'slam' | 'portal_open' | 'raise' | 'curse'
   | 'shatter' | 'cinders' | 'zap' | 'gore' | 'shade_mark' | 'dust' | 'dash' | 'coins'
   | 'frost_mark' | 'warm_mark' | 'snuff_mark' | 'kindle' | 'snuff' | 'toll_mark' | 'frost'
-  | 'anvil' | 'wave' | 'flame' | 'warmth' | 'miasma' | 'beam';
+  | 'anvil' | 'wave' | 'flame' | 'warmth' | 'miasma' | 'beam' | 'bosswave';
 
 export interface Fx {
   kind: FxKind;
@@ -106,6 +115,8 @@ export type DeathKind = 'normal' | 'shatter' | 'burn' | 'shock' | 'melt' | 'gib'
 
 export interface Monster {
   id: number;
+  /** Swept away by a fallen boss's shockwave: dies without experience, drops or credit. */
+  noReward?: boolean;
   def: MonsterDef;
   x: number;
   y: number;
@@ -667,6 +678,10 @@ export class World {
   private hurtHow: string | undefined;
   /** What the hero died of, for the death screen ('Slain by a Bone Archer', 'Frozen to death'); empty if it is not known. */
   killedBy = '';
+  /** Real seconds of a boss's fall left to play in slow motion. */
+  slowT = 0;
+  /** Whether a boss's fall slows the world (the Shake & flashes setting). */
+  slowMo = true;
   /** The last five hits the hero took, oldest first, for the recap on the death screen. Not saved; cleared on respawn. */
   recentHits: RecentHit[] = [];
   /** Poison taken from the dose ticking down since the last recorded hit, for a recap line if it kills. */
@@ -1085,14 +1100,39 @@ export class World {
     this.emit({ type: 'announce', text: card.name, sub: card.title || undefined, color: lighten(boss.color ?? boss.def.color), boss: true });
   }
 
-  /** A boss leaves a hoard where it fell (in its hall, on the mark in the middle of the floor). */
-  private leaveHoard(m: Monster) {
+  /**
+   * A boss's death is a moment: the action holds, the world runs slow while it falls, a ring of light sweeps
+   * out and takes everything else left in its hall, the braziers flare, and the hoard arrives as the ring fades.
+   */
+  private bossFalls(m: Monster, hall: boolean) {
     const a = this.area;
+    this.emit({ type: 'hitstop', t: 0.25 });
+    if (this.slowMo) this.slowT = BOSS_SLOW_T;
+    this.fx({ kind: 'bosswave', x: m.x, y: m.y, dur: BOSS_WAVE_T, r: BOSS_WAVE_R, color: lighten(m.color ?? m.def.color) });
+    const ar = a.arena;
+    if (hall && ar) {
+      for (const o of a.monsters) {
+        if (o.dead || o === m || o.ally || !inRect(ar.rect, o)) continue;
+        const d = Math.hypot(o.x - m.x, o.y - m.y);
+        this.addTimer((Math.min(d, BOSS_WAVE_R) / BOSS_WAVE_R) * BOSS_WAVE_T, () => {
+          if (this.area !== a || o.dead) return;
+          o.noReward = true;
+          this.killMonster(o, 'normal');
+        });
+      }
+    }
+    this.addTimer(BOSS_HOARD_DELAY, () => this.leaveHoard(m, a));
+  }
+
+  /** A boss leaves a hoard where it fell (in its hall, on the mark in the middle of the floor), in the area it fell in. */
+  private leaveHoard(m: Monster, a: AreaState = this.area) {
+    const here = a === this.area;
     const l = a.level;
     const taken = (x: number, y: number) => a.objects.some((o) => Math.floor(o.x) === x && Math.floor(o.y) === y) || l.exits.some((e) => e.x === x && e.y === y);
     const s = nearestFloor(l, a.arena?.bossId === m.id ? a.arena.center : m, taken);
     const name = this.bossCard(m).name;
     a.objects.push({ id: this.id(), x: s.x + 0.5, y: s.y + 0.5, kind: 'chest', used: false, trophy: name });
+    if (!here) return;
     this.fx({ kind: 'shrine', x: s.x + 0.5, y: s.y + 0.5, dur: 1.2 });
     this.fx({ kind: 'shout', x: s.x + 0.5, y: s.y + 0.5, dur: 0.7, r: 3, color: '#ffd070' });
     if (!m.warden) this.emit({ type: 'announce', text: name, sub: 'has fallen · the hoard is yours', color: '#ffd070', boss: true });
@@ -2457,6 +2497,11 @@ export class World {
 
   step(dt: number) {
     dt = Math.min(dt, 0.05);
+    // A boss's fall plays out slowly: the slow motion counts real time, everything else world time.
+    if (this.slowT > 0) {
+      this.slowT -= dt;
+      dt *= BOSS_SLOW;
+    }
     this.time += dt;
     this.char.playTime += dt;
     if (this.char.daily.run) this.char.daily.run.time += dt;
@@ -3580,6 +3625,8 @@ export class World {
     if (m === this.boss) this.sound('bossfall');
     if (this.hunt.bloom && m.poison.t > 0) this.blightBloom(m, this.hunt.bloom);
     this.deathEffect(m);
+    // Swept away by a fallen boss's shockwave: no experience, no drops, no credit, no parting tricks.
+    if (m.noReward) return;
     this.countKill(m);
     // Kills made on a spree are worth more, rank by rank.
     const spree = 1 + 0.06 * (this.streak.tier + 1);
@@ -3595,8 +3642,9 @@ export class World {
     if (m.thief) this.jackpot(m);
     if (m.ambush !== undefined) this.ambushKill(m.ambush);
     if (m.warden) this.wardenSlain(m);
+    const hall = a.arena?.bossId === m.id && a.arena.sealed;
     this.openArena(a, m);
-    if (m.rarity === 'boss' && !m.summoned) this.leaveHoard(m);
+    if (m.rarity === 'boss' && !m.summoned) this.bossFalls(m, hall);
     if (m.mods.includes('fireEnch')) {
       // A Fire Enchanted body bursts a moment after it falls, inside a warning ring, so there is time to step out.
       this.fx({ kind: 'meteor_mark', x: m.x, y: m.y, dur: DEATH_FUSE, r: 2.2 });

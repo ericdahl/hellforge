@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.74.0',
+    date: '2026-12-13',
+    notes: [
+      'A boss\'s death is a moment now. The killing blow holds the action for an instant, then the world runs slowly while the boss falls. A ring of light sweeps out from the body and takes every monster still left in the hall with it (they give nothing), the braziers flare up, and the hoard appears as the ring fades. With Shake & flashes off, the boss falls at full speed.',
+    ],
+  },
+  {
     version: '0.73.0',
     date: '2026-12-13',
     notes: [
