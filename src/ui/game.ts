@@ -11,6 +11,7 @@ import { Audio, placeSound } from './audio';
 import { h, isTouch } from './dom';
 import { forgeKey, resetForgeUi } from './forge';
 import { BUZZ, Haptics } from './haptics';
+import { GamepadInput, padMoveTarget, PAD, screenDirToWorld } from './gamepad';
 import { isUpgrade } from './compare';
 import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
 import { resetSkillUi } from './skilltree';
@@ -18,6 +19,10 @@ import { dailyCard } from './daily';
 import { addToCollection, loadCollection, loadSettings, loadShared, saveCharacter, saveCollection, saveSettings, saveShared, type Settings, type ToggleSetting } from './save';
 
 const TOUCH_JOY_ZONE = 0.42;
+
+/** The pad buttons for hotbar slots 1 to 4, and what each is called on the hotbar. */
+const PAD_SLOTS = [PAD.A, PAD.X, PAD.Y, PAD.B];
+const PAD_SLOT_GLYPHS = ['A', 'X', 'Y', 'B'];
 
 /** How many messages the Message Log keeps. */
 const LOG_LINES = 40;
@@ -96,6 +101,16 @@ export class Game implements PanelHost {
   /** Since the last frame, a blow landed on the hero, and one took at least 15% of its life. */
   private hitLanded = false;
   private heavyHit = false;
+  /** The game controller, read once a frame. */
+  pad = new GamepadInput();
+  /** Whether the controller was the last thing used: the hotbar then shows its buttons instead of keys. */
+  padMode = false;
+  /** Whether a controller has been used this session, so How to Play can list its buttons. */
+  padSeen = false;
+  /** Whether the left trigger has been held for a mana potion with the right, so letting it go drinks nothing more. */
+  private padCombo = false;
+  /** The left stick's walk: whether it is steering, the way it last pointed, and when to look for a path again. */
+  private padWalk = { on: false, x: 0, y: 0, t: 0 };
 
   constructor(root: HTMLElement, char: Character, onExit: () => void, seed?: number, intro = false) {
     this.root = root;
@@ -140,6 +155,9 @@ export class Game implements PanelHost {
     window.addEventListener('resize', this.resize);
     document.addEventListener('visibilitychange', this.onHide);
     window.addEventListener('pagehide', this.onHide);
+    window.addEventListener('gamepadconnected', this.onPadConnected);
+    // Any key, click or touch puts the keyboard's hints back on the hotbar.
+    for (const t of ['keydown', 'pointerdown', 'wheel'] as const) window.addEventListener(t, this.onOtherInput, true);
     this.renderer.cam.snap(this.world.player.x, this.world.player.y);
     this.renderer.fadeIn();
     this.last = this.lastRaf = performance.now();
@@ -155,6 +173,8 @@ export class Game implements PanelHost {
     window.removeEventListener('pagehide', this.onHide);
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('gamepadconnected', this.onPadConnected);
+    for (const t of ['keydown', 'pointerdown', 'wheel'] as const) window.removeEventListener(t, this.onOtherInput, true);
     this.audio.close();
   }
 
@@ -189,6 +209,7 @@ export class Game implements PanelHost {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const w = this.world;
+    this.updatePad(dt);
     this.paused = !!this.panel || this.storyOpen;
     // A freeze frame holds the action (not the screen) for a beat after a heavy hit.
     const frozen = this.freeze > 0;
@@ -472,11 +493,11 @@ export class Game implements PanelHost {
         onpointercancel: release,
         oncontextmenu: (e: Event) => e.preventDefault(),
         onclick: (e: Event) => { e.stopPropagation(); if (!longPressed) this.world.usePotion(pool); },
-      }, h('img', { alt: '' }), h('span', { class: 'cnt' }), h('span', { class: 'key' }, String(i + 1))));
+      }, h('img', { alt: '' }), h('span', { class: 'cnt' }), h('span', { class: 'key', 'data-pad': ['LT', 'LT+RT', 'RT'][i] }, String(i + 1))));
     });
     const skills = h('div', { class: 'skillbar' });
     for (let i = 0; i < 4; i++) {
-      const b = h('button', { class: `sbtn s${i}`, 'data-slot': i, 'aria-label': `Skill ${i + 1}` }, h('img', { alt: '' }), h('span', { class: 'key' }, 'QWER'[i]), h('span', { class: 'sbadge' }));
+      const b = h('button', { class: `sbtn s${i}`, 'data-slot': i, 'aria-label': `Skill ${i + 1}` }, h('img', { alt: '' }), h('span', { class: 'key', 'data-pad': PAD_SLOT_GLYPHS[i] }, 'QWER'[i]), h('span', { class: 'sbadge' }));
       b.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         e.preventDefault();
@@ -498,7 +519,7 @@ export class Game implements PanelHost {
       b.addEventListener('contextmenu', (e) => e.preventDefault());
       skills.append(b);
     }
-    const dodge = h('button', { class: 'dbtn', title: 'Dodge (Space)', 'aria-label': 'Dodge' }, h('span', { class: 'dglyph' }, '➠'), h('span', { class: 'key' }, 'Space'));
+    const dodge = h('button', { class: 'dbtn', title: 'Dodge (Space)', 'aria-label': 'Dodge' }, h('span', { class: 'dglyph' }, '➠'), h('span', { class: 'key', 'data-pad': 'LB' }, 'Space'));
     dodge.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       e.preventDefault();
@@ -1192,6 +1213,143 @@ export class Game implements PanelHost {
       this.mouse.left = this.mouse.right = false;
       this.world.cmdMoveDir(null);
     });
+  }
+
+  // ---------------------------------------------------------------- controller
+
+  private onPadConnected = () => this.pad.wake();
+
+  private onOtherInput = () => {
+    if (this.padMode) this.setPadMode(false);
+  };
+
+  /** Shows the pad's buttons on the hotbar, or the keys again. */
+  private setPadMode(on: boolean) {
+    if (this.padMode === on) return;
+    this.padMode = on;
+    this.hud.root.classList.toggle('pad', on);
+    this.hud.root.querySelectorAll<HTMLElement>('.key[data-pad]').forEach((el) => {
+      el.dataset.keys ??= el.textContent ?? '';
+      el.textContent = on ? el.dataset.pad! : el.dataset.keys;
+    });
+  }
+
+  /** Reads the controller and does what it says: in the world, in a panel, or on a screen like the death screen. */
+  private updatePad(dt: number) {
+    const g = this.pad;
+    const was = g.connected;
+    if (!g.poll()) {
+      if (was && this.padSeen) {
+        this.toast('Controller disconnected');
+        this.setPadMode(false);
+      }
+      if (this.padWalk.on) this.padStop();
+      return;
+    }
+    if (g.active) {
+      if (!this.padSeen) {
+        this.padSeen = true;
+        this.toast('Controller connected');
+      }
+      if (!this.padMode) this.setPadMode(true);
+      if (g.pressed.includes(true)) this.audio.unlock();
+    }
+    if (this.deathWait > 0) return;
+    if (!this.overlayEl.classList.contains('hidden')) {
+      if (this.padWalk.on) this.padStop();
+      return this.padOverlay();
+    }
+    if (this.panel) return this.padPanel();
+    this.padPlay(dt);
+  }
+
+  /** The death screen, a story beat or the victory: A presses its main button. */
+  private padOverlay() {
+    if (this.pad.pressed[PAD.A]) this.overlayEl.querySelector<HTMLElement>('.btn.primary')?.click();
+  }
+
+  /** In a panel: B or Start closes it. */
+  private padPanel() {
+    const g = this.pad;
+    if (g.pressed[PAD.B] || g.pressed[PAD.START]) this.close();
+  }
+
+  private padPlay(dt: number) {
+    const g = this.pad;
+    const w = this.world;
+    const p = w.player;
+    if (g.pressed[PAD.START]) return this.open('menu');
+    if (g.pressed[PAD.SELECT]) this.toggleMap();
+    if (g.pressed[PAD.UP]) return this.open('inventory');
+    if (g.pressed[PAD.LEFT]) return this.open('character');
+    if (g.pressed[PAD.RIGHT]) return this.open('skills');
+    if (g.pressed[PAD.DOWN]) this.cycleLabels();
+    if (p.dead) return;
+    if (g.pressed[PAD.RB]) w.castTownPortal();
+    // The left trigger drinks life when let go, so that squeezing the right one while it is held can drink mana
+    // instead. The right trigger alone drinks rejuvenation.
+    if (g.pressed[PAD.LT]) this.padCombo = false;
+    if (g.pressed[PAD.RT]) {
+      if (g.down[PAD.LT]) {
+        this.padCombo = true;
+        w.usePotion('mp');
+      } else w.usePotion('rejuv');
+    }
+    if (g.released[PAD.LT] && !this.padCombo) w.usePotion('hp');
+
+    const move = g.left ? screenDirToWorld(g.left.x, g.left.y) : null;
+    if (g.pressed[PAD.LB]) w.cmdDodge(move);
+
+    // A skill button fires once when pressed, and again whenever the hero is free while it is held, as holding a
+    // skill button on a phone does.
+    let skilled = false;
+    PAD_SLOTS.forEach((b, slot) => {
+      if (skilled) return;
+      const free = !p.action && (!p.intent || p.intent.kind === 'move');
+      if (g.pressed[b] || (g.down[b] && free)) skilled = this.padSkill(slot);
+    });
+
+    if (!move) {
+      if (this.padWalk.on) this.padStop();
+      return;
+    }
+    // Something the pad started (a blow, picking something up) is seen through: always while a skill button is
+    // held, otherwise unless the stick turns away from it.
+    const it = p.intent;
+    if (p.action) return;
+    if (it && it.kind !== 'move') {
+      if (PAD_SLOTS.some((b) => g.down[b])) return;
+      const to = it.kind === 'interact' ? w.interactPos(it.target) : it;
+      if (!to || (to.x - p.x) * move.x + (to.y - p.y) * move.y >= 0) return;
+    }
+    // Walking is the move a held mouse button gives: a point a few tiles ahead, looked for again as the stick turns.
+    const walk = this.padWalk;
+    walk.t -= dt;
+    const turned = !walk.on || walk.x * move.x + walk.y * move.y < 0.985;
+    if (turned || walk.t <= 0 || !it) {
+      const to = padMoveTarget(w.area.level, p, move);
+      if (to) w.cmdMoveTo(to.x, to.y);
+      else if (it?.kind === 'move') w.stop();
+      walk.t = 0.12;
+      walk.x = move.x;
+      walk.y = move.y;
+    }
+    walk.on = true;
+  }
+
+  /** The stick has been let go: the hero stops rather than walking on to the last point it aimed at. */
+  private padStop() {
+    this.padWalk.on = false;
+    if (this.world.player.intent?.kind === 'move') this.world.stop();
+  }
+
+  /** Uses the skill in a hotbar slot at the best target nearby, as the skill buttons on a phone do. */
+  private padSkill(slot: number): boolean {
+    const w = this.world;
+    const s = w.char.hotbar[slot] ?? (slot === 0 ? 'attack' : null);
+    if (!s) return false;
+    w.cmdAutoSkill(s);
+    return true;
   }
 
   private labelAt(x: number, y: number): number | null {

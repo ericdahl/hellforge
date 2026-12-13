@@ -46,6 +46,8 @@ export interface PanelHost {
   setVolume(k: 'soundVol' | 'musicVol', v: number): void;
   /** Plays an interface sound (spending a point). */
   play(id: SoundId): void;
+  /** Whether a game controller has been used, so How to Play lists its buttons. */
+  readonly padSeen?: boolean;
 }
 
 const SLOT_LAYOUT: { slot: Slot; label: string; area: string }[] = [
@@ -817,25 +819,27 @@ function logPanel(host: PanelHost) {
 }
 
 function helpPanel(host: PanelHost) {
-  const rows: [string, string, string][] = [
-    ['Move', 'Left-side joystick, or tap the ground', 'Left click / hold'],
-    ['Attack', 'Big ⚔ button (auto-targets), or tap a monster', 'Left click a monster'],
-    ['Skills', 'Skill buttons around ⚔ (hold to repeat)', 'Right click, or Q W E R'],
-    ['Dodge', '➠ button: roll the way you are steering', 'Space: roll toward the cursor'],
-    ['Pick up / talk', 'Tap the item, its label, or the context button', 'Click it'],
-    ['Item labels', 'Menu: All, Magic and better, Rare and better, Off', 'Z cycles them'],
-    ['Potions', 'Tap a potion slot (hold for details)', '1 health, 2 mana, 3 rejuvenation'],
-    ['Town Portal', 'Portal button', 'T'],
-    ['Panels', 'Bottom buttons', 'I inventory · C character · K skills · M/Tab map'],
-    ['Skill tree', 'Tap a skill, then Learn', 'Click a skill, then Learn. Lines show what each skill requires'],
-    ['Items', 'Tap an item, then a button', 'Hover an item: E equip/unequip · U use · S sell · B buy · D drop · X stash/inventory · G socket. Right-click for the main action'],
-    ['The Forge', 'Tap an item, then a job', 'Hover an item: H heat · J strike by hand · T temper · Q quench · L ember-seal · P punch socket · M crucible · S salvage'],
+  const rows: [string, string, string, string][] = [
+    ['Move', 'Left-side joystick, or tap the ground', 'Left click / hold', 'Left stick'],
+    ['Attack', 'Big ⚔ button (auto-targets), or tap a monster', 'Left click a monster', 'A (auto-targets)'],
+    ['Skills', 'Skill buttons around ⚔ (hold to repeat)', 'Right click, or Q W E R', 'A X Y B (hold to repeat)'],
+    ['Dodge', '➠ button: roll the way you are steering', 'Space: roll toward the cursor', 'LB: roll the way you are steering'],
+    ['Pick up / talk', 'Tap the item, its label, or the context button', 'Click it', ''],
+    ['Item labels', 'Menu: All, Magic and better, Rare and better, Off', 'Z cycles them', 'D-pad down cycles them'],
+    ['Potions', 'Tap a potion slot (hold for details)', '1 health, 2 mana, 3 rejuvenation', 'LT health · hold LT and pull RT for mana · RT rejuvenation'],
+    ['Town Portal', 'Portal button', 'T', 'RB'],
+    ['Panels', 'Bottom buttons', 'I inventory · C character · K skills · M/Tab map', 'D-pad up inventory, left character, right skills · Start menu · Select map · B closes'],
+    ['Skill tree', 'Tap a skill, then Learn', 'Click a skill, then Learn. Lines show what each skill requires', ''],
+    ['Items', 'Tap an item, then a button', 'Hover an item: E equip/unequip · U use · S sell · B buy · D drop · X stash/inventory · G socket. Right-click for the main action', ''],
+    ['The Forge', 'Tap an item, then a job', 'Hover an item: H heat · J strike by hand · T temper · Q quench · L ember-seal · P punch socket · M crucible · S salvage', ''],
   ];
   const c = host.world.char;
-  // Only the columns this device can use: a phone has no keys, and a desktop no joystick.
+  // Only the columns this device can use: a phone has no keys, a desktop no joystick, and the controller's only
+  // once one has been used.
   const touch = matchMedia('(any-pointer: coarse)').matches;
   const mouse = matchMedia('(any-pointer: fine)').matches || !touch;
-  const cols = (r: [string, string, string]) => [r[0], ...(touch ? [r[1]] : []), ...(mouse ? [r[2]] : [])];
+  const pad = !!host.padSeen;
+  const cols = (r: [string, string, string, string]) => [r[0], ...(touch ? [r[1]] : []), ...(mouse ? [r[2]] : []), ...(pad ? [r[3]] : [])];
   const classNotes: Partial<Record<ClassId, string>> = {
     necromancer: 'Raise skeletons from fresh corpses: cast Raise Skeleton near a body (or tap its button to use the nearest one). Servants follow you between areas.',
     forgewright: 'Every hammer blow that lands builds <span class="gold2">Heat</span> (the gauge above the experience bar). Heat adds fire to your blows with Temper, and Slag Burst spends it all at once. Let it reach 100 and you overheat and burn until it cools or you vent it. Turrets and the Furnace stay where you build them and wind down after a while; the Brass Sentinel follows you between areas.',
@@ -873,7 +877,7 @@ function helpPanel(host: PanelHost) {
       ...sections.slice(0, 1).map(section),
       h('div', { class: 'help-sec' }, h('div', { class: 'help-h' }, 'Controls'),
         h('table', { class: 'help-t' },
-          h('tr', {}, ...cols(['', 'Touch', 'Mouse / keys']).map((t) => h('th', {}, t))),
+          h('tr', {}, ...cols(['', 'Touch', 'Mouse / keys', 'Controller']).map((t) => h('th', {}, t))),
           ...rows.map((r) => h('tr', {}, ...cols(r).map((t) => h('td', {}, t)))))),
       ...sections.slice(1).map(section),
       h('button', { class: 'btn', onclick: () => host.open('menu') }, 'Back')),
