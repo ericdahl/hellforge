@@ -150,6 +150,15 @@ export class Audio {
       case 'hurt': return this.tone('sawtooth', 160, 90, 0.18, 0.2);
       case 'gold': [1500, 2100, 2600].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.08, 0.08, i * 0.04)); return;
       case 'item': return this.tone('triangle', 520, 380, 0.12, 0.15);
+      // The interface: quieter than any blow, since they are heard all the time.
+      case 'ui_open': return this.hiss(0.09, 0.08, 700, 0.7);
+      case 'ui_close': return this.hiss(0.06, 0.06, 500, 0.7);
+      case 'equip_metal': this.hiss(0.04, 0.2, 4000, 1.5); this.tone('square', 1700, 1650, 0.06, 0.05); return this.tone('triangle', 3400, 3300, 0.25, 0.04);
+      case 'equip_leather': this.hiss(0.12, 0.18, 500, 0.6, 'lowpass'); return this.tone('sine', 140, 90, 0.08, 0.1);
+      case 'equip_wood': this.tone('triangle', 420, 300, 0.07, 0.14); return this.hiss(0.03, 0.1, 1500, 2);
+      case 'equip_trinket': this.tone('sine', 2200, 2150, 0.25, 0.07); return this.tone('sine', 3300, 3250, 0.18, 0.03);
+      case 'point_skill': this.tone('triangle', 660, 660, 0.14, 0.1); return this.tone('triangle', 990, 990, 0.3, 0.1, 0.1);
+      case 'point_stat': return this.tone('triangle', 880, 860, 0.05, 0.07);
       case 'rare': this.hiss(0.25, 0.08, 6000, 1.5); [740, 1109].forEach((f, i) => this.tone('triangle', f, f, 0.32, 0.13, i * 0.1)); return;
       case 'unique': [660, 880, 1320].forEach((f, i) => this.tone('sine', f, f, 0.5, 0.12, i * 0.09)); return;
       case 'potion': this.hiss(0.2, 0.2, 900, 3); return this.tone('sine', 300, 600, 0.2, 0.1);

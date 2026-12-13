@@ -132,7 +132,7 @@ function skillDetail(host: PanelHost, s: SkillDef): HTMLElement {
     h('div', { class: 'skl-learn' },
       h('button', {
         class: 'btn primary skl-learn-btn', disabled: !!why, 'aria-label': `Learn ${s.name}`,
-        onclick: () => { learnSkill(c, s.id); w.refreshStats(); host.refresh(); },
+        onclick: () => { if (learnSkill(c, s.id)) host.play('point_skill'); w.refreshStats(); host.refresh(); },
       }, hard ? 'Add a point' : 'Learn'),
       why ? h('span', { class: 'dim small skl-why' }, why) : null));
 }
