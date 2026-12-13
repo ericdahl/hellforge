@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.75.0',
+    date: '2026-12-13',
+    notes: [
+      'Every town now has a training dummy, a straw figure on a post north of the stash. Hit it with anything (attacks, skills, missiles, your servants or your hireling) and it shows the damage you do per second over the last five seconds, your biggest hit and your total.',
+      'The dummy can\'t die and never fights back. It rocks on its post and sheds a little straw when struck, and gives no experience, gold or drops.',
+      'Skills now work in town when you are standing within six paces of the dummy, so you can try out a new build without leaving town.',
+    ],
+  },
+  {
     version: '0.74.0',
     date: '2026-12-13',
     notes: [

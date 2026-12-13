@@ -400,6 +400,7 @@ export class Renderer {
     // Screen-space overlays.
     this.drawLabels(w);
     for (const f of a.fx) if (f.kind === 'text') this.drawFloatText(f);
+    this.drawDummyReadout(w);
     const waiting = w.inTown && w.rewardWaiting();
     for (const n of a.npcs) {
       const s = cam.toScreen(n.x, n.y);
@@ -859,6 +860,8 @@ export class Renderer {
     ctx.save();
     ctx.translate(s.x, s.y);
     ctx.scale(z * k, z * k);
+    // A struck training dummy rocks on its post.
+    if (m.rockT) ctx.rotate(Math.sin(m.rockT * 22) * 0.22 * m.rockT);
     let color = m.color ?? m.def.color;
     const shape = m.shape ?? m.def.shape;
     if (m.rarity === 'champion') color = shade(color, 0.15);
@@ -2632,6 +2635,20 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** Over a training dummy that is being hit: damage a second, the biggest hit and the total. */
+  private drawDummyReadout(w: World) {
+    const r = w.dummyReadout();
+    const d = r && w.dummyHere();
+    if (!r || !d) return;
+    const z = this.cam.zoom;
+    const s = this.cam.toScreen(d.x, d.y);
+    const fmt = (v: number) => Math.round(v).toLocaleString('en-US');
+    const top = `Top hit ${fmt(r.top)} · Total ${fmt(r.total)}`;
+    const x = this.keepOnScreen(s.x, [[`${fmt(r.dps)} damage a second`, 15], [top, 11]]);
+    this.text(`${fmt(r.dps)} damage a second`, x, s.y - 92 * z, '#ffe8a0', 15, true);
+    this.text(top, x, s.y - 92 * z + 16, '#d8c8a8', 11);
+  }
+
   private drawFloatText(f: Fx) {
     const s = this.cam.toScreen(f.x, f.y);
     const z = this.cam.zoom;
@@ -2805,7 +2822,7 @@ export class Renderer {
     if (fg) mark(fg.x + 0.5, fg.y + 0.5, '#ff8a3a', 3);
     const pp = w.portalPos();
     if (pp) mark(pp.x, pp.y, '#6aa8ff', 3);
-    if (full) for (const m of w.area.monsters) if (!m.dead && Math.hypot(m.x - p.x, m.y - p.y) < w.sight + 1) mark(m.x, m.y, '#ff4030', 2);
+    if (full) for (const m of w.area.monsters) if (!m.dead && !m.dummy && Math.hypot(m.x - p.x, m.y - p.y) < w.sight + 1) mark(m.x, m.y, '#ff4030', 2);
     for (const m of w.stragglers()) mark(m.x, m.y, '#ffb030', 3);
     // Braziers found so far: lit ones glow, and the last few dark beacons of the quest are shown wherever they are.
     const dark = w.unlitBeacons();

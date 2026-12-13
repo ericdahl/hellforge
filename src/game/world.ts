@@ -64,6 +64,12 @@ export const BOSS_WAVE_T = 0.6;
 /** The hoard arrives as the ring fades, this long after the fall. */
 export const BOSS_HOARD_DELAY = 1;
 
+/** The training dummy: skills work in town when aimed this close to it, and its readout spans this many seconds
+ * of hits and fades this long after the last one. */
+export const DUMMY_RANGE = 6;
+export const DUMMY_WINDOW = 5;
+export const DUMMY_FADE = 4;
+
 /** Seconds a ground item takes to bounce when it lands or refuses to be picked up. */
 export const LOOT_BOUNCE = 0.4;
 
@@ -117,6 +123,9 @@ export interface Monster {
   id: number;
   /** Swept away by a fallen boss's shockwave: dies without experience, drops or credit. */
   noReward?: boolean;
+  /** A town's training dummy: takes every blow, never dies, gives nothing. `rockT` is how long it still sways. */
+  dummy?: true;
+  rockT?: number;
   def: MonsterDef;
   x: number;
   y: number;
@@ -666,6 +675,8 @@ export class World {
   streak = { n: 0, t: 0, tier: -1 };
   /** Seconds until the dodge roll is ready again. */
   dodgeCd = 0;
+  /** The blows the training dummy has taken since it was last left alone for DUMMY_FADE seconds. */
+  private dummyLog: { start: number; last: number; top: number; total: number; hits: { at: number; amount: number }[] } | null = null;
   /** The boss the hero is fighting, for the bar across the top of the screen. */
   boss: Monster | null = null;
   /** Bosses already announced in the fight that is going on. */
@@ -903,6 +914,7 @@ export class World {
     }
     if (def.town) {
       for (const k of ['healer', 'smith', 'sage', 'fence', 'captain'] as NpcKind[]) this.addNpc(a, k);
+      this.placeDummy(a);
       // The Brass Wyrm looks in on the first two towns, in a shape people will sell wine to. He is given an id of his own,
       // off the counter everything else is numbered from, so his being there changes nothing about anything made after him.
       const at = level.spots.stranger;
@@ -1176,6 +1188,67 @@ export class World {
     }
     const at = best ?? nearestFloor(l, { x: l.w / 2, y: l.h / 2 });
     l.exits.push({ x: at.x, y: at.y, to: WYRM_AREA, label: 'A Cave High on the Ridge', kind: 'down' });
+  }
+
+  /**
+   * A training dummy on its post beside the smith. It is built by hand, with an id of its own off the counter and no
+   * dice rolled, so that a town having one changes nothing about anything made after it.
+   */
+  private placeDummy(a: AreaState) {
+    const spot = a.level.spots.dummy;
+    if (!spot) return;
+    const busy = (x: number, y: number) =>
+      a.level.props.some((p) => p.x === x && p.y === y) || a.npcs.some((n) => Math.hypot(n.x - x - 0.5, n.y - y - 0.5) < 2);
+    const s = nearestFloor(a.level, spot, busy);
+    const def = MONSTERS.dummy;
+    const x = s.x + 0.5;
+    const y = s.y + 0.5;
+    a.monsters.push({
+      id: -200 - areaAct(a.def), def, x, y, life: 1e6, maxLife: 1e6, level: 1, dmgMin: 0, dmgMax: 0, ar: 0, def_: 0,
+      res: { phys: 0, fire: 0, cold: 0, light: 0, poison: 0 }, speed: 0, xp: 0, rarity: 'normal', name: def.name, mods: [],
+      alert: false, homeX: x, homeY: y, wanderT: 1e9, wanderTo: null, atkCd: 1e9, action: null, abilityCd: 1e9, chill: 0, stun: 0,
+      poison: { dps: 0, t: 0 }, fleeT: 0, knock: { x: 0, y: 0 }, dead: false, deadT: 0, packId: -1, facing: Math.PI / 2, walk: 0,
+      flash: 0, revived: 0, dummy: true,
+    });
+  }
+
+  /** The training dummy in the area the hero is in, if there is one. */
+  dummyHere(): Monster | undefined {
+    return this.inTown ? this.area.monsters.find((m) => m.dummy) : undefined;
+  }
+
+  /** Whether skills can be used at a point: anywhere outside town, and in town only at the training dummy. */
+  skillsAllowedAt(x: number, y: number): boolean {
+    if (!this.inTown) return true;
+    const d = this.dummyHere();
+    return !!d && Math.hypot(d.x - x, d.y - y) <= DUMMY_RANGE;
+  }
+
+  /** The dummy takes a blow: it is written down, the dummy is whole again, and it rocks on its post. */
+  private hitDummy(m: Monster, amount: number) {
+    m.life = m.maxLife;
+    if (amount <= 0) return;
+    m.rockT = 0.7;
+    let log = this.dummyLog;
+    if (!log || this.time - log.last > DUMMY_FADE) log = this.dummyLog = { start: this.time, last: this.time, top: 0, total: 0, hits: [] };
+    log.last = this.time;
+    log.top = Math.max(log.top, amount);
+    log.total += amount;
+    log.hits.push({ at: this.time, amount });
+    while (log.hits.length && log.hits[0].at < this.time - DUMMY_WINDOW) log.hits.shift();
+  }
+
+  /**
+   * What the training dummy shows above it: damage a second over the last DUMMY_WINDOW seconds (or since the first
+   * blow, if that is sooner, and never over less than a second), the biggest single hit and the total.
+   * Null once it has been left alone for DUMMY_FADE seconds.
+   */
+  dummyReadout(): { dps: number; top: number; total: number } | null {
+    const log = this.dummyLog;
+    if (!log || this.time - log.last > DUMMY_FADE) return null;
+    const recent = log.hits.filter((h) => h.at >= this.time - DUMMY_WINDOW);
+    const span = Math.max(1, Math.min(DUMMY_WINDOW, this.time - log.start));
+    return { dps: recent.reduce((n, h) => n + h.amount, 0) / span, top: log.top, total: log.total };
   }
 
   private addNpc(a: AreaState, k: NpcKind) {
@@ -1786,13 +1859,13 @@ export class World {
   /** Use a skill at a point or on a monster. Melee attacks walk to the target first. */
   cmdSkill(skill: string, x: number, y: number, targetId?: number) {
     if (this.player.dead) return;
-    if (this.inTown) return;
+    if (!this.skillsAllowedAt(x, y)) return;
     this.player.intent = { kind: 'skill', skill, x, y, targetId };
   }
 
   /** Touch-friendly: aim a skill at the best nearby target automatically. */
   cmdAutoSkill(skill: string) {
-    if (this.player.dead || this.inTown) return;
+    if (this.player.dead || !this.skillsAllowedAt(this.player.x, this.player.y)) return;
     const def = SKILL_BY_ID[skill];
     if (!def) return;
     const p = this.player;
@@ -3545,6 +3618,7 @@ export class World {
       if (ab >= 1 && !o.minion) this.floatText(m.x, m.y, String(Math.round(ab)), '#ffd870');
     }
     m.life -= dealt;
+    if (m.dummy) this.hitDummy(m, dealt);
     if (!o.quiet) m.flash = 0.12;
     if (!o.minion && !o.quiet) this.setFocus(m);
     if (m.wyrm === 'fight' && m.life <= m.maxLife * (m.wyrmAngry ? YIELD_ANGRY : YIELD_AT)) {
@@ -3554,7 +3628,9 @@ export class World {
       return true;
     }
     if (total > 0) {
-      this.fx({ kind: d.phys > 0 ? 'blood' : 'spark', x: m.x, y: m.y, dur: 0.35, color: elemColor(d) });
+      // A dummy sheds straw, not blood.
+      if (m.dummy) this.fx({ kind: 'spark', x: m.x, y: m.y - 0.2, dur: 0.45, color: '#e0c878' });
+      else this.fx({ kind: d.phys > 0 ? 'blood' : 'spark', x: m.x, y: m.y, dur: 0.35, color: elemColor(d) });
       if (o.crit) this.floatText(m.x, m.y, `${Math.round(total)}!`, '#ffd040', 21);
       else this.floatText(m.x, m.y, String(Math.round(total)), '#ffffff');
       // Heavy blows land with a brief freeze and a jolt.
@@ -4040,6 +4116,25 @@ export class World {
 
   // ---------------------------------------------------------------- monsters
 
+  /** The dummy stands, sways, and lets poison and chill run out on it; it is as hard to hit as a monster of the hero's level. */
+  private updateDummy(m: Monster, dt: number) {
+    if (m.rockT && (m.rockT -= dt) <= 0) m.rockT = 0;
+    if (m.chill > 0) m.chill -= dt;
+    if (m.burnT && (m.burnT -= dt) <= 0) m.burnT = 0;
+    m.stun = 0;
+    m.fleeT = 0;
+    m.knock = { x: 0, y: 0 };
+    if (m.level !== this.char.level) {
+      m.level = this.char.level;
+      m.def_ = monsterStats(MONSTERS.imp, m.level, 'normal', [], this.char.difficulty).def;
+    }
+    if (m.poison.t > 0) {
+      const step = Math.min(dt, m.poison.t);
+      m.poison.t -= dt;
+      this.hitDummy(m, m.poison.dps * step);
+    }
+  }
+
   private updateMonsters(dt: number) {
     const a = this.area;
     const p = this.player;
@@ -4055,6 +4150,10 @@ export class World {
         continue;
       }
       if (m.flash > 0) m.flash -= dt;
+      if (m.dummy) {
+        this.updateDummy(m, dt);
+        continue;
+      }
       if (m.curse && m.curse.t > 0) m.curse.t -= dt;
       if (m.sunder && m.sunder.t > 0) m.sunder.t -= dt;
       if (m.shieldT && (m.shieldT -= dt) <= 0) m.shield = m.shieldT = 0;
@@ -5351,7 +5450,8 @@ export class World {
     if (!this.minions.length) return;
     const p = this.player;
     const l = this.area.level;
-    const calm = this.inTown || p.dead;
+    // In town servants stay at heel, unless the hero is at the training dummy.
+    const calm = p.dead || (this.inTown && !this.skillsAllowedAt(p.x, p.y));
     for (const mi of this.minions) {
       if (mi.dead) continue;
       if (mi.flash > 0) mi.flash -= dt;

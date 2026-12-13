@@ -10,7 +10,8 @@ describe('town', () => {
     const w = makeWorld();
     expect(w.area.def.id).toBe('town');
     expect(w.area.npcs.map((n) => n.kind).sort()).toEqual(['captain', 'fence', 'healer', 'sage', 'smith', 'stranger']);
-    expect(w.area.monsters.length).toBe(0);
+    // Nothing in town but the training dummy.
+    expect(w.area.monsters.map((m) => m.def.id)).toEqual(['dummy']);
     expect(w.vendors.smith.length).toBeGreaterThan(5);
     w.cmdSkill('attack', w.player.x + 1, w.player.y);
     run(w, 0.5);

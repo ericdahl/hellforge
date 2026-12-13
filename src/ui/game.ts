@@ -608,7 +608,9 @@ export class Game implements PanelHost {
       });
     }
     // Skills
-    const sk = c.hotbar.join(',') + (w.inTown ? 't' : '');
+    // In town skills sleep, except beside the training dummy.
+    const sleeping = !w.skillsAllowedAt(p.x, p.y);
+    const sk = c.hotbar.join(',') + (sleeping ? 't' : '');
     if (this.hudCache.sk !== sk) {
       this.hudCache.sk = sk;
       H.skills.querySelectorAll<HTMLElement>('.sbtn').forEach((el, i) => {
@@ -624,7 +626,7 @@ export class Game implements PanelHost {
         }
         el.classList.toggle('empty', !id);
       });
-      H.skills.classList.toggle('town', w.inTown);
+      H.skills.classList.toggle('town', sleeping);
     }
     // Greyed out: not enough mana, or (for Slag Burst) not enough Heat.
     const free = !!p.buffs.shrine_clarity;
@@ -1220,7 +1222,7 @@ export class Game implements PanelHost {
     const slot = button === 'right' ? 1 : 0;
     const skill = w.char.hotbar[slot] ?? 'attack';
     if (button === 'right') {
-      if (w.inTown) return;
+      if (!w.skillsAllowedAt(pick.monster?.x ?? g.x, pick.monster?.y ?? g.y)) return;
       return w.cmdSkill(skill, pick.monster?.x ?? g.x, pick.monster?.y ?? g.y, pick.monster?.id);
     }
     if (!repeat) {
@@ -1228,7 +1230,7 @@ export class Game implements PanelHost {
       if (label !== null) return w.cmdInteract({ kind: 'item', id: label });
     }
     if (pick.monster) return w.cmdSkill(skill, pick.monster.x, pick.monster.y, pick.monster.id);
-    if (this.mouse.shift && !w.inTown) return w.cmdSkill(skill, g.x, g.y);
+    if (this.mouse.shift && w.skillsAllowedAt(g.x, g.y)) return w.cmdSkill(skill, g.x, g.y);
     if (!repeat) {
       const item = this.itemPictureAt(x, y);
       if (item !== null) return w.cmdInteract({ kind: 'item', id: item });
@@ -1326,7 +1328,7 @@ export class Game implements PanelHost {
     if (/^Key[QWER]$/.test(code) && !this.panel) {
       const slot = 'QWER'.indexOf(code[3]);
       const s = w.char.hotbar[slot];
-      if (!s || w.inTown || w.player.action) return;
+      if (!s || w.player.action) return;
       const cam = this.renderer.cam;
       const g = cam.toWorld(this.mouse.x, this.mouse.y);
       const wp = cam.toWorld(this.mouse.x, this.mouse.y + 18 * cam.zoom);

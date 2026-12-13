@@ -611,6 +611,8 @@ function genTown(spec: LevelSpec): Level {
     caravan: { x: cx + 10, y: cy + 2 },
     captain: { x: cx - 9, y: cy + 1 },
     stranger: { x: cx + 11, y: cy - 8 },
+    // The training dummy stands in open ground north of the stash, away from every door and stall.
+    dummy: { x: cx + 2, y: cy - 7 },
   };
   l.waypoint = { x: cx - 2, y: cy - 2 };
   l.start = { x: cx + 2, y: cy + 3 };

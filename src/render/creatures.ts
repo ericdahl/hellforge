@@ -74,6 +74,7 @@ export function drawMonsterShape(ctx: CanvasRenderingContext2D, shape: string, c
       case 'slag': slag(ctx, color, s); break;
       case 'eater': eater(ctx, color, s); break;
       case 'phylactery': phylactery(ctx, color, s); break;
+      case 'dummy': dummy(ctx, color, s); break;
       case 'frostwright': frostwright(ctx, color, s); break;
       case 'ballista': ballista(ctx, color, s); break;
       case 'bellows': bellows(ctx, color, s); break;
@@ -2606,6 +2607,56 @@ function tripod(ctx: CanvasRenderingContext2D, top: number, c: string) {
   limb(ctx, [0, top, -9, -1], 2, shade(c, -0.25));
   limb(ctx, [0, top, 9, -1], 2, c);
   limb(ctx, [0, top, 1, -4], 2.2, shade(c, -0.1));
+}
+
+/** The training dummy: a straw body bound with iron on a post, arms out on a crossbar, a sack for a head. */
+function dummy(ctx: CanvasRenderingContext2D, c: string, s: S) {
+  const wood = '#6e4c2c';
+  // Post and the block it stands in.
+  poly(ctx, [-7, 0, 7, 0, 5, -4, -5, -4]);
+  fillInk(ctx, lin(ctx, -7, -4, 7, 0, shade(wood, -0.15)), 0.9);
+  limb(ctx, [0, -3, 0, -42], 3, lin(ctx, -2, -42, 2, 0, wood), 1.2);
+  // Crossbar arms, a straw bundle at each end.
+  limb(ctx, [-13, -31, 13, -30], 2.4, lin(ctx, -13, -32, 13, -29, shade(wood, 0.1)), 1.1);
+  for (const x of [-14, 14]) {
+    ellipse(ctx, x, -30.5, 3.2, 2.4);
+    fillInk(ctx, rad(ctx, x, -31, 3.4, shade(c, 0.05)), 0.8);
+  }
+  // Straw body, bound with two iron bands.
+  poly(ctx, [-7, -14, -8, -24, -6, -33, 6, -33, 8, -24, 7, -14]);
+  fillInk(ctx, lin(ctx, -8, -33, 8, -14, c), 1);
+  ctx.strokeStyle = alpha(shade(c, -0.35), 0.8);
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  for (let i = -5; i <= 5; i += 2.5) {
+    ctx.moveTo(i, -31);
+    ctx.lineTo(i * 1.1 + 0.6, -16);
+  }
+  ctx.stroke();
+  for (const y of [-19, -28]) limb(ctx, [-7.6, y, 7.6, y], 1.4, IRON, 0.8);
+  // Loose straw at the hem.
+  ctx.strokeStyle = shade(c, 0.15);
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (let i = -6; i <= 6; i += 2) {
+    ctx.moveTo(i, -14);
+    ctx.lineTo(i + Math.sin(s.t * 2 + i) * 0.6, -11);
+  }
+  ctx.stroke();
+  // Sack head with stitched eyes.
+  circle(ctx, 0, -38, 5.2);
+  fillInk(ctx, rad(ctx, -1, -39, 5.4, '#b89a70'), 1);
+  limb(ctx, [-5, -35, 5, -35], 1, shade(c, -0.25), 0.6);
+  ctx.strokeStyle = '#3a2a1a';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (const ex of [-2, 2]) {
+    ctx.moveTo(ex - 0.9, -39.9);
+    ctx.lineTo(ex + 0.9, -38.1);
+    ctx.moveTo(ex + 0.9, -39.9);
+    ctx.lineTo(ex - 0.9, -38.1);
+  }
+  ctx.stroke();
 }
 
 /** Ballista turret: a crossbow on a tripod. The arms flex and the string snaps forward as it shoots. */
