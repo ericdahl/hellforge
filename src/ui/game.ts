@@ -11,6 +11,7 @@ import { Audio, placeSound } from './audio';
 import { h, isTouch } from './dom';
 import { forgeKey, resetForgeUi } from './forge';
 import { BUZZ, Haptics } from './haptics';
+import { PadNav, type NavDir } from './padnav';
 import { aimOffset, GamepadInput, PAD, PAD_REACH, padMoveTarget, padPick, screenDirToWorld } from './gamepad';
 import { isUpgrade } from './compare';
 import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
@@ -29,6 +30,15 @@ const AIM_LINGER = 0.6;
 const AIM_SNAP = 0.8;
 /** With a monster this near, in tiles, A fights rather than reaching for something to pick up. */
 const PAD_FIGHT = 4;
+/** The panels LB and RB step between. */
+const HERO_PANELS: PanelKind[] = ['character', 'inventory', 'skills'];
+/** Seconds a D-pad direction is held before it repeats, and then how often it does. */
+const NAV_DELAY = 0.4;
+const NAV_REPEAT = 0.12;
+/** Pixels a second the right stick scrolls a panel, pushed all the way. */
+const PAD_SCROLL = 900;
+/** What B says to the forge: the same as Escape, which backs out of a job's choices or the hammer's swing. */
+const ESCAPE = { code: 'Escape', repeat: false, preventDefault() {} } as KeyboardEvent;
 
 /** How many messages the Message Log keeps. */
 const LOG_LINES = 40;
@@ -121,6 +131,10 @@ export class Game implements PanelHost {
   private padAim: { x: number; y: number; t: number } | null = null;
   /** Whether A, still held, was pressed to pick something up: it does not go on to swing at the air. */
   private padReached = false;
+  /** The focused cell of the open panel, or of the death screen or a story beat. */
+  private nav = new PadNav();
+  /** Which way the D-pad (or the left stick) held last frame, and how long until it repeats. */
+  private navHeld: { dir: NavDir | null; t: number } = { dir: null, t: 0 };
 
   constructor(root: HTMLElement, char: Character, onExit: () => void, seed?: number, intro = false) {
     this.root = root;
@@ -933,6 +947,7 @@ export class Game implements PanelHost {
     if (this.panel !== p) this.audio.play('ui_open');
     if (this.panel !== p) {
       this.sel = null;
+      this.nav.reset();
       if (p === 'forge') resetForgeUi();
       if (p === 'stash') resetStashUi();
       if (p === 'skills') resetSkillUi();
@@ -956,6 +971,7 @@ export class Game implements PanelHost {
     this.sel = null;
     this.panelEl.classList.add('hidden');
     this.panelEl.innerHTML = '';
+    this.nav.reset();
     this.save();
   }
 
@@ -967,6 +983,11 @@ export class Game implements PanelHost {
     this.panelEl.classList.remove('hidden');
     const body = this.panelEl.querySelector('.p-body');
     if (body) body.scrollTop = scroll;
+    if (this.padMode) {
+      const hint = ['A choose', ...(panelItemContext(this.panel) && this.panel !== 'forge' ? ['X use'] : []), 'B close', ...(HERO_PANELS.includes(this.panel) ? ['LB RB switch'] : [])];
+      this.panelEl.querySelector('.p-head .p-title')?.after(h('span', { class: 'pad-hint' }, hint.join(' · ')));
+      this.nav.sync(this.panelEl);
+    }
   }
 
   select(s: Selection | null) {
@@ -1238,6 +1259,9 @@ export class Game implements PanelHost {
     if (this.padMode === on) return;
     this.padMode = on;
     this.hud.root.classList.toggle('pad', on);
+    this.root.classList.toggle('pad-mode', on);
+    // The panel's header says which buttons do what while the pad is in hand.
+    if (this.panel) this.refresh();
     this.hud.root.querySelectorAll<HTMLElement>('.key[data-pad]').forEach((el) => {
       el.dataset.keys ??= el.textContent ?? '';
       el.textContent = on ? el.dataset.pad! : el.dataset.keys;
@@ -1268,21 +1292,66 @@ export class Game implements PanelHost {
     if (this.deathWait > 0) return;
     if (!this.overlayEl.classList.contains('hidden')) {
       if (this.padWalk.on) this.padStop();
-      return this.padOverlay();
+      return this.padOverlay(dt);
     }
-    if (this.panel) return this.padPanel();
+    if (this.panel) return this.padPanel(dt);
     this.padPlay(dt);
   }
 
-  /** The death screen, a story beat or the victory: A presses its main button. */
-  private padOverlay() {
-    if (this.pad.pressed[PAD.A]) this.overlayEl.querySelector<HTMLElement>('.btn.primary')?.click();
+  /** The death screen, a story beat or the victory: the D-pad moves between its buttons and A presses one. */
+  private padOverlay(dt: number) {
+    this.nav.sync(this.overlayEl);
+    const dir = this.navDir(dt);
+    if (dir) this.nav.move(this.overlayEl, dir);
+    if (this.pad.pressed[PAD.A]) this.nav.press();
   }
 
-  /** In a panel: B or Start closes it. */
-  private padPanel() {
+  /**
+   * In a panel the D-pad (or the left stick) moves the focus and A clicks what has it; X does an item's main action,
+   * as a right click does; B backs out of a forge job or closes the panel; LB and RB step between the character,
+   * inventory and skills; the right stick scrolls.
+   */
+  private padPanel(dt: number) {
     const g = this.pad;
-    if (g.pressed[PAD.B] || g.pressed[PAD.START]) this.close();
+    const root = this.panelEl;
+    this.nav.sync(root);
+    if (g.pressed[PAD.START]) return this.close();
+    if (g.pressed[PAD.B]) {
+      if (this.panel === 'forge' && forgeKey(this, ESCAPE)) return;
+      return this.close();
+    }
+    const step = g.pressed[PAD.RB] ? 1 : g.pressed[PAD.LB] ? -1 : 0;
+    const at = HERO_PANELS.indexOf(this.panel!);
+    if (step && at >= 0) return this.open(HERO_PANELS[(at + step + HERO_PANELS.length) % HERO_PANELS.length]);
+    const dir = this.navDir(dt);
+    if (dir) this.nav.move(root, dir);
+    if (g.pressed[PAD.A]) this.nav.press();
+    if (g.pressed[PAD.X]) {
+      const sel = this.selectionOf(this.nav.el);
+      if (sel) this.runItemAction(sel, (a) => !!a.primary);
+    }
+    if (g.right && Math.abs(g.right.y) > 0.3) {
+      let box: HTMLElement | null = this.nav.el ?? root;
+      while (box && box !== root && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      (box ?? root).scrollBy(0, g.right.y * g.right.mag * PAD_SCROLL * dt);
+    }
+  }
+
+  /** The way the D-pad, or the left stick pushed well over, is pressed: once, then over and over while it is held. */
+  private navDir(dt: number): NavDir | null {
+    const g = this.pad;
+    const s = g.left;
+    const dir: NavDir | null = g.down[PAD.UP] ? 'up' : g.down[PAD.DOWN] ? 'down' : g.down[PAD.LEFT] ? 'left' : g.down[PAD.RIGHT] ? 'right'
+      : s && s.mag > 0.5 ? (Math.abs(s.x) > Math.abs(s.y) ? (s.x > 0 ? 'right' : 'left') : s.y > 0 ? 'down' : 'up') : null;
+    const h = this.navHeld;
+    if (dir !== h.dir) {
+      h.dir = dir;
+      h.t = NAV_DELAY;
+      return dir;
+    }
+    if (!dir || (h.t -= dt) > 0) return null;
+    h.t = NAV_REPEAT;
+    return dir;
   }
 
   private padPlay(dt: number) {
@@ -1291,9 +1360,13 @@ export class Game implements PanelHost {
     const p = w.player;
     if (g.pressed[PAD.START]) return this.open('menu');
     if (g.pressed[PAD.SELECT]) this.toggleMap();
-    if (g.pressed[PAD.UP]) return this.open('inventory');
-    if (g.pressed[PAD.LEFT]) return this.open('character');
-    if (g.pressed[PAD.RIGHT]) return this.open('skills');
+    // The direction that opened a panel does not also move its focus.
+    const opens: [number, PanelKind, NavDir][] = [[PAD.UP, 'inventory', 'up'], [PAD.LEFT, 'character', 'left'], [PAD.RIGHT, 'skills', 'right']];
+    for (const [b, kind, dir] of opens) {
+      if (!g.pressed[b]) continue;
+      this.navHeld = { dir, t: NAV_DELAY };
+      return this.open(kind);
+    }
     if (g.pressed[PAD.DOWN]) this.cycleLabels();
     if (p.dead) return;
     if (g.pressed[PAD.RB]) w.castTownPortal();
@@ -1490,7 +1563,12 @@ export class Game implements PanelHost {
 
   /** The item tile or vendor row under a screen point, if any. */
   private itemAt(x: number, y: number): Selection | null {
-    const el = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-uid]');
+    return this.selectionOf(document.elementFromPoint(x, y) as HTMLElement | null);
+  }
+
+  /** The item tile or vendor row an element is, or is in, if any. */
+  private selectionOf(target: HTMLElement | null): Selection | null {
+    const el = target?.closest<HTMLElement>('[data-uid]');
     if (!el || !this.panelEl.contains(el)) return null;
     return { uid: Number(el.dataset.uid), from: el.dataset.from as Selection['from'], slot: (el.dataset.slot || undefined) as Selection['slot'] };
   }

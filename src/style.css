@@ -462,6 +462,10 @@ button {
 .hud.pad .key[data-pad='X'] { color: #6ab4ff; }
 .hud.pad .key[data-pad='Y'] { color: #f4d35a; }
 .hud.pad .bslot .key { font-size: 8px; }
+/* The controller's focus in a panel, and the line in a panel's header saying which buttons do what. */
+/* Drawn inside the edge, so a box that scrolls or clips its contents never cuts it off. */
+.pad-mode .pad-focus { outline: 3px solid #7fd8ff; outline-offset: -3px; box-shadow: 0 0 12px 2px rgba(127, 216, 255, 0.55), inset 0 0 10px rgba(127, 216, 255, 0.35); }
+.pad-hint { flex: 1; margin: 0 8px; font-size: 10px; color: #9fc8e0; text-align: right; line-height: 1.2; }
 /* What A would reach for. */
 .hud.pad .ctxbtn::before { content: 'A'; display: inline-block; width: 1.3em; height: 1.3em; line-height: 1.3em; margin-right: 6px; border-radius: 50%; background: rgba(0, 0, 0, 0.78); color: #7ed86a; font-weight: bold; text-align: center; }
 

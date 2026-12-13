@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.91.0',
+    date: '2026-12-13',
+    notes: [
+      'Every panel now works with a controller alone. The D-pad or left stick moves a blue outline between cells, A chooses, X does what a right-click does, B closes, and LB and RB switch between character, inventory and skills.',
+      'The forge, the volume sliders and the death, story and victory screens answer the pad too.',
+    ],
+  },
+  {
     version: '0.90.0',
     date: '2026-12-13',
     notes: [

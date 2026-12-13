@@ -159,3 +159,118 @@ test('A picks up what lies in reach, and the right stick aims', async ({ page },
   await expect.poll(() => world(page, 'g.renderer.aim')).toBe(null);
   expect(errors).toEqual([]);
 });
+
+/** Steps the panel's focus toward the first element matching `target` with the D-pad, until it gets there. */
+async function padTo(page: Page, target: string) {
+  for (let i = 0; i < 20; i++) {
+    const dir = await page.evaluate((sel) => {
+      const t = document.querySelector(sel);
+      const f = document.querySelector('.pad-focus');
+      if (!t || !f) return 'missing';
+      if (t === f || t.contains(f)) return 'here';
+      const a = f.getBoundingClientRect();
+      const b = t.getBoundingClientRect();
+      const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+      const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+      // Prefer the axis where the target is not already level with the focus.
+      const levelY = b.top < a.bottom - 1 && b.bottom > a.top + 1;
+      const levelX = b.left < a.right - 1 && b.right > a.left + 1;
+      if (levelY && !levelX) return dx > 0 ? 'RIGHT' : 'LEFT';
+      if (levelX && !levelY) return dy > 0 ? 'DOWN' : 'UP';
+      return Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? 'DOWN' : 'UP') : dx > 0 ? 'RIGHT' : 'LEFT';
+    }, target);
+    if (dir === 'here') return;
+    if (dir === 'missing') throw new Error(`no focus, or nothing matches ${target}`);
+    await press(page, B[dir as 'UP']);
+  }
+  throw new Error(`the D-pad never reached ${target}`);
+}
+
+test('the panels work with the pad alone: equip, learn a skill, the menu', async ({ page }, info) => {
+  const errors = await start(page, 'reaver', 3);
+  // Take the sword off so there is something to put on.
+  const uid = await world<number>(page, "(() => { const it = w.char.equipment.weapon; w.unequip('weapon'); return it.uid; })()");
+
+  // Up on the D-pad opens the inventory, with an outline on the first item.
+  await press(page, B.UP);
+  await expect(page.locator('.panel.inv')).toBeVisible();
+  await expect(page.locator('.panel.inv .pad-focus')).toHaveCount(1);
+  await expect(page.locator('.panel.inv .pad-hint')).toContainText('B close');
+  await padTo(page, `.grid .itm[data-uid="${uid}"]`);
+  await press(page, B.A);
+  await expect(page.locator('.detail .acts')).toBeVisible();
+  await padTo(page, '.detail .acts .btn.primary');
+  await expect(page.locator('.detail .acts .btn.pad-focus')).toHaveText(/^Equip/);
+  await page.screenshot({ path: `test-results/${info.project.name}-gamepad-inventory.png` });
+  await press(page, B.A);
+  await expect.poll(() => world(page, 'w.char.equipment.weapon?.uid')).toBe(uid);
+
+  // X does an item's main action: off, and on again.
+  await padTo(page, `.doll .itm[data-uid="${uid}"]`);
+  await press(page, B.X);
+  await expect.poll(() => world(page, '!!w.char.equipment.weapon')).toBe(false);
+  await padTo(page, `.grid .itm[data-uid="${uid}"]`);
+  await press(page, B.X);
+  await expect.poll(() => world(page, 'w.char.equipment.weapon?.uid')).toBe(uid);
+
+  // RB steps on to the skills: learn the first skill that is open.
+  await world(page, '(w.char.skillPoints = 1, w.char.level = 6)');
+  await press(page, B.RB);
+  await expect(page.locator('.panel.skl')).toBeVisible();
+  const skill = await page.locator('.tnode.open').first().getAttribute('data-skill');
+  await padTo(page, `.tnode[data-skill="${skill}"]`);
+  await press(page, B.A);
+  await padTo(page, '.skl-learn-btn');
+  await page.screenshot({ path: `test-results/${info.project.name}-gamepad-skills.png` });
+  await press(page, B.A);
+  await expect.poll(() => world(page, `w.char.skills['${skill}'] ?? 0`)).toBe(1);
+  // LB goes back to the inventory, and B closes it.
+  await press(page, B.LB);
+  await expect(page.locator('.panel.inv')).toBeVisible();
+  await press(page, B.B);
+  await expect(page.locator('.panel-wrap')).toBeHidden();
+
+  // The menu's sliders move with left and right.
+  await press(page, B.START);
+  await expect(page.locator('.panel.menu')).toBeVisible();
+  const vol = (await world<number>(page, 'g.settings.soundVol')) as number;
+  await padTo(page, '.panel.menu input[type=range]');
+  await press(page, B.LEFT);
+  expect(await world(page, 'g.settings.soundVol')).toBeCloseTo(vol - 0.05);
+  await press(page, B.START);
+  await expect(page.locator('.panel-wrap')).toBeHidden();
+
+  // How to Play lists the pad's buttons once it has been used.
+  await page.evaluate(() => (window as any).game.open('help'));
+  await expect(page.locator('.help-t th', { hasText: 'Controller' })).toBeVisible();
+  await expect(page.locator('.help-t')).toContainText('D-pad to an item and A');
+  await press(page, B.B);
+  await expect(page.locator('.panel-wrap')).toBeHidden();
+
+  // The forge's jobs can be reached, and B closes it.
+  await page.evaluate(() => (window as any).game.open('forge'));
+  await expect(page.locator('.panel.forge')).toBeVisible();
+  await padTo(page, `.doll .itm[data-uid="${uid}"]`);
+  await press(page, B.A);
+  await expect(page.locator('.forge-acts .fact').first()).toBeVisible();
+  await padTo(page, '.forge-acts .fact');
+  await page.screenshot({ path: `test-results/${info.project.name}-gamepad-forge.png` });
+  await press(page, B.B);
+  await expect(page.locator('.panel-wrap')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('the death screen answers the pad', async ({ page }, info) => {
+  const errors = await start(page, 'reaver', 3);
+  await world(page, "w.enterArea('cinder_fields', 'start')");
+  await press(page, B.DOWN);
+  await world(page, '(w.player.invuln = 0, w.damagePlayer({ phys: 1e9, fire: 0, cold: 0, light: 0, poison: 0 }, { level: 99 }))');
+  const town = page.getByRole('button', { name: 'Respawn in Town' });
+  await expect(town).toBeVisible({ timeout: 10000 });
+  await expect(town).toHaveClass(/pad-focus/);
+  await page.screenshot({ path: `test-results/${info.project.name}-gamepad-death.png` });
+  await press(page, B.A);
+  await expect(page.locator('.overlay')).toBeHidden();
+  await expect.poll(() => world(page, 'w.inTown')).toBe(true);
+  expect(errors).toEqual([]);
+});
