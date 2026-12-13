@@ -107,6 +107,30 @@ export const SKILLS: SkillDef[] = [
     desc: 'Spin through enemies, striking everything in your path.',
     lines: (p) => [`+${p.dmgPct}% Damage`, `Distance: ${p.range} yards`], color: '#9fd2e6', glyph: '🌀',
   },
+  {
+    id: 'cleave', name: 'Cleave', classId: 'reaver', reqLevel: 6, prereq: ['bash'], kind: 'cone', weapon: 'melee',
+    mana: () => 4, params: (l) => ({ dmgPct: 20 + 10 * l, range: 2 }),
+    desc: 'A wide swing that strikes every enemy in an arc in front of you.',
+    lines: (p) => [`+${p.dmgPct}% Damage`, `Reach: ${p.range} yards`], color: '#c8ccd4', glyph: '⌒',
+  },
+  {
+    id: 'howl', name: 'Howl', classId: 'reaver', reqLevel: 12, prereq: ['war_cry'], kind: 'nova', element: 'phys',
+    mana: () => 8, params: (l) => ({ radius: 5, duration: Math.min(6, 2.5 + 0.25 * l) }),
+    desc: 'A terrible cry: enemies nearby turn and run. Bosses, uniques and wardens stand their ground.',
+    lines: (p) => [`Fear: ${p.duration!.toFixed(1)}s`, `Radius: ${p.radius} yards`], color: '#a89a80', glyph: '🐺',
+  },
+  {
+    id: 'bloodlust', name: 'Bloodlust', classId: 'reaver', reqLevel: 12, prereq: ['weapon_mastery'], kind: 'passive',
+    mana: () => 0, params: (l) => ({ pct: Math.min(8, 1 + 0.5 * l), pct2: 3 + l }),
+    desc: 'Passive: every kill feeds you, and a killing spree quickens your arm.',
+    lines: (p) => [`Each kill restores ${p.pct}% of Max Life`, `+${p.pct2}% attack speed during a killing spree`], color: '#b02a2a', glyph: '🩸',
+  },
+  {
+    id: 'blood_rage', name: 'Blood Rage', classId: 'reaver', reqLevel: 24, prereq: ['battle_shout'], kind: 'buff',
+    mana: () => 15, params: (l) => ({ pct: 30 + 6 * l, pct2: Math.round((3 + 0.3 * l) * 10) / 10, pct3: 20, duration: 15 + l }),
+    desc: 'Give in to the red mist: far more damage, and every blow feeds you, but you take more damage too.',
+    lines: (p) => [`+${p.pct}% Damage`, `${p.pct2}% Life stolen per hit`, `+${p.pct3}% damage taken`, `Duration: ${p.duration}s`], color: '#e03a2a', glyph: '😡',
+  },
   // ------------------------------------------------------------ Arcanist
   {
     id: 'fire_bolt', name: 'Fire Bolt', classId: 'arcanist', reqLevel: 1, kind: 'projectile', element: 'fire',

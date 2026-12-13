@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.84.0',
+    date: '2026-12-13',
+    notes: [
+      'The Reaver has four new skills. Cleave swings wide and strikes every enemy in an arc in front of you.',
+      'Howl makes the enemies around you turn and run for a few seconds. Bosses, uniques and wardens stand their ground.',
+      'Bloodlust: every kill restores some life, and a killing spree quickens your attacks.',
+      'Blood Rage gives you more damage and life steal for a while, but you take more damage too.',
+    ],
+  },
+  {
     version: '0.83.0',
     date: '2026-12-13',
     notes: [

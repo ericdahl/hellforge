@@ -15,9 +15,9 @@ export interface BranchDef {
 
 export const SKILL_TREES: Record<ClassId, BranchDef[]> = {
   reaver: [
-    { id: 'combat', name: 'Combat', skills: ['bash', 'frenzy', ['leap', 1], 'whirlwind'] },
-    { id: 'warcries', name: 'Warcries', skills: ['war_cry', 'battle_shout'] },
-    { id: 'masteries', name: 'Masteries', skills: ['iron_skin', 'weapon_mastery'] },
+    { id: 'combat', name: 'Combat', skills: ['bash', ['cleave', 1], 'frenzy', ['leap', 1], 'whirlwind'] },
+    { id: 'warcries', name: 'Warcries', skills: ['war_cry', ['howl', 1], 'battle_shout', 'blood_rage'] },
+    { id: 'masteries', name: 'Masteries', skills: ['iron_skin', 'weapon_mastery', 'bloodlust'] },
   ],
   arcanist: [
     { id: 'fire', name: 'Fire', skills: ['fire_bolt', 'fireball', 'meteor'] },

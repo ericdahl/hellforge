@@ -84,7 +84,7 @@ test('the skill tree shows branches, requirements and what each skill is waiting
   expect(errors).toEqual([]);
 });
 
-test('every class has a tree that fits', async ({ page }) => {
+test('every class has a tree that fits', async ({ page }, info) => {
   for (const cls of ['reaver', 'arcanist', 'hunter', 'forgewright', 'hiveborn']) {
     await page.goto(`/?autostart&seed=5&class=${cls}`);
     await page.waitForFunction(() => !!(window as any).game);
@@ -95,5 +95,6 @@ test('every class has a tree that fits', async ({ page }) => {
     const fits = await page.locator('.tree').evaluate((el) => { const b = el.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1; });
     expect(fits, cls).toBe(true);
     await expect(page.locator('.tnode.sel')).toHaveCount(1);
+    if (cls === 'reaver') await page.screenshot({ path: `test-results/${info.project.name}-skilltree-reaver.png` });
   }
 });
