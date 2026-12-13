@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AREA_BY_ID, DIFFICULTY_LEVELS } from '../src/game/areas';
 import {
-  afflictionCount, AFFLICTIONS, dailyBetter, dailyDay, DEPTH_BASE_LEVEL, DEPTH_BOSSES, depthCinders, depthDef, depthFortune, depthId, depthOf,
-  depthStarts, DEPTHS_TOWN, isBossDepth, isDepthId,
+  afflictionCount, AFFLICTIONS, BOON_IDS, BOON_MAX, BOONS, boonTally, dailyBetter, dailyDay, DEPTH_BASE_LEVEL, DEPTH_BOSSES, depthCinders, depthDef,
+  depthFortune, depthId, depthOf, depthStarts, DEPTHS_TOWN, isBossDepth, isDepthId, rollBoons, type BoonId,
 } from '../src/game/depths';
 import { idx } from '../src/game/map';
 import { MONSTERS } from '../src/game/monsters';
 import { Rng } from '../src/game/rng';
-import { elemDamage, type World } from '../src/game/world';
+import { elemDamage, World } from '../src/game/world';
 import { floodOpen, makeWorld, run } from './helpers';
 
 /** A hero strong enough to stand in the Underforge, with it open. Dry Hall is already theirs, so a warden pays only what its floor pays. */
@@ -144,6 +144,7 @@ describe('descending', () => {
     expect(w.char.forge.cinders).toBe(cinders + depthCinders(1));
     expect(w.char.deepest).toEqual([1]);
     expect(w.interactLabel({ kind: 'exit', index: stairs })).toBe('Descend to Depth 2');
+    w.takeBoon(0);
     w.player.x = e.x + 0.5;
     w.player.y = e.y + 0.5;
     w.cmdInteract({ kind: 'exit', index: stairs });
@@ -411,5 +412,307 @@ describe('the Daily Descent', () => {
     expect(dailyBetter({ ...r, time: 90 }, r)).toBe(true);
     expect(dailyBetter({ ...r, deaths: 1 }, r)).toBe(true);
     expect(dailyBetter(r, r)).toBe(false);
+  });
+});
+
+describe('boons', () => {
+  const DAY = 20261118;
+
+  /** Stands the hero on the stairs down and tries them. */
+  function tryStairs(w: World) {
+    const i = downStairs(w);
+    const e = w.area.level.exits[i];
+    w.player.x = e.x + 0.5;
+    w.player.y = e.y + 0.5;
+    w.player.invuln = 999;
+    w.cmdInteract({ kind: 'exit', index: i });
+    run(w, 0.5);
+  }
+
+  /** A monster on the floor that is no warden, at full life with nothing on it. */
+  function victim(w: World) {
+    const m = w.area.monsters.find((x) => !x.dead && !x.warden && !x.calm && !x.superId && !x.mods.length && !x.def.slag)!;
+    m.life = m.maxLife;
+    m.shield = 0;
+    return m;
+  }
+
+  /** How much the same blow takes off a monster. */
+  function blow(w: World, m = victim(w)) {
+    m.life = m.maxLife;
+    w.damageMonster(m, elemDamage('phys', m.maxLife * 0.1));
+    return m.maxLife - m.life;
+  }
+
+  /** How much the same blow takes off the hero. */
+  function hurt(w: World) {
+    w.player.invuln = 0;
+    w.player.life = w.stats.maxLife;
+    w.damagePlayer(elemDamage('fire', w.stats.maxLife * 0.3), { level: 40 });
+    return w.stats.maxLife - w.player.life;
+  }
+
+  it('each have a name and say what they do', () => {
+    expect(BOON_IDS.length).toBe(8);
+    for (const id of BOON_IDS) expect(BOONS[id].name.length * BOONS[id].text.length, id).toBeGreaterThan(0);
+    expect(boonTally(['fleet', 'pyre', 'fleet'])).toEqual([{ id: 'fleet', n: 2 }, { id: 'pyre', n: 1 }]);
+  });
+
+  it('killing a warden offers three different boons, and the choice opens a moment later', () => {
+    for (const seed of [1, 2, 3]) {
+      const w = deepWorld(seed);
+      w.descend(1);
+      expect(w.boonOffer).toBeNull();
+      slay(w);
+      const offer = w.boonOffer!;
+      expect(offer.length).toBe(3);
+      expect(new Set(offer).size).toBe(3);
+      for (const id of offer) expect(BOON_IDS).toContain(id);
+      expect(w.events).not.toContainEqual({ type: 'open', panel: 'boon' });
+      run(w, 1.5);
+      expect(w.events).toContainEqual({ type: 'open', panel: 'boon' });
+    }
+  });
+
+  it('taking one adds it and clears the offer', () => {
+    const w = deepWorld();
+    w.descend(1);
+    slay(w);
+    const id = w.boonOffer![1];
+    expect(w.takeBoon(1)).toBe(id);
+    expect(w.boons).toEqual([id]);
+    expect(w.boonCount(id)).toBe(1);
+    expect(w.boonOffer).toBeNull();
+    expect(w.takeBoon(0)).toBeNull();
+    expect(w.boons).toEqual([id]);
+  });
+
+  it('the stairs do not work while a boon is waiting to be chosen', () => {
+    const w = deepWorld();
+    w.descend(1);
+    slay(w);
+    run(w, 1.5);
+    w.events.length = 0;
+    tryStairs(w);
+    expect(w.depth).toBe(1);
+    expect(w.events).toContainEqual({ type: 'open', panel: 'boon' });
+    // Through a town portal and back, the offer is still there.
+    w.castTownPortal();
+    w.cmdInteract({ kind: 'portal' });
+    run(w, 2);
+    expect(w.area.def.id).toBe(DEPTHS_TOWN);
+    w.cmdInteract({ kind: 'portal' });
+    // Kept out of harm's way: whatever is about the portal does not get to finish the hero while the test waits.
+    run(w, 3, () => void (w.player.invuln = 999));
+    expect(w.depth).toBe(1);
+    expect(w.boonOffer?.length).toBe(3);
+    w.takeBoon(2);
+    tryStairs(w);
+    expect(w.depth).toBe(2);
+    expect(w.boons.length).toBe(1);
+  });
+
+  it('Whetted twice makes the same hit deal 30% more', () => {
+    const w = deepWorld();
+    w.descend(1);
+    const m = victim(w);
+    const plain = blow(w, m);
+    expect(plain).toBeGreaterThan(0);
+    w.runBoons = ['whetted', 'whetted'];
+    expect(blow(w, m)).toBeCloseTo(plain * 1.3, 5);
+  });
+
+  it('Captain strengthens servants and hirelings, not the hero', () => {
+    const w = deepWorld();
+    w.descend(1);
+    const m = victim(w);
+    // Any other creature will do to stand in for a servant: only that the blow comes from one matters.
+    const servant = w.area.monsters.find((x) => x !== m && !x.dead)!;
+    const plain = blow(w, m);
+    const byServant = () => {
+      m.life = m.maxLife;
+      w.damageMonster(m, elemDamage('phys', m.maxLife * 0.1), { minion: servant });
+      return m.maxLife - m.life;
+    };
+    const servantPlain = byServant();
+    w.runBoons = ['captain'];
+    expect(blow(w, m)).toBeCloseTo(plain, 5);
+    expect(byServant()).toBeCloseTo(servantPlain * 1.25, 5);
+  });
+
+  it('Thick Hide lowers damage taken by 10%', () => {
+    const w = deepWorld();
+    w.descend(1);
+    const plain = hurt(w);
+    expect(plain).toBeGreaterThan(0);
+    w.runBoons = ['thick_hide'];
+    expect(hurt(w)).toBeCloseTo(plain * 0.9, 5);
+  });
+
+  it('Bloodthirst heals on a kill, and Wellspring fills mana', () => {
+    const w = deepWorld();
+    w.descend(1);
+    w.runBoons = ['bloodthirst', 'wellspring'];
+    w.player.life = w.stats.maxLife * 0.5;
+    w.player.mana = 0;
+    const m = victim(w);
+    w.damageMonster(m, elemDamage('phys', m.maxLife * 10));
+    expect(m.dead).toBe(true);
+    expect(w.player.life).toBeCloseTo(w.stats.maxLife * 0.52 + w.stats.lifeOnKill, 5);
+    expect(w.player.mana).toBeCloseTo(w.stats.maxMana * 0.02 + w.stats.manaOnKill, 5);
+  });
+
+  it('Pyre bursts a slain monster in fire over those around it', () => {
+    const w = deepWorld();
+    w.descend(1);
+    w.runBoons = ['pyre', 'pyre', 'pyre'];
+    let burst = false;
+    for (let i = 0; i < 12 && !burst; i++) {
+      const m = victim(w);
+      const near = w.spawnMonster(w.area, 'brute', m.x, m.y, 'normal', {});
+      near.calm = false;
+      w.damageMonster(m, elemDamage('phys', m.maxLife * 10));
+      run(w, 0.2);
+      burst = near.life < near.maxLife;
+    }
+    expect(burst).toBe(true);
+  });
+
+  it('Fleet quickens the hero and Fortune finds more, but only in the Underforge', () => {
+    const w = deepWorld();
+    w.descend(1);
+    w.castTownPortal();
+    const speed = w.stats.moveSpeed;
+    const attack = w.stats.attackSpeed;
+    const found = (w as any).fortune();
+    w.runBoons = ['fleet', 'thick_hide', 'fortune'];
+    w.refreshStats();
+    expect(w.stats.moveSpeed).toBeGreaterThan(speed);
+    expect(w.stats.attackSpeed).toBeGreaterThan(attack);
+    expect((w as any).fortune()).toBe(found + 40);
+    const deep = hurt(w);
+    // Up in town through the portal, the boons are kept for the way back but do nothing.
+    w.enterArea(DEPTHS_TOWN, 'portal');
+    expect(w.boons).toEqual(['fleet', 'thick_hide', 'fortune']);
+    expect(w.stats.moveSpeed).toBeCloseTo(speed, 5);
+    expect((w as any).fortune()).toBe(0);
+    expect(hurt(w)).toBeGreaterThan(deep);
+  });
+
+  it('a boon held three times is never offered, and the three on offer always differ', () => {
+    const held: Partial<Record<BoonId, number>> = { whetted: BOON_MAX, fleet: BOON_MAX, pyre: 2 };
+    let sawPyre = false;
+    for (let seed = 1; seed <= 300; seed++) {
+      const offer = rollBoons(new Rng(seed), held);
+      expect(offer.length).toBe(3);
+      expect(new Set(offer).size).toBe(3);
+      expect(offer).not.toContain('whetted');
+      expect(offer).not.toContain('fleet');
+      sawPyre ||= offer.includes('pyre');
+    }
+    expect(sawPyre).toBe(true);
+    // With all but two held in full, only those two are left to offer.
+    const full = Object.fromEntries(BOON_IDS.map((id) => [id, BOON_MAX]));
+    full.fortune = 0;
+    full.captain = 1;
+    expect(rollBoons(new Rng(1), full).sort()).toEqual(['captain', 'fortune']);
+    // And a hero holding Whetted three times is not offered it again.
+    const w = deepWorld();
+    w.descend(1);
+    w.runBoons = ['whetted', 'whetted', 'whetted'];
+    for (let i = 0; i < 6; i++) {
+      w.enterArea(depthId(i + 2), 'exit', depthId(i + 1));
+      slay(w);
+      expect(w.boonOffer).not.toContain('whetted');
+      w.boonOffer = null;
+    }
+  });
+
+  it('two heroes on the same daily day and floor are offered the same, whatever else they did', () => {
+    const a = deepWorld(1234);
+    const b = makeWorld('hunter', 777);
+    b.char.level = 60;
+    b.setQuest('rekindle', 'rewarded');
+    b.descend(1);
+    slay(b);
+    b.takeBoon(0);
+    run(b, 3);
+    for (let i = 0; i < 50; i++) b.rng.next();
+    b.enterArea(DEPTHS_TOWN, 'start');
+    expect(b.boons).toEqual([]);
+    a.descendDaily(DAY);
+    b.descendDaily(DAY);
+    slay(a);
+    slay(b);
+    expect(a.boonOffer!.length).toBe(3);
+    expect(b.boonOffer).toEqual(a.boonOffer);
+    a.takeBoon(0);
+    b.takeBoon(0);
+    for (const w of [a, b]) w.enterArea(depthId(2), 'exit', depthId(1));
+    for (let i = 0; i < 30; i++) a.rng.next();
+    slay(a);
+    slay(b);
+    expect(b.boonOffer).toEqual(a.boonOffer);
+  });
+
+  it('starting a new descent clears the boons, and so does climbing out with no way back', () => {
+    const w = deepWorld();
+    w.descend(1);
+    slay(w);
+    w.takeBoon(0);
+    expect(w.boons.length).toBe(1);
+    w.descend(1);
+    expect(w.boons).toEqual([]);
+    expect(w.boonOffer).toBeNull();
+
+    slay(w);
+    w.takeBoon(0);
+    const up = w.area.level.exits.findIndex((e) => e.kind === 'up');
+    const e = w.area.level.exits[up];
+    w.player.x = e.x + 0.5;
+    w.player.y = e.y + 0.5;
+    w.cmdInteract({ kind: 'exit', index: up });
+    run(w, 0.5);
+    expect(w.area.def.id).toBe(DEPTHS_TOWN);
+    expect(w.boons).toEqual([]);
+  });
+
+  it('a daily keeps its boons on the run, so leaving and coming back keeps them, and ending it lets them go', () => {
+    const w = deepWorld();
+    w.descendDaily(DAY);
+    slay(w);
+    const id = w.boonOffer![0];
+    w.takeBoon(0);
+    expect(w.char.daily.run!.boons).toEqual([id]);
+    expect(w.runBoons).toEqual([]);
+    // Saved and loaded in another world, then back down at the deepest floor reached.
+    const again = new World(JSON.parse(JSON.stringify(w.char)), 99);
+    expect(again.boons).toEqual([id]);
+    expect(again.descendDaily(DAY)).toBe(true);
+    expect(again.depth).toBe(1);
+    expect(again.boonCount(id)).toBe(1);
+    // That floor's boon was already taken: clearing it again offers no other.
+    slay(again);
+    expect(again.boonOffer).toBeNull();
+    again.enterArea(depthId(2), 'exit', depthId(1));
+    slay(again);
+    expect(again.boonOffer?.length).toBe(3);
+    again.takeBoon(0);
+    const res = again.endDaily()!;
+    expect(res).not.toHaveProperty('boons');
+    expect(again.boons).toEqual([]);
+  });
+
+  it('a daily run saved before there were boons goes on without them', () => {
+    const w = deepWorld();
+    w.char.daily.run = { day: DAY, official: true, floor: 3, time: 50, deaths: 0 };
+    const old = new World(JSON.parse(JSON.stringify(w.char)), 5);
+    expect(old.boons).toEqual([]);
+    expect(old.descendDaily(DAY)).toBe(true);
+    expect(old.depth).toBe(3);
+    slay(old);
+    expect(old.boonOffer?.length).toBe(3);
+    old.takeBoon(0);
+    expect(old.char.daily.run!.boons!.length).toBe(1);
   });
 });

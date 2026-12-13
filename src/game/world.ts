@@ -11,7 +11,7 @@ import {
 } from './items';
 import {
   afflictionLabel, dailyBetter, dailyFloorSeed, DEPTH_BOSSES, DEPTH_STRIDE, depthCinders, depthDef, depthFortune, depthId, depthOf, depthStarts, DEPTHS_TOWN,
-  isDepthId,
+  isDepthId, rollBoons, dailyBoonSeed, type BoonId,
 } from './depths';
 import { DEED_BY_ID, deedReward, type DeedId } from './deeds';
 import { forgeApply, isJunk, type ForgeAction, type ForgeResult } from './forge';
@@ -116,7 +116,7 @@ export const LOOT_BOUNCE = 0.4;
 /** Seconds of world time between two packs' calls on noticing the hero. */
 export const WAKE_GAP = 1.5;
 
-export type Panel = 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily';
+export type Panel = 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily' | 'boon';
 
 export type GameEvent =
   | { type: 'sound'; id: SoundId; x?: number; y?: number }
@@ -784,6 +784,10 @@ export class World {
   private dailyFloors = 0;
   /** How the last Daily Descent to end this session went. */
   lastDaily: DailyResult | null = null;
+  /** Boons taken on the hero's own descent. A Daily Descent keeps its boons on the run instead, so that they are saved with it. */
+  runBoons: BoonId[] = [];
+  /** The three boons a fallen warden left to choose between, until one is taken. The stairs down wait for it. */
+  boonOffer: BoonId[] | null = null;
 
   /** The stash this hero shares with the others on the device. Whoever owns the world keeps it stored. */
   shared: SharedStash;
@@ -888,6 +892,43 @@ export class World {
     return this.area.def.depth ?? 0;
   }
 
+  /** The boons held on this descent, in the order they were taken. */
+  get boons(): readonly BoonId[] {
+    const run = this.char.daily.run;
+    return run ? (run.boons ?? []) : this.runBoons;
+  }
+
+  boonCount(id: BoonId): number {
+    return this.boons.filter((b) => b === id).length;
+  }
+
+  /** How many of a boon are working right now: none anywhere but the Underforge. */
+  private boon(id: BoonId): number {
+    // Asked for while the world is still being made, before the hero is anywhere.
+    return this.area?.def.depth ? this.boonCount(id) : 0;
+  }
+
+  /** Takes one of the boons on offer. It lasts until the descent ends. */
+  takeBoon(i: number): BoonId | null {
+    const id = this.boonOffer?.[i];
+    if (!id) return null;
+    const run = this.char.daily.run;
+    (run ? (run.boons ??= []) : this.runBoons).push(id);
+    this.boonOffer = null;
+    this.refreshStats();
+    this.fx({ kind: 'levelup', x: this.player.x, y: this.player.y, dur: 1 });
+    this.sound('quest');
+    return id;
+  }
+
+  /** The descent is over: its boons, and any offer still waiting, are gone. */
+  private dropBoons() {
+    const held = this.runBoons.length > 0;
+    this.runBoons = [];
+    this.boonOffer = null;
+    if (held && this.stats) this.refreshStats();
+  }
+
   wpKey(area: string) {
     return `${this.char.difficulty}:${area}`;
   }
@@ -947,6 +988,8 @@ export class World {
       add('ias', fr.stacks * pct);
       add('frw', (fr.stacks * pct) / 2);
     }
+    const fleet = this.boon('fleet');
+    if (fleet) add('frw', 10 * fleet), add('ias', 10 * fleet);
     return b;
   }
 
@@ -1347,7 +1390,7 @@ export class World {
     }
     this.spawnDrops(o.x, o.y, mlvl, 'unique');
     // One thing in every hoard is rare, and made for the hero's hands.
-    const prize = generateItem(this.luck, mlvl, { mf: this.stats.mf + depthFortune(this.depth), bonus: 8, classId: this.char.classId });
+    const prize = generateItem(this.luck, mlvl, { mf: this.stats.mf + this.fortune(), bonus: 8, classId: this.char.classId });
     const fine = prize.rarity === 'rare' || prize.rarity === 'set' || prize.rarity === 'unique';
     this.dropToGround(fine ? prize : generateItem(this.luck, mlvl, { rarity: 'rare', classId: this.char.classId }), o.x, o.y);
     this.sound('rare', o);
@@ -1857,6 +1900,7 @@ export class World {
 
   /** Lets go of every Underforge floor, and any portal or ambush down there. */
   private leaveDepths() {
+    this.dropBoons();
     for (const id of [...this.areas.keys()]) if (isDepthId(id)) this.areas.delete(id);
     if (this.portal && isDepthId(this.portal.area)) this.portal = null;
     for (const [k, am] of this.ambushes) if (am.area.def.depth) this.ambushes.delete(k);
@@ -1884,8 +1928,11 @@ export class World {
   endDaily(show = true): DailyResult | null {
     const d = this.char.daily;
     if (!d.run) return null;
-    const res: DailyResult = { ...d.run, level: this.char.level, difficulty: this.char.difficulty };
+    // The boons go with the run: the result is only how deep, how fast and how often the hero fell.
+    const { boons: _, ...run } = d.run;
+    const res: DailyResult = { ...run, level: this.char.level, difficulty: this.char.difficulty };
     d.run = undefined;
+    this.boonOffer = null;
     if (res.official && dailyBetter(res, d.best)) d.best = res;
     this.lastDaily = res;
     if (show) {
@@ -1952,6 +1999,10 @@ export class World {
     // A fight with the Brass Wyrm that was walked away from starts again from the beginning.
     const wyrm = a.def.id === WYRM_AREA ? a.monsters.find((m) => m.wyrm === 'fight' && !m.illusion) : undefined;
     if (wyrm) this.setWyrm(wyrm, 'fight');
+    // Out of the Underforge with no portal back down: the hero's own descent is over, and its boons with it.
+    if (!a.def.depth && !run && !(this.portal && isDepthId(this.portal.area))) this.dropBoons();
+    // Boons only work down there, so the stats change on the way in and out.
+    else if (this.boons.length && !!prev?.def.depth !== !!a.def.depth) this.refreshStats();
     this.emit({ type: 'area', id });
     // Back in town from a Daily Descent on foot or by portal: end it here, or go back down.
     if (run && a.def.town && prev?.def.depth && via !== 'start') this.emit({ type: 'open', panel: 'daily' });
@@ -2304,6 +2355,11 @@ export class World {
           this.sound('thud');
           break;
         }
+        // A boon is still to be chosen: the stairs wait for it.
+        if (e.kind === 'down' && this.depth && this.boonOffer) {
+          this.emit({ type: 'open', panel: 'boon' });
+          break;
+        }
         this.enterArea(e.to, 'exit', a.def.id);
         break;
       }
@@ -2449,13 +2505,18 @@ export class World {
     this.area.ground.push({ id: this.id(), x: px, y: py, item, t: 0 });
   }
 
+  /** Magic find and gold find the Underforge adds: more the deeper the floor, and more again with the Fortune boon. */
+  private fortune(): number {
+    return depthFortune(this.depth) + 40 * this.boon('fortune');
+  }
+
   private spawnDrops(x: number, y: number, mlvl: number, tier: DropTier) {
     // A hero who has outgrown an area still finds gear worth wearing: drops are made a few levels below the hero,
     // up to six above the area. The Underforge keeps its own depth-driven levels.
     if (!this.depth) mlvl = Math.max(mlvl, Math.min(mlvl + DROP_LEVEL_REACH, this.char.level - DROP_LEVEL_LAG));
     const lucky = this.player.buffs.shrine_fortune ? 1 : 0;
     // The deeper the floor, the more the dead give up.
-    const deep = depthFortune(this.depth);
+    const deep = this.fortune();
     const drops = rollDrops(this.rng, mlvl, tier, { mf: this.stats.mf + 75 * lucky + deep, gf: this.stats.gf + 150 * lucky + deep, classId: this.char.classId });
     for (const d of drops) {
       if (d.kind === 'gold') {
@@ -3861,6 +3922,9 @@ export class World {
       if (h.quarry && m.id === this.quarryId) total *= 1 + h.quarry.pct! / 100;
       if (h.corrode && m.poison.t > 0) total *= 1 + h.corrode.pct! / 100;
     }
+    // Boons: Whetted sharpens the hero's own blows, Captain those of the hero's servants and hirelings.
+    const edge = o.minion ? 25 * this.boon('captain') : 15 * this.boon('whetted');
+    if (edge) total *= 1 + edge / 100;
     // Warding: a live warder close by takes the edge off every blow its neighbours take, from anyone.
     if (total > 0 && this.area.monsters.some((w) => w !== m && !w.dead && w.mods.includes('warder') && Math.hypot(w.x - m.x, w.y - m.y) <= WARD_RADIUS)) total *= 1 - WARD_CUT;
     if (d.fire > 0 && res.fire < 100) m.burnT = 3;
@@ -4005,6 +4069,7 @@ export class World {
     const bl = skillLevel(this.char, 'bloodlust');
     if (bl && !p.dead) p.life = Math.min(this.stats.maxLife, p.life + (this.stats.maxLife * SKILL_BY_ID.bloodlust.params(bl).pct!) / 100);
     p.mana = Math.min(this.stats.maxMana, p.mana + this.stats.manaOnKill);
+    this.boonsOnKill(m);
     const tier: DropTier = m.rarity === 'boss' ? 'boss' : m.rarity === 'unique' ? 'unique' : m.rarity === 'champion' ? 'champion' : 'normal';
     if (!m.summoned) this.spawnDrops(m.x, m.y, m.level, tier);
     if (!m.summoned) this.dropOrbs(m);
@@ -4123,6 +4188,29 @@ export class World {
     this.checkPurge();
   }
 
+  /** What the boons do when a monster falls: Bloodthirst and Wellspring feed the hero, and Pyre may burst the body. */
+  private boonsOnKill(m: Monster) {
+    const p = this.player;
+    if (!this.depth || p.dead) return;
+    const thirst = this.boon('bloodthirst');
+    if (thirst) p.life = Math.min(this.stats.maxLife, p.life + this.stats.maxLife * 0.02 * thirst);
+    const well = this.boon('wellspring');
+    if (well) p.mana = Math.min(this.stats.maxMana, p.mana + this.stats.maxMana * 0.02 * well);
+    const pyre = this.boon('pyre');
+    if (!pyre || !this.rng.chance(0.2 * pyre)) return;
+    const a = this.area;
+    const at = { x: m.x, y: m.y };
+    const amt = m.maxLife * 0.25;
+    // A moment later, so a monster a burst kills bursts in its own turn rather than inside this one.
+    this.addTimer(0.1, () => {
+      if (this.area !== a) return;
+      this.fx({ kind: 'explosion', ...at, dur: 0.5, r: 2.5 });
+      this.emit({ type: 'shake', amount: 4 });
+      this.sound('boom');
+      for (const o of this.monstersNear(at.x, at.y, 2.5)) this.damageMonster(o, elemDamage('fire', amt));
+    });
+  }
+
   /** An Underforge floor's warden is dead: the stairs open, the Forge is paid, and the record is kept. */
   private wardenSlain(m: Monster) {
     const a = this.area;
@@ -4144,6 +4232,26 @@ export class World {
     this.sound('quest');
     this.emit({ type: 'quest', id: 'depths' });
     if (depth >= 10 && !this.dailyFloors) this.earnDeed('depth_10');
+    this.offerBoons(depth);
+  }
+
+  /**
+   * Three boons to choose from, a moment after the warden falls. A daily floor's offer is rolled from the day and the
+   * depth alone, so everyone that day is offered the same; there, a floor whose boon was already taken (the run was
+   * left and taken up again on it) offers none.
+   */
+  private offerBoons(depth: number) {
+    const run = this.dailyFloors ? this.char.daily.run : undefined;
+    if (run && (run.boons?.length ?? 0) >= depth) return;
+    const held: Partial<Record<BoonId, number>> = {};
+    for (const b of this.boons) held[b] = (held[b] ?? 0) + 1;
+    const offer = rollBoons(run ? new Rng(dailyBoonSeed(this.dailyFloors, depth)) : this.rng, held);
+    if (!offer.length) return;
+    this.boonOffer = offer;
+    const a = this.area;
+    this.addTimer(1.2, () => {
+      if (this.boonOffer === offer && this.area === a && !this.player.dead) this.emit({ type: 'open', panel: 'boon' });
+    });
   }
 
   /** The burst a monster dies in, by how it died, plus a jolt for elites and bosses. */
@@ -4215,6 +4323,9 @@ export class World {
     // Blood Rage: the red mist leaves the Reaver open.
     const rage = p.buffs.blood_rage;
     if (rage) total *= 1 + rage.p.pct3! / 100;
+    // Thick Hide: a boon that takes a tenth off every blow, poison included, for each time it was taken.
+    const hide = this.boon('thick_hide');
+    if (hide) (total *= 1 - hide / 10), (poison *= 1 - hide / 10);
     const wardId = p.buffs.bone_ward ? 'bone_ward' : 'ward_of_faith';
     const ward = p.buffs[wardId];
     if (ward && total > 0) {

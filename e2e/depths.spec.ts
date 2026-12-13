@@ -61,6 +61,11 @@ test('the Underforge opens at the waypoint and goes down a floor at a time', asy
   await expect(page.locator('.announce .an-t')).toHaveText('Depth 1 cleared');
   await expect(page.locator('.hud .area-name')).toHaveText('The Underforge: Depth 1 · stairs open');
   expect(await label()).toBe('Descend to Depth 2');
+  // The warden leaves a boon to choose, and the stairs wait for it.
+  await expect(page.locator('.panel.boon .boon-pick')).toHaveCount(3, { timeout: 15000 });
+  await page.screenshot({ path: `test-results/${info.project.name}-depths-boon.png` });
+  await page.locator('.panel.boon .boon-pick').first().click();
+  await expect(page.locator('.panel.boon')).toBeHidden();
   await page.evaluate(() => {
     const w = (window as any).game.world;
     w.cmdInteract({ kind: 'exit', index: w.area.level.exits.findIndex((e: any) => e.kind === 'down') });

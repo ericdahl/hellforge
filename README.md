@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.94.0 | | Underforge boons: pick one of three after each warden |
 | 0.93.0 | | Charms work while they are in your pack |
 | 0.92.0 | | Charms drop: small, large and grand |
 | 0.91.0 | | Controller: every panel works with the pad alone |
@@ -308,7 +309,7 @@ npm run perf       # times set scenes on a phone-sized screen with the CPU slowe
 |---|---|
 | `src/game/` | Pure simulation with no DOM: map generation, pathfinding, items, skills, monsters, combat, `World` |
 | `src/game/forge.ts` | The Forge: costs, odds and every job as pure functions (`forgePreview`, `forgeApply`). `addForgeModifier(source)` lets a class, set or event change costs, heat odds, salvage yield and mastery gain; the Forgewright's bonus is registered that way |
-| `src/game/depths.ts` | The Underforge: how a floor is rolled (`depthDef`), afflictions, boss rotation and rewards. Floors have ids like `depth:7` and are not in `AREAS`; use `world.defOf(id)`. A Daily Descent floor is rolled from `dailyFloorSeed(day, depth)` alone; the run is `World.descendDaily`/`endDaily` and `char.daily`, and its waypoint entry and result card are in `src/ui/daily.ts` |
+| `src/game/depths.ts` | The Underforge: how a floor is rolled (`depthDef`), afflictions, boss rotation and rewards. Floors have ids like `depth:7` and are not in `AREAS`; use `world.defOf(id)`. A Daily Descent floor is rolled from `dailyFloorSeed(day, depth)` alone; the run is `World.descendDaily`/`endDaily` and `char.daily`, and its waypoint entry and result card are in `src/ui/daily.ts`. Boons (`BOONS`, `rollBoons`) are offered after each warden by `World.offerBoons` and work only on a floor (`World.boon`); the hero's own descent keeps them in `world.runBoons`, a daily in `char.daily.run.boons` so they are saved with it |
 | `src/game/wyrm.ts` | The Brass Wyrm: his lines, constants and states. The encounter itself is the `wyrm*` methods on `World`; what he remembers is in the quest log (`wyrm_errand`, `wyrm_fight`, `wyrm_theft`). The cave's entrance is added to the finished Gloomwood map without rolling dice, so the wood is unchanged |
 | `src/game/hireling.ts` | Hirelings: the three kinds, their names and what they cost. They live in `world.minions` with `ally: 'hireling'` and are kept on the hero as `char.hireling` |
 | `src/game/skilltree.ts` | Where each class's skills sit in the tree (`SKILL_TREES`: three branches, optional second column). Rows come from `reqLevel` and lines from `prereq`, so a new skill only needs adding to its branch. `tests/skilltree.test.ts` fails if a line would cross another skill |

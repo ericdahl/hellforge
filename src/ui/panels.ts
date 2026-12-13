@@ -9,7 +9,7 @@ import { itemIconUrl } from '../render/icons';
 import { h, isTouch } from './dom';
 import { compareEquip, defaultSlot, isUpgrade } from './compare';
 import { forgeActions, forgeBadge, forgePanel } from './forge';
-import { DEPTH_BASE_LEVEL } from '../game/depths';
+import { BOONS, boonTally, boonText, DEPTH_BASE_LEVEL, type BoonId } from '../game/depths';
 import { MONSTERS } from '../game/monsters';
 import { DEEDS, deedReward } from '../game/deeds';
 import { forgeRank, MASTERY_RANKS } from '../game/forge';
@@ -22,7 +22,7 @@ import { Haptics } from './haptics';
 import { loadCollection, type SwitchSetting, type ToggleSetting } from './save';
 import { collectionView } from './collection';
 
-export type PanelKind = 'inventory' | 'character' | 'skills' | 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily' | 'menu' | 'help' | 'log' | 'collection';
+export type PanelKind = 'inventory' | 'character' | 'skills' | 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily' | 'boon' | 'menu' | 'help' | 'log' | 'collection';
 
 export interface Selection {
   uid: number;
@@ -287,6 +287,8 @@ export function renderPanel(host: PanelHost, kind: PanelKind): HTMLElement {
       return fencePanel(host);
     case 'daily':
       return dailyPanel(host);
+    case 'boon':
+      return boonPanel(host);
     case 'menu':
       return menuPanel(host);
     case 'help':
@@ -517,6 +519,7 @@ function characterPanel(host: PanelHost) {
         c.bestSpree ? kv('Longest spree', `${c.bestSpree} kills`, 'gold') : null,
         c.tithes ? kv('Tithe Imps caught', String(c.tithes), 'gold') : null,
         c.purges ? kv('Areas purged', String(c.purges), 'gold') : null,
+        ...boonRows(w.boons),
         ...chronicleRows(c, kv),
         ...deedRows(c),
       ),
@@ -633,6 +636,42 @@ function caravanPanel(host: PanelHost) {
     h('div', { class: 'p-body' },
       ...order.map((id, i) => h('button', { class: `btn ${i === 0 ? 'primary' : ''}`, 'data-dest': id, onclick: () => { host.close(); w.travelCaravan(id); } }, label[id]))),
   );
+}
+
+/** The boons held on the descent going on, one line each with what they add up to. Nothing when none are held. */
+export function boonRows(held: readonly BoonId[]): HTMLElement[] {
+  if (!held.length) return [];
+  return [
+    h('div', { class: 'sub' }, 'Boons this descent'),
+    ...boonTally(held).map(({ id, n }) => h('div', { class: 'boon-row', 'data-boon': id },
+      h('span', { class: 'bn' }, n > 1 ? `${BOONS[id].name} ×${n}` : BOONS[id].name), ' ', h('span', { class: 'bt' }, boonText(id, n)))),
+  ];
+}
+
+/** A fallen warden's boons: three to choose from, each lasting until the descent ends. */
+function boonPanel(host: PanelHost) {
+  const w = host.world;
+  const offer = w.boonOffer ?? [];
+  const body = h('div', { class: 'p-body boon-body' });
+  if (!offer.length) body.append(h('div', { class: 'dim' }, 'There is nothing here to choose.'));
+  else {
+    body.append(h('div', { class: 'boon-say' }, 'Choose one. It lasts until this descent ends, and the stairs wait until you have chosen.'));
+    const picks = h('div', { class: 'boon-picks' });
+    offer.forEach((id, i) => {
+      const n = w.boonCount(id);
+      picks.append(h('button', {
+        class: 'btn primary boon-pick', 'data-boon': id, onclick: () => {
+          if (!w.takeBoon(i)) return;
+          host.toast(`${BOONS[id].name}: ${boonText(id, w.boonCount(id))}`, '#ffb060');
+          host.close();
+        },
+      },
+      h('span', { class: 'bp-name' }, BOONS[id].name, n ? h('span', { class: 'bp-held' }, ` held ×${n}`) : null),
+      h('span', { class: 'bp-text' }, BOONS[id].text)));
+    });
+    body.append(picks);
+  }
+  return h('div', { class: 'panel boon' }, header(host, 'A Boon', w.depth ? `Depth ${w.depth} cleared` : undefined), body);
 }
 
 /** The Brass Wyrm: what he says, what he offers, and the three things to choose between when he pays. */
