@@ -8,7 +8,7 @@ export type MonsterShape =
   | 'corvin' | 'noon'
   | 'thrall' | 'bellwarden' | 'slag' | 'eater' | 'phylactery' | 'frostwright' | 'unlit'
   | 'ballista' | 'bellows' | 'sentinel' | 'furnace'
-  | 'humanoid' | 'wyrm' | 'wyrm_man';
+  | 'humanoid' | 'wyrm' | 'wyrm_man' | 'dummy';
 /** Outfits for creatures with the 'humanoid' shape; the looks themselves are in render/looks.ts. */
 export type HumanoidLookId = 'hire_guard' | 'hire_archer' | 'hire_mage' | 'worker';
 export type MonsterAI = 'melee' | 'ranged' | 'caster' | 'bat' | 'hexer' | 'boss' | 'burrow' | 'eater' | 'totem';
@@ -190,6 +190,8 @@ export const MONSTERS: Record<string, MonsterDef> = {
   bellwarden: D({ id: 'bellwarden', name: 'Bellwarden', shape: 'bellwarden', ai: 'melee', lifeMul: 2.3, dmgMul: 1.5, speed: 1.7, radius: 0.5, range: 0.7, attackRate: 0.7, xpMul: 2.2, tolls: true, res: { phys: 25, light: -20, poison: 100 }, scale: 1.3, color: '#a8834a' }),
   slag_golem: D({ id: 'slag_golem', name: 'Slag Golem', shape: 'slag', ai: 'melee', lifeMul: 2.5, dmgMul: 1.6, speed: 1.8, radius: 0.55, range: 0.7, attackRate: 0.7, xpMul: 2.2, slag: true, res: { phys: 20, poison: 100, fire: 25 }, scale: 1.3, color: '#4a4648' }),
   hearth_eater: D({ id: 'hearth_eater', name: 'Hearth-Eater', shape: 'eater', ai: 'eater', lifeMul: 0.75, dmgMul: 0.8, speed: 2.6, radius: 0.34, range: 6.5, attackRate: 0.5, xpMul: 1.7, drains: true, element: 'cold', res: { cold: 45, fire: -25 }, color: '#3a3448' }),
+  // Straw and iron on a post by the smith: it cannot die, does not fight back and gives nothing. See World.dummyReadout.
+  dummy: D({ id: 'dummy', name: 'Training Dummy', shape: 'dummy', ai: 'totem', lifeMul: 1, dmgMul: 0, speed: 0, radius: 0.4, range: 0, attackRate: 0, xpMul: 0, color: '#c8a860' }),
   // Corvane's last jar. It does not move; it rings.
   phylactery: D({ id: 'phylactery', name: "Corvane's Phylactery", shape: 'phylactery', ai: 'totem', lifeMul: 5, dmgMul: 1.2, speed: 0, radius: 0.6, range: 0, attackRate: 1, xpMul: 4, tolls: true, res: { cold: 45, poison: 100 }, scale: 1.4, color: '#6aa8e8' }),
 
