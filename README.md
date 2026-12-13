@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.88.0 | | A boss's heaviest blows crack and shatter the pillars of its hall |
 | 0.87.0 | | Deeds: twelve goals, each with a reward |
 | 0.86.0 | | Hiveborn: a bow with an empty off hand shoots 50% faster |
 | 0.85.0 | | Four new Arcanist skills: Wildfire, Ice Lance, Chain Lightning and Static Pulse |

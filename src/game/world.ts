@@ -17,7 +17,7 @@ import { DEED_BY_ID, deedReward, type DeedId } from './deeds';
 import { forgeApply, isJunk, type ForgeAction, type ForgeResult } from './forge';
 import { hireCost, hirelingName, HIRELINGS, reviveCost, type HireKind } from './hireling';
 import { ERRAND_TOWN, STRANGER_NAME, WYRM_AREA, WYRM_FROM, YIELD_ANGRY, YIELD_AT, type StrangerTalk, type WyrmState, type WyrmTalk } from './wyrm';
-import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, type Exit, type Level, type Point, type Rect } from './map';
+import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, WALL, type Exit, type Level, type Point, type Prop, type Rect } from './map';
 import {
   baseDamage, baseLife, BOSS_CARDS, UNIQUE_MODS, MANA_BURN, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, SPLIT_LIFE, TACTICAL_MODS, THORNS_SHARE, uniqueName, VOICE_OF, WARD_CUT, WARD_RADIUS,
   type BossAbility, type MonsterDef, type MonsterRarity, type MonsterShape, type Resists, type UniqueMod, type Voice,
@@ -66,6 +66,9 @@ export const BOSS_WAVE_R = 8;
 export const BOSS_WAVE_T = 0.6;
 /** The hoard arrives as the ring fades, this long after the fall. */
 export const BOSS_HOARD_DELAY = 1;
+/** A boss's heavy blow cracks a hall pillar this close to where it lands, in tiles from the pillar's stone; two bring it down. */
+export const PILLAR_REACH = 1.5;
+export const PILLAR_HITS = 2;
 
 /** The training dummy: skills work in town when aimed this close to it, and its readout spans this many seconds
  * of hits and fades this long after the last one. */
@@ -540,9 +543,11 @@ export interface AreaState {
   rings: Ring[];
   fx: Fx[];
   explored: Uint8Array;
-  /** Goes up whenever a new tile is explored, so the automap knows when to redraw. */
+  /** Goes up whenever a new tile is explored, or a tile changes (a pillar falls or stands again), so the automap knows when to redraw. */
   exploredRev: number;
   flow: FlowField;
+  /** Heavy blows each pillar of the boss's hall has taken in this fight, by "x,y": one cracks it, two bring it down. */
+  pillarHits: Map<string, number>;
   /** Every monster here has been killed and the reward paid. */
   purged?: boolean;
   /** The boss's hall, while this area has one with a boss in it (or had). */
@@ -978,7 +983,7 @@ export class World {
     if (id === WYRM_FROM) this.addRoostPath(level);
     const a: AreaState = {
       def, level, monsters: [], ground: [], orbs: [], projectiles: [], objects: [], npcs: [], hazards: [], rings: [], fx: [],
-      explored: new Uint8Array(level.w * level.h), exploredRev: 0, flow: new FlowField(level, 26),
+      explored: new Uint8Array(level.w * level.h), exploredRev: 0, flow: new FlowField(level, 26), pillarHits: new Map(),
     };
     for (const o of level.objects) {
       const obj: WorldObject = { id: this.id(), x: o.x + 0.5, y: o.y + 0.5, kind: o.kind, used: false };
@@ -1132,6 +1137,86 @@ export class World {
     a.rings.length = 0;
     a.projectiles = a.projectiles.filter((pr) => pr.owner === 'player');
     a.hazards = a.hazards.filter((h) => h.owner === 'player');
+    this.raisePillars(a);
+  }
+
+  /** The hall's pillars, standing or fallen, with their keys in `pillarHits`. */
+  private hallPillars(a: AreaState): { prop: Prop; key: string }[] {
+    const ar = a.arena;
+    if (!ar) return [];
+    return a.level.props
+      .filter((pr) => (pr.kind === 'pillar' || pr.kind === 'rubble') && inRect(ar.rect, pr))
+      .map((prop) => ({ prop, key: `${prop.x},${prop.y}` }));
+  }
+
+  /**
+   * A boss's heavy blow lands at (x, y): every pillar of the hall within `radius` tiles of it is cracked, and one cracked
+   * already is brought down. Only while the fight in the hall is on; pillars anywhere else are never touched.
+   */
+  strikePillars(x: number, y: number, radius = PILLAR_REACH) {
+    const a = this.area;
+    if (!a.arena?.engaged) return;
+    for (const { prop, key } of this.hallPillars(a)) {
+      if (prop.kind !== 'pillar') continue;
+      // From the nearest point of the pillar's stone, so a body that runs into it is right up against it.
+      const dx = x - Math.max(prop.x, Math.min(prop.x + 1, x));
+      const dy = y - Math.max(prop.y, Math.min(prop.y + 1, y));
+      if (Math.hypot(dx, dy) > radius) continue;
+      const hits = (a.pillarHits.get(key) ?? 0) + 1;
+      a.pillarHits.set(key, hits);
+      if (hits >= PILLAR_HITS) this.shatterPillar(prop);
+      else {
+        this.fx({ kind: 'dust', x: prop.x + 0.5, y: prop.y + 0.5, dur: 0.7 });
+        this.sound('thud', { x: prop.x + 0.5, y: prop.y + 0.5 });
+      }
+    }
+  }
+
+  /** A pillar comes down: its tile is open floor again, nothing hides behind it, and what stands by it is hit by the stone. */
+  private shatterPillar(prop: Prop) {
+    const a = this.area;
+    const l = a.level;
+    const c = { x: prop.x + 0.5, y: prop.y + 0.5 };
+    l.tiles[idx(l, prop.x, prop.y)] = FLOOR;
+    prop.kind = 'rubble';
+    this.tilesChanged(a);
+    this.fx({ kind: 'dust', ...c, dur: 0.9 });
+    for (const [ox, oy] of [[-0.5, 0.3], [0.5, -0.3]]) this.fx({ kind: 'dust', x: c.x + ox, y: c.y + oy, dur: 0.8 });
+    this.fx({ kind: 'shatter', ...c, dur: 0.6, r: 1 });
+    this.emit({ type: 'shake', amount: 9 });
+    this.sound('boom', c);
+    const mlvl = this.mlvl(a.def);
+    const p = this.player;
+    if (Math.hypot(p.x - c.x, p.y - c.y) <= PILLAR_REACH + 0.3) this.damagePlayer(elemDamage('phys', 3 + mlvl * 2), { level: mlvl, cause: 'Crushed by a falling pillar', label: 'A falling pillar' });
+    for (const m of this.monstersNear(c.x, c.y, PILLAR_REACH)) this.damageMonster(m, elemDamage('phys', 6 + mlvl * 3));
+    for (const mi of this.minions) if (!mi.dead && Math.hypot(mi.x - c.x, mi.y - c.y) <= PILLAR_REACH + mi.def.radius) this.damageMinion(mi, elemDamage('phys', 3 + mlvl * 2), { level: mlvl });
+  }
+
+  /** The hall is reset: every pillar stands again, whole. */
+  private raisePillars(a: AreaState) {
+    if (!a.pillarHits.size) return;
+    const l = a.level;
+    let changed = false;
+    for (const { prop, key } of this.hallPillars(a)) {
+      if (!a.pillarHits.has(key)) continue;
+      if (prop.kind === 'rubble') {
+        prop.kind = 'pillar';
+        l.tiles[idx(l, prop.x, prop.y)] = WALL;
+        changed = true;
+      }
+    }
+    a.pillarHits.clear();
+    if (!changed) return;
+    this.tilesChanged(a);
+    // Nothing is left standing inside the stone.
+    if (a === this.area) for (const m of a.monsters) if (!m.dead && !m.fixed) this.unstick(m, m.def.radius);
+  }
+
+  /** A tile of `a` has opened or closed: the ways things walk there are worked out again, and the automap redrawn. */
+  private tilesChanged(a: AreaState) {
+    a.flow.invalidate();
+    for (const m of a.monsters) m.homePath = undefined;
+    a.exploredRev++;
   }
 
   /** The boss is dead: the veil comes down for good. */
@@ -5184,6 +5269,7 @@ export class World {
     this.emit({ type: 'shake', amount: strike ? 9 : 5 });
     this.sound('boom');
     const dmg = elemDamage(m.def.element ?? 'phys', roll(this.rng, m.dmgMin, m.dmgMax) * (strike ? 1.6 : 1.25));
+    if (strike) this.heavyBlow(m, m.x, m.y);
     const p = this.player;
     if (Math.hypot(p.x - m.x, p.y - m.y) < r + 0.3) this.damagePlayer(dmg, { level: m.level, source: m });
     for (const mi of this.minions) if (!mi.dead && Math.hypot(mi.x - m.x, mi.y - m.y) < r + mi.def.radius) this.damageMinion(mi, dmg, { level: m.level });
@@ -5572,7 +5658,17 @@ export class World {
       this.emit({ type: 'shake', amount: 8 });
       this.moveEntity(p, c.dx * 1.2, c.dy * 1.2, 0.3);
     }
-    if (c.t <= 0 || !moved || c.hit) m.charge = undefined;
+    if (c.t <= 0 || !moved || c.hit) {
+      m.charge = undefined;
+      // It lands where its front is: right up against a pillar it ran into.
+      this.heavyBlow(m, m.x + c.dx * m.def.radius, m.y + c.dy * m.def.radius);
+    }
+  }
+
+  /** A boss's heavy blow has come down at (x, y): the pillars of its hall beside it crack, and cracked ones fall. */
+  private heavyBlow(m: Monster | undefined, x: number, y: number) {
+    if (!m || m.illusion || !(m.rarity === 'boss' || m.warden)) return;
+    this.strikePillars(x, y);
   }
 
   // ---------------------------------------------------------------- projectiles & hazards
@@ -6070,6 +6166,8 @@ export class World {
         if (!h.quiet) {
           this.emit({ type: 'shake', amount: 7 });
           this.sound('boom', h);
+          // What a boss brings down out of the air lands hard enough to crack stone.
+          if (h.owner === 'monster' && !h.grounded) this.heavyBlow(h.src, h.x, h.y);
         }
         if (h.owner === 'player') for (const m of this.monstersNear(h.x, h.y, h.radius)) this.damageMonster(m, h.dmg, {});
         else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius) this.damagePlayer(h.dmg, { level: h.srcLevel, source: h.src, label: 'An explosion' });
