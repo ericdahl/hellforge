@@ -38,8 +38,9 @@ export interface PanelHost {
   /** Recent messages, oldest first. */
   readonly log: readonly { text: string; color: string }[];
   quitToMenu(): void;
-  settings: Record<SwitchSetting, boolean> & { labels: LabelLevel };
+  settings: Record<SwitchSetting, boolean> & { labels: LabelLevel; soundVol: number; musicVol: number };
   toggleSetting(k: ToggleSetting): void;
+  setVolume(k: 'soundVol' | 'musicVol', v: number): void;
 }
 
 const SLOT_LAYOUT: { slot: Slot; label: string; area: string }[] = [
@@ -703,6 +704,19 @@ function fencePanel(host: PanelHost) {
 function menuPanel(host: PanelHost) {
   const s = host.settings;
   const tog = (k: SwitchSetting, label: string) => h('button', { class: `btn ${s[k] ? 'on' : ''}`, onclick: () => { host.toggleSetting(k); host.refresh(); } }, `${label}: ${s[k] ? 'On' : 'Off'}`);
+  // `oninput`, not `onchange`, so it is heard while dragging; no refresh, which would drop the slider mid-drag.
+  const vol = (k: 'soundVol' | 'musicVol', label: string) => {
+    const out = h('span', { class: 'vol-n' }, `${Math.round(s[k] * 100)}%`);
+    const input = h('input', {
+      type: 'range', min: 0, max: 100, step: 5, value: Math.round(s[k] * 100), 'aria-label': label,
+      oninput: (e: Event) => {
+        const v = Number((e.target as HTMLInputElement).value);
+        out.textContent = `${v}%`;
+        host.setVolume(k, v / 100);
+      },
+    });
+    return h('label', { class: 'vol' }, input, out);
+  };
   const labels = h('button', { class: `btn labels ${s.labels !== 'off' ? 'on' : ''}`, onclick: () => { host.toggleSetting('labels'); host.refresh(); } }, `Item labels: ${LABEL_LEVEL_NAMES[s.labels]}`);
   return h(
     'div',
@@ -711,7 +725,9 @@ function menuPanel(host: PanelHost) {
     h('div', { class: 'p-body menu-list' },
       h('button', { class: 'btn primary', onclick: () => host.close() }, 'Return to Game'),
       tog('sound', 'Sound'),
+      vol('soundVol', 'Sound volume'),
       tog('music', 'Music'),
+      vol('musicVol', 'Music volume'),
       tog('weather', 'Weather effects'),
       tog('screenFx', 'Shake & flashes'),
       labels,

@@ -7,6 +7,9 @@ const STONE_GROUND = new Set(['crypt', 'chapel', 'vault', 'ruins', 'cistern', 'i
 /** Area themes whose ground is sand or glass: footsteps hiss softly. */
 const SAND_GROUND = new Set(['desert', 'glass', 'mesa', 'oasis']);
 
+/** The effects' master gain at 100%. */
+const SFX_GAIN = 0.5;
+
 /** Tiny procedural sound bank on WebAudio; no audio files needed. */
 export class Audio {
   private ctx: AudioContext | null = null;
@@ -16,6 +19,10 @@ export class Audio {
   private ambient: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   enabled = true;
   musicOn = true;
+  /** The Sound slider, 0 to 1, over the effects' full gain of `SFX_GAIN`. */
+  volume = 1;
+  /** The Music slider, 0 to 1, passed on to the score. */
+  musicVolume = 1;
   music: Music | null = null;
   private area = 'town';
   private areaDef: AreaDef | undefined;
@@ -34,13 +41,14 @@ export class Audio {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.5;
+    this.master.gain.value = this.enabled ? SFX_GAIN * this.volume : 0;
     this.master.connect(this.ctx.destination);
     const len = this.ctx.sampleRate;
     this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.music = new Music(this.ctx, this.noise, this.master);
+    this.music.setVolume(this.musicVolume);
     this.music.setEnabled(this.musicOn && this.enabled);
     this.ambience(this.area, this.areaDef ?? AREA_BY_ID[this.area]);
   }
@@ -66,8 +74,20 @@ export class Audio {
 
   setEnabled(on: boolean) {
     this.enabled = on;
-    if (this.master) this.master.gain.value = on ? 0.5 : 0;
+    if (this.master) this.master.gain.value = on ? SFX_GAIN * this.volume : 0;
     this.music?.setEnabled(this.musicOn && on);
+  }
+
+  /** The Sound slider: effects, the area's background noise and ambient events. Off still silences. */
+  setVolume(v: number) {
+    this.volume = v;
+    if (this.master) this.master.gain.value = this.enabled ? SFX_GAIN * v : 0;
+  }
+
+  /** The Music slider. */
+  setMusicVolume(v: number) {
+    this.musicVolume = v;
+    this.music?.setVolume(v);
   }
 
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
