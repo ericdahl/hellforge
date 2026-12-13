@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.77.0',
+    date: '2026-12-13',
+    notes: [
+      'A new Collection page lists every unique and every set piece in the game. The ones any of your heroes have found show in colour with their name; the rest are dark shapes marked ???. Tap a found piece to see what it does.',
+      'Open it from the title screen or from the stash. At the top it counts how many uniques and set pieces you have found out of all of them.',
+      'The first time any hero picks up (or has identified) a unique or set piece you have never had, it says New for your collection. Your collection starts from what your heroes already carry, and it travels with an export.',
+    ],
+  },
+  {
     version: '0.76.0',
     date: '2026-12-13',
     notes: [

@@ -90,6 +90,8 @@ export type GameEvent =
   | { type: 'hitstop'; t: number }
   /** A full-screen colour flash (boss abilities, boss deaths). */
   | { type: 'flash'; color: string; a: number }
+  /** The hero has come to know a unique or set piece: picked up, bought or identified. For the Collection. */
+  | { type: 'found'; rarity: 'unique' | 'set'; id: string }
   /** A big line across the middle of the screen: sprees, purges, ambushes. */
   | { type: 'announce'; text: string; sub?: string; color: string; boss?: boolean };
 
@@ -1610,6 +1612,7 @@ export class World {
     this.setQuest(talk === 'fight_pay' ? 'wyrm_fight' : 'wyrm_errand', 'rewarded');
     this.wyrmOffer = null;
     if (!addToInventory(this.char, it)) this.dropToGround(it, this.player.x, this.player.y);
+    else this.noteFound(it);
     this.sound(it.rarity === 'rare' ? 'rare' : 'unique');
     this.fx({ kind: 'coins', x: this.player.x, y: this.player.y, dur: 1.1, r: 2 });
     return it;
@@ -2232,6 +2235,13 @@ export class World {
     if (!addToInventory(this.char, it)) return this.rejectPickup(g, 'Inventory is full', 'invfull');
     this.sound('item');
     a.ground.splice(a.ground.indexOf(g), 1);
+    this.noteFound(it);
+  }
+
+  /** A unique or set piece the hero now holds and knows: the Collection hears of it (it keeps each only once). */
+  private noteFound(it: Item) {
+    if (!it.identified || !it.uniqueId || (it.rarity !== 'unique' && it.rarity !== 'set')) return;
+    this.emit({ type: 'found', rarity: it.rarity, id: it.uniqueId });
   }
 
   /** Replays the landing bounce with a thud. Clicks during a bounce don't restart it, so spam-clicking can't stutter. */
@@ -2505,6 +2515,7 @@ export class World {
     it.identified = true;
     if (!addToInventory(this.char, it)) return 'Inventory is full';
     this.char.gold -= price;
+    this.noteFound(it);
     this.sound(it.rarity === 'unique' || it.rarity === 'set' ? 'unique' : 'gold');
     return it;
   }
@@ -2532,7 +2543,7 @@ export class World {
   identifyAll(): number {
     let n = 0;
     const all = [...this.char.inventory.map((e) => e.item), ...this.char.stash.map((e) => e.item), ...this.shared.items.map((e) => e.item), ...Object.values(this.char.equipment)];
-    for (const it of all) if (it && !it.identified) (it.identified = true), n++;
+    for (const it of all) if (it && !it.identified) (it.identified = true), n++, this.noteFound(it);
     if (n) {
       this.sound('item');
       this.refreshStats();

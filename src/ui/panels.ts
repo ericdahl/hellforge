@@ -18,9 +18,10 @@ import { STRANGER_LINES, STRANGER_NAME, WYRM_LINES, WYRM_NAME, WYRM_OFFERS } fro
 import { skillsPanel } from './skilltree';
 import { dailyPanel, dailyWaypoint } from './daily';
 import { Haptics } from './haptics';
-import type { SwitchSetting, ToggleSetting } from './save';
+import { loadCollection, type SwitchSetting, type ToggleSetting } from './save';
+import { collectionView } from './collection';
 
-export type PanelKind = 'inventory' | 'character' | 'skills' | 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily' | 'menu' | 'help' | 'log';
+export type PanelKind = 'inventory' | 'character' | 'skills' | 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily' | 'menu' | 'help' | 'log' | 'collection';
 
 export interface Selection {
   uid: number;
@@ -289,6 +290,8 @@ export function renderPanel(host: PanelHost, kind: PanelKind): HTMLElement {
       return helpPanel(host);
     case 'log':
       return logPanel(host);
+    case 'collection':
+      return collectionPanel(host);
   }
 }
 
@@ -401,7 +404,10 @@ function stashPanel(host: PanelHost) {
         h('div', { class: 'stash-tabs' }, tab(false, c.name, 'own'), tab(true, 'Shared', 'shared')),
         gridHeading(host, `${shared ? 'Shared stash' : 'Stash'} · ${gold.toLocaleString()} gold`, entries, STASH_COLS, STASH_ROWS), grid(host, entries, STASH_COLS, STASH_ROWS, 'stash'),
         shared ? h('div', { class: 'dim small shared-say' }, `Every ${c.hardcore ? 'Hardcore ' : ''}hero on this device can reach what is kept here.`) : null,
-        h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: () => { w.depositGold(undefined, shared); host.refresh(); } }, 'Deposit gold'), h('button', { class: 'btn', onclick: () => { w.withdrawGold(undefined, shared); host.refresh(); } }, 'Withdraw gold'))),
+        h('div', { class: 'acts' },
+          h('button', { class: 'btn', onclick: () => { w.depositGold(undefined, shared); host.refresh(); } }, 'Deposit gold'),
+          h('button', { class: 'btn', onclick: () => { w.withdrawGold(undefined, shared); host.refresh(); } }, 'Withdraw gold'),
+          h('button', { class: 'btn col-open', onclick: () => host.open('collection') }, 'Collection'))),
       h('div', { class: 'col' }, gridHeading(host, 'Inventory', c.inventory, INV_COLS, INV_ROWS), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host)),
       detail(host, 'stash'),
     ),
@@ -767,6 +773,16 @@ function menuPanel(host: PanelHost) {
 }
 
 /** The messages that have scrolled past, newest first, for whatever went by mid-fight. */
+/** Every unique and set piece, and which any hero on this device has found. Opened from the stash. */
+function collectionPanel(host: PanelHost) {
+  return h(
+    'div',
+    { class: 'panel collection-panel' },
+    header(host, 'Collection'),
+    h('div', { class: 'p-body' }, collectionView(loadCollection()), h('button', { class: 'btn', onclick: () => host.open('stash') }, 'Back to the stash')),
+  );
+}
+
 function logPanel(host: PanelHost) {
   const lines = host.log.slice().reverse();
   return h(
