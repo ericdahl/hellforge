@@ -95,6 +95,6 @@ test('every class has a tree that fits', async ({ page }, info) => {
     const fits = await page.locator('.tree').evaluate((el) => { const b = el.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1; });
     expect(fits, cls).toBe(true);
     await expect(page.locator('.tnode.sel')).toHaveCount(1);
-    if (cls === 'reaver') await page.screenshot({ path: `test-results/${info.project.name}-skilltree-reaver.png` });
+    if (cls === 'reaver' || cls === 'arcanist') await page.screenshot({ path: `test-results/${info.project.name}-skilltree-${cls}.png` });
   }
 });

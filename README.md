@@ -38,7 +38,7 @@ Panels pause the game
 | Class | Plays as | Skills |
 |---|---|---|
 | **Reaver** | Melee | *Combat:* Bash, Cleave, Frenzy, Leap Attack, Whirlwind · *Warcries:* War Cry, Howl (sends enemies running), Battle Shout, Blood Rage · *Masteries:* Iron Skin, Weapon Mastery, Bloodlust (heals on every kill) |
-| **Arcanist** | Caster | Fire Bolt, Ice Bolt, Charged Bolt, Frost Nova, Teleport, Fireball, Meteor |
+| **Arcanist** | Caster | *Fire:* Fire Bolt, Wildfire (burning monsters burst when they die), Fireball, Meteor · *Cold:* Ice Bolt, Frost Shell, Frost Nova, Ice Lance · *Storm:* Charged Bolt, Teleport, Chain Lightning, Static Pulse |
 | **Hunter** | Bows, arcane and poison | *Archery:* Power Shot, Critical Eye, Multishot, Quarry (marks the strongest enemy nearby), Strafe · *Arcane* (ignores resistances, warms the ember): Arcane Arrow, Phase Step, Drawn Shot, Arcane Ruin · *Venom* (poison that stacks): Toxin Coating, Venom Cloud, Corrode, Blight Bloom |
 | **Necromancer** | Summons, curses, bone and poison | *Summons:* Raise Skeleton (from corpses), Grave Golem, Skeletal Mastery · *Curses and corpses:* Mark of Frailty, Corpse Burst · *Bone and poison:* Bone Shards, Bone Ward, Bone Lance, Bone Storm, Blight Nova |
 | **Forgewright** | Two-handed hammers, constructs, Heat | *Hammers:* Sunder, Anvil Drop, Shockwave, Earthshaker · *Constructs:* Ballista and Bellows turrets, Brass Sentinel golem, Furnace (heals allies near it), Gearwork · *Heat:* Temper, Slag Burst, White Heat |
@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.85.0 | | Four new Arcanist skills: Wildfire, Ice Lance, Chain Lightning and Static Pulse |
 | 0.84.0 | | Four new Reaver skills: Cleave, Howl, Bloodlust and Blood Rage |
 | 0.83.0 | | Six uniques gain a power for one class's skill |
 | 0.82.0 | | Four uniques gain a power: Cinderstep, Coldheart Loop, Knotted Vow and Graspfist |

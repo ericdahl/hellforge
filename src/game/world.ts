@@ -71,6 +71,11 @@ export const BOSS_HOARD_DELAY = 1;
 export const DUMMY_RANGE = 6;
 export const DUMMY_WINDOW = 5;
 export const DUMMY_FADE = 4;
+/** Chain Lightning: each leap's share of the bolt's damage. */
+export const CHAIN_LIGHTNING_LEAP = 0.7;
+/** Wildfire: seconds between a burning monster's death and its burst. */
+export const WILDFIRE_DELAY = 0.15;
+
 /** Cleave: how far either side of the swing (radians) it reaches. */
 export const CLEAVE_ARC = 1.2;
 
@@ -3223,17 +3228,21 @@ export class World {
     if (el === 'fire') this.feedEmber(0.07);
     switch (def.kind) {
       case 'projectile': {
-        const kind = def.id === 'fire_bolt' ? 'firebolt' : def.id === 'ice_bolt' ? 'icebolt' : def.id === 'bone_lance' ? 'bonelance' : 'fireball';
+        const kind = def.id === 'fire_bolt' ? 'firebolt' : def.id === 'ice_bolt' || def.id === 'ice_lance' ? 'icebolt' : def.id === 'bone_lance' ? 'bonelance'
+          : def.id === 'chain_lightning' ? 'charged' : 'fireball';
+        const speed = def.id === 'fireball' ? 9 : def.id === 'ice_lance' ? 13 : def.id === 'chain_lightning' ? 14 : 11;
         // Spark of the Old Mage: Fire Bolt goes out as three, each a little weaker.
         const tri = def.id === 'fire_bolt' && this.powers.has('tribolt');
         for (const off of tri ? [-TRIBOLT_SPREAD, 0, TRIBOLT_SPREAD] : [0]) {
           const dmg = spellDmg();
+          // Chain Lightning: the bolt leaps on to others, each leap a little weaker.
+          const chains = def.id === 'chain_lightning' ? { n: pr.chains!, dmg: scaleDamage(dmg, CHAIN_LIGHTNING_LEAP) } : undefined;
           this.spawnProjectile({
-            x: p.x, y: p.y, ang: ang + off, speed: def.id === 'fireball' ? 9 : 11, ttl: 1.3, owner: 'player', dmg: tri ? scaleDamage(dmg, TRIBOLT_DAMAGE) : dmg, kind,
-            radius: 0.35, explode: pr.radius, chill: pr.chill, srcLevel: this.char.level, pierce: def.id === 'bone_lance',
+            x: p.x, y: p.y, ang: ang + off, speed, ttl: 1.3, owner: 'player', dmg: tri ? scaleDamage(dmg, TRIBOLT_DAMAGE) : dmg, kind,
+            radius: 0.35, explode: pr.radius, chill: pr.chill, srcLevel: this.char.level, pierce: def.id === 'bone_lance' || def.id === 'ice_lance', chains,
           });
         }
-        this.sound(el === 'cold' ? 'cold' : el === 'phys' ? 'swing' : 'fire');
+        this.sound(el === 'cold' ? 'cold' : el === 'phys' ? 'swing' : el === 'light' ? 'light' : 'fire');
         break;
       }
       case 'shards': {
@@ -3409,8 +3418,8 @@ export class World {
           }
           break;
         }
-        this.fx({ kind: el === 'cold' ? 'nova' : 'shout', x: p.x, y: p.y, dur: 0.45, r: pr.radius, color: el === 'cold' ? '#a8e8ff' : el === 'poison' ? '#8ad040' : '#f0d070' });
-        this.sound(el === 'cold' ? 'nova' : 'roar');
+        this.fx({ kind: el === 'cold' || el === 'light' ? 'nova' : 'shout', x: p.x, y: p.y, dur: 0.45, r: pr.radius, color: el === 'cold' ? '#a8e8ff' : el === 'light' ? '#cfe3ff' : el === 'poison' ? '#8ad040' : '#f0d070' });
+        this.sound(el === 'cold' ? 'nova' : el === 'light' ? 'light' : 'roar');
         for (const m of this.monstersNear(p.x, p.y, pr.radius!)) {
           const syn2 = synergyBonus(def, this.char.skills);
           const d = elemDamage(el, roll(this.rng, pr.min!, pr.max!) * syn2);
@@ -3884,6 +3893,7 @@ export class World {
       this.sound('quest');
     }
     if (m.chill > 0 && this.powers.has('shatter')) this.shatter(m);
+    if ((m.burnT ?? 0) > 0) this.wildfire(m);
     if (m.thief) this.jackpot(m);
     if (m.ambush !== undefined) this.ambushKill(m.ambush);
     if (m.warden) this.wardenSlain(m);
@@ -4235,6 +4245,24 @@ export class World {
     this.addTimer(0.1, () => {
       if (this.area !== a) return;
       for (const o of this.monstersNear(m.x, m.y, SHATTER_RADIUS)) if (o !== m) this.damageMonster(o, elemDamage('cold', dmg));
+    });
+  }
+
+  /**
+   * Wildfire: a monster that dies burning bursts into flame. The burst comes a beat later, so a chain of them
+   * ripples outward instead of recursing, and not at all if the hero has left the area.
+   */
+  private wildfire(m: Monster) {
+    const lvl = skillLevel(this.char, 'wildfire');
+    if (!lvl) return;
+    const pr = SKILL_BY_ID.wildfire.params(lvl);
+    const a = this.area;
+    const dmg = (m.maxLife * pr.pct!) / 100;
+    this.addTimer(WILDFIRE_DELAY, () => {
+      if (this.area !== a) return;
+      this.fx({ kind: 'explosion', x: m.x, y: m.y, dur: 0.4, r: pr.radius! * 0.7 });
+      this.sound('fire');
+      for (const o of this.monstersNear(m.x, m.y, pr.radius!)) if (o !== m) this.damageMonster(o, elemDamage('fire', dmg));
     });
   }
 

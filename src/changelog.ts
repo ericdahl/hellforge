@@ -1,6 +1,16 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.85.0',
+    date: '2026-12-13',
+    notes: [
+      'The Arcanist has four new skills. Wildfire: a monster that dies while burning bursts into flame, and the burst can set others off.',
+      'Ice Lance is a spear of ice that passes through every enemy in its path and chills each one.',
+      'Chain Lightning leaps from the enemy it strikes to others nearby, a little weaker with each leap.',
+      'Static Pulse bursts out of you in a ring of lightning, hurting and stunning everything close.',
+    ],
+  },
+  {
     version: '0.84.0',
     date: '2026-12-13',
     notes: [

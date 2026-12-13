@@ -20,9 +20,9 @@ export const SKILL_TREES: Record<ClassId, BranchDef[]> = {
     { id: 'masteries', name: 'Masteries', skills: ['iron_skin', 'weapon_mastery', 'bloodlust'] },
   ],
   arcanist: [
-    { id: 'fire', name: 'Fire', skills: ['fire_bolt', 'fireball', 'meteor'] },
-    { id: 'cold', name: 'Cold', skills: ['ice_bolt', 'frost_shell', 'frost_nova'] },
-    { id: 'lightning', name: 'Storm', skills: ['charged_bolt', 'teleport'] },
+    { id: 'fire', name: 'Fire', skills: ['fire_bolt', ['wildfire', 1], 'fireball', 'meteor'] },
+    { id: 'cold', name: 'Cold', skills: ['ice_bolt', 'frost_shell', 'frost_nova', 'ice_lance'] },
+    { id: 'lightning', name: 'Storm', skills: ['charged_bolt', ['teleport', 1], 'chain_lightning', ['static_pulse', 1]] },
   ],
   hunter: [
     { id: 'archery', name: 'Archery', skills: ['power_shot', ['critical_eye', 1], 'multishot', ['quarry', 1], 'strafe'] },
