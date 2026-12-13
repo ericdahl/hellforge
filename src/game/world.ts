@@ -18,8 +18,8 @@ import { hireCost, hirelingName, HIRELINGS, reviveCost, type HireKind } from './
 import { ERRAND_TOWN, STRANGER_NAME, WYRM_AREA, WYRM_FROM, YIELD_ANGRY, YIELD_AT, type StrangerTalk, type WyrmState, type WyrmTalk } from './wyrm';
 import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, type Exit, type Level, type Point, type Rect } from './map';
 import {
-  baseDamage, baseLife, BOSS_CARDS, MANA_BURN, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, SPLIT_LIFE, THORNS_SHARE, uniqueName, WARD_CUT, WARD_RADIUS,
-  type BossAbility, type MonsterDef, type MonsterRarity, type MonsterShape, type Resists, type UniqueMod,
+  baseDamage, baseLife, BOSS_CARDS, MANA_BURN, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, SPLIT_LIFE, THORNS_SHARE, uniqueName, VOICE_OF, WARD_CUT, WARD_RADIUS,
+  type BossAbility, type MonsterDef, type MonsterRarity, type MonsterShape, type Resists, type UniqueMod, type Voice,
 } from './monsters';
 import { FlowField, findPath, lineOfSight } from './path';
 import { hashSeed, Rng } from './rng';
@@ -45,6 +45,8 @@ export type SoundId =
   | 'light' | 'bow' | 'portal' | 'nova' | 'block' | 'shrine' | 'chest' | 'boom' | 'nomana' | 'roar' | 'quest' | 'step' | 'thud' | 'rare'
   | 'spree' | 'orb' | 'dodge' | 'jackpot' | 'cackle' | 'curse' | 'bell' | 'kindle' | 'snuff' | 'anvil' | 'crack' | 'shatter' | 'quench'
   | 'bossfall' | 'herodeath'
+  /** A monster noticing the hero, and dying, in its kind's voice. */
+  | `wake_${Voice}` | `die_${Voice}`
   | 'ui_open' | 'ui_close' | 'equip_metal' | 'equip_leather' | 'equip_wood' | 'equip_trinket' | 'point_skill' | 'point_stat';
 
 /** The sound of putting an item on or taking it off, by what it is made of. */
@@ -72,6 +74,8 @@ export const DUMMY_FADE = 4;
 
 /** Seconds a ground item takes to bounce when it lands or refuses to be picked up. */
 export const LOOT_BOUNCE = 0.4;
+/** Seconds of world time between two packs' calls on noticing the hero. */
+export const WAKE_GAP = 1.5;
 
 export type Panel = 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily';
 
@@ -677,6 +681,8 @@ export class World {
   streak = { n: 0, t: 0, tier: -1 };
   /** Seconds until the dodge roll is ready again. */
   dodgeCd = 0;
+  /** World time before which no pack calls out on noticing the hero (see wakeCall). */
+  private wakeAt = 0;
   /** The blows the training dummy has taken since it was last left alone for DUMMY_FADE seconds. */
   private dummyLog: { start: number; last: number; top: number; total: number; hits: { at: number; amount: number }[] } | null = null;
   /** The boss the hero is fighting, for the bar across the top of the screen. */
@@ -3711,8 +3717,21 @@ export class World {
 
   private alertPack(m: Monster) {
     if (m.alert) return;
+    this.wakeCall(m);
     m.alert = true;
     for (const o of this.area.monsters) if (o.packId === m.packId && !o.dead && Math.hypot(o.x - m.x, o.y - m.y) < 10) o.alert = true;
+  }
+
+  /**
+   * A pack notices the hero and one of it calls out, in its voice. Packs that wake together share one call, and calls
+   * are WAKE_GAP seconds apart at least, so a room waking at once is a warning and not a din. Bosses roar instead.
+   */
+  private wakeCall(m: Monster) {
+    if (m.rarity === 'boss' || m.ally || this.time < this.wakeAt) return;
+    const v = VOICE_OF[m.shape ?? m.def.shape];
+    if (!v) return;
+    this.wakeAt = this.time + WAKE_GAP;
+    this.sound(`wake_${v}`, m);
   }
 
   private killMonster(m: Monster, how: DeathKind = 'normal') {
@@ -3724,7 +3743,8 @@ export class World {
     m.deadT = 0;
     m.action = null;
     m.deathKind = m.def.shape === 'wraith' || m.def.shape === 'bat' ? 'normal' : how;
-    this.sound('death', m);
+    const voice = VOICE_OF[m.shape ?? m.def.shape];
+    this.sound(voice ? `die_${voice}` : 'death', m);
     // The one under the boss bar is down: the score marks it.
     if (m === this.boss) this.sound('bossfall');
     if (this.hunt.bloom && m.poison.t > 0) this.blightBloom(m, this.hunt.bloom);

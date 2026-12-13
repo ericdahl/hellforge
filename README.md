@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.80.0 | | Monsters call out when they notice you and die in their own voice |
 | 0.79.0 | | Sounds come from where they happen: left or right, quieter far away, and a little different each time |
 | 0.78.0 | | Four new elite modifiers: Warding, Splitting, Mana Burn and Thorned |
 | 0.77.0 | | A Collection page of every unique and set piece found |
