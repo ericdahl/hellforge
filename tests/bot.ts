@@ -16,7 +16,7 @@ export const ACT2 = ['ashfall_road', 'whisper_cistern', 'glass_sea', 'carrion_me
 /** The order each class spends skill points in, gone through three times. A skill's prerequisites come before it. */
 export const PLAN: Record<ClassId, string[]> = {
   reaver: ['bash', 'iron_skin', 'bash', 'bash', 'bash', 'weapon_mastery', 'war_cry', 'weapon_mastery', 'iron_skin', 'weapon_mastery', 'frenzy', 'frenzy', 'frenzy', 'frenzy', 'frenzy', 'weapon_mastery', 'frenzy', 'frenzy'],
-  arcanist: ['fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'ice_bolt', 'frost_shell', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'charged_bolt', 'teleport', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fireball', 'fireball', 'fireball'],
+  arcanist: ['fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'ice_bolt', 'frost_shell', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'frost_nova', 'wildfire', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fire_bolt', 'fireball', 'fireball', 'fireball', 'fireball', 'fireball', 'meteor', 'fireball', 'fireball', 'fireball', 'meteor', 'frost_nova', 'fireball', 'fireball', 'fireball', 'meteor', 'fire_bolt', 'fire_bolt'],
   necromancer: ['raise_skeleton', 'raise_skeleton', 'bone_shards', 'raise_skeleton', 'frailty', 'skeletal_mastery', 'skeletal_mastery', 'raise_skeleton', 'skeletal_mastery', 'bone_ward', 'raise_skeleton', 'grave_golem', 'skeletal_mastery', 'raise_skeleton', 'bone_shards', 'skeletal_mastery', 'raise_skeleton', 'corpse_burst', 'bone_lance', 'bone_lance', 'bone_lance'],
   forgewright: ['ballista', 'temper', 'sunder', 'sunder', 'slag_burst', 'anvil_drop', 'sunder', 'temper', 'ballista', 'sunder', 'shockwave', 'brass_sentinel', 'shockwave', 'bellows', 'shockwave', 'gearwork', 'furnace', 'shockwave', 'slag_burst', 'white_heat', 'shockwave', 'gearwork', 'earthshaker', 'earthshaker', 'temper'],
   hiveborn: ['rend', 'carapace', 'rend', 'rend', 'carapace', 'many_hands', 'rend', 'mending', 'many_hands', 'carapace', 'rend', 'hold_the_line', 'ward_of_faith', 'many_hands', 'rend', 'hold_the_line', 'carapace', 'fourfold', 'fourfold', 'fourfold', 'rend', 'fourfold', 'many_hands'],
@@ -147,6 +147,9 @@ function emberThink(w: World, t: number, seek: { since: number; restUntil: numbe
   if (p.intent?.kind !== 'move' || !p.path.length) w.cmdMoveTo(best.x, best.y);
   return true;
 }
+
+/** When each world's Arcanist last cast Frost Nova. */
+const novaAt = new WeakMap<World, number>();
 
 /** Test hook for looking over the bot's shoulder. */
 export let DEBUG: ((w: World, t: number) => void) | undefined;
@@ -386,6 +389,15 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
         let skill = MAIN[classId].find((id) => (c.skills[id] ?? 0) > 0 && SKILL_BY_ID[id].mana(c.skills[id]) <= p.mana) ?? 'attack';
         // A spread of arrows wastes most of itself on one boss: a Hunter takes it on with single shots.
         if (classId === 'hunter' && skill === 'multishot' && m.superId && !w.area.monsters.some((o) => o !== m && !o.dead && Math.hypot(o.x - p.x, o.y - p.y) < 6) && (c.skills.power_shot ?? 0) > 0 && SKILL_BY_ID.power_shot.mana(c.skills.power_shot) <= p.mana) skill = 'power_shot';
+        // An Arcanist chills a crowd that has reached it with Frost Nova, once for as long as the chill lasts, and calls Meteor down on a boss.
+        if (classId === 'arcanist') {
+          const can = (id: string) => (c.skills[id] ?? 0) > 0 && SKILL_BY_ID[id].mana(c.skills[id]) <= p.mana;
+          const crowd = w.area.monsters.filter((o) => !o.dead && !o.calm && Math.hypot(o.x - p.x, o.y - p.y) < 3).length;
+          if (crowd >= 2 && can('frost_nova') && w.time - (novaAt.get(w) ?? -Infinity) > 4) {
+            skill = 'frost_nova';
+            novaAt.set(w, w.time);
+          } else if (m.superId && can('meteor')) skill = 'meteor';
+        }
         // Fire stokes a Slag Golem: an Arcanist tempers it brittle with ice first, then goes back to fire.
         if (m.def.slag && (m.heat ?? 0) > SLAG_BRITTLE && (c.skills.ice_bolt ?? 0) > 0 && SKILL_BY_ID.ice_bolt.mana(c.skills.ice_bolt) <= p.mana) skill = 'ice_bolt';
         w.cmdSkill(skill, m.x, m.y, m.id);
