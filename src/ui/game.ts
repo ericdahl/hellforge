@@ -4,7 +4,7 @@ import { LABEL_LEVEL_NAMES, nextLabelLevel, type Item } from '../game/items';
 import { MOD_LABEL } from '../game/monsters';
 import { SKILL_BY_ID } from '../game/skills';
 import { STORIES, type StoryBeat } from '../game/story';
-import { DODGE_COOLDOWN, HEAT_MAX, HEAT_SLAG, HEAT_VENT, lighten, SPREE_TIERS, SPREE_WINDOW, World, type DamageKind, type Interactable, type Monster, type RecentHit } from '../game/world';
+import { DODGE_COOLDOWN, HEAT_MAX, HEAT_SLAG, HEAT_VENT, lighten, SPREE_TIERS, SPREE_WINDOW, World, type DamageKind, type Interactable, type Monster, type RecentHit, type SoundId } from '../game/world';
 import { baseIconUrl, skillIconUrl } from '../render/icons';
 import { Renderer } from '../render/renderer';
 import { Audio } from './audio';
@@ -878,6 +878,8 @@ export class Game implements PanelHost {
     // The hero is falling: the death screen comes next, and nothing opens over it.
     if (this.deathWait > 0) return;
     this.audio.unlock();
+    // One sound for a panel opening, also when it replaces another; none when it is only redrawn.
+    if (this.panel !== p) this.audio.play('ui_open');
     if (this.panel !== p) {
       this.sel = null;
       if (p === 'forge') resetForgeUi();
@@ -898,6 +900,7 @@ export class Game implements PanelHost {
   }
 
   close() {
+    if (this.panel) this.audio.play('ui_close');
     this.panel = null;
     this.sel = null;
     this.panelEl.classList.add('hidden');
@@ -934,6 +937,11 @@ export class Game implements PanelHost {
     if (k === 'screenFx') this.renderer.screenFx = this.settings.screenFx;
     if (k === 'vibration') this.haptics.enabled = this.settings.vibration;
     saveSettings(this.settings);
+  }
+
+  /** An interface sound, for the panels. */
+  play(id: SoundId) {
+    this.audio.play(id);
   }
 
   /** A volume slider moved: heard at once and remembered. */

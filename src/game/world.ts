@@ -44,7 +44,16 @@ export type SoundId =
   | 'swing' | 'hit' | 'miss' | 'death' | 'hurt' | 'gold' | 'item' | 'unique' | 'potion' | 'levelup' | 'fire' | 'cold'
   | 'light' | 'bow' | 'portal' | 'nova' | 'block' | 'shrine' | 'chest' | 'boom' | 'nomana' | 'roar' | 'quest' | 'step' | 'thud' | 'rare'
   | 'spree' | 'orb' | 'dodge' | 'jackpot' | 'cackle' | 'curse' | 'bell' | 'kindle' | 'snuff' | 'anvil' | 'crack' | 'shatter' | 'quench'
-  | 'bossfall' | 'herodeath';
+  | 'bossfall' | 'herodeath'
+  | 'ui_open' | 'ui_close' | 'equip_metal' | 'equip_leather' | 'equip_wood' | 'equip_trinket' | 'point_skill' | 'point_stat';
+
+/** The sound of putting an item on or taking it off, by what it is made of. */
+export function equipSound(item: Item): SoundId {
+  const b = baseOf(item);
+  if (b.kind === 'ring' || b.kind === 'amulet') return 'equip_trinket';
+  if (b.kind === 'weapon') return b.cat === 'bow' || b.cat === 'staff' || b.cat === 'wand' ? 'equip_wood' : 'equip_metal';
+  return b.reqStr ? 'equip_metal' : 'equip_leather';
+}
 
 /** Seconds a ground item takes to bounce when it lands or refuses to be picked up. */
 export const LOOT_BOUNCE = 0.4;
@@ -2167,16 +2176,19 @@ export class World {
   }
 
   equip(uid: number, slot?: Slot): string | null {
+    const item = this.char.inventory.find((e) => e.item.uid === uid)?.item;
     const err = equipFromInventory(this.char, uid, slot);
     if (err) this.msg(err, '#ff8a6a');
-    else this.sound('item');
+    else this.sound(item ? equipSound(item) : 'item');
     this.refreshStats();
     return err;
   }
 
   unequip(slot: Slot): string | null {
+    const item = this.char.equipment[slot];
     const err = unequip(this.char, slot);
     if (err) this.msg(err, '#ff8a6a');
+    else if (item) this.sound(equipSound(item));
     this.refreshStats();
     return err;
   }

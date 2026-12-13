@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.72.0',
+    date: '2026-12-13',
+    notes: [
+      'The interface has sounds of its own now. Panels open and close with a soft page-turn. Putting on or taking off an item sounds like what it is made of: a metal clink for blades and heavy armour, a soft thump for leather and cloth, a woody knock for bows, staves and wands, and a small bright ting for rings and amulets. Spending a skill point plays a rising chime, and a stat point a short tick.',
+    ],
+  },
+  {
     version: '0.71.0',
     date: '2026-12-13',
     notes: [

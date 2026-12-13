@@ -4,7 +4,7 @@ import {
   firstRespecEarned, respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type GridEntry,
 } from '../game/character';
 import { type ClassId, baseOf, buyPrice, displayName, gamblePrice, itemColor, LABEL_LEVEL_NAMES, sellPrice, type Item, type LabelLevel, type Slot } from '../game/items';
-import { GAMBLE_KINDS, type World } from '../game/world';
+import { GAMBLE_KINDS, type SoundId, type World } from '../game/world';
 import { itemIconUrl } from '../render/icons';
 import { h, isTouch } from './dom';
 import { compareEquip, defaultSlot, isUpgrade } from './compare';
@@ -41,6 +41,8 @@ export interface PanelHost {
   settings: Record<SwitchSetting, boolean> & { labels: LabelLevel; soundVol: number; musicVol: number };
   toggleSetting(k: ToggleSetting): void;
   setVolume(k: 'soundVol' | 'musicVol', v: number): void;
+  /** Plays an interface sound (spending a point). */
+  play(id: SoundId): void;
 }
 
 const SLOT_LAYOUT: { slot: Slot; label: string; area: string }[] = [
@@ -451,7 +453,7 @@ function characterPanel(host: PanelHost) {
       { class: 'srow' },
       h('span', { class: 'sl' }, label),
       h('span', { class: `sv ${val > cls[key] + c.alloc[key] ? 'blue' : ''}` }, String(val)),
-      c.statPoints > 0 ? h('button', { class: 'plus', 'aria-label': `Add ${label}`, onclick: () => { allocStat(c, key); w.refreshStats(); host.refresh(); } }, '+') : null,
+      c.statPoints > 0 ? h('button', { class: 'plus', 'aria-label': `Add ${label}`, onclick: () => { if (allocStat(c, key)) host.play('point_stat'); w.refreshStats(); host.refresh(); } }, '+') : null,
     );
   const kv = (k: string, v: string, cls2 = '') => h('div', { class: 'kv' }, h('span', {}, k), h('span', { class: cls2 }, v));
   const res = (n: string, v: number, col: string) => kv(n, `${v}%`, v < 0 ? 'red' : v >= 75 ? 'gold' : col);
