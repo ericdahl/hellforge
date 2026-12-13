@@ -1,4 +1,4 @@
-import { baseOf, describeMods, SETS, UNIQUES, type ItemKind, type Mod, type StatKey } from '../game/items';
+import { baseOf, describeMods, POWERS, SETS, UNIQUES, type ItemKind, type Mod, type StatKey } from '../game/items';
 import { baseIconUrl } from '../render/icons';
 import { h } from './dom';
 import type { Collection } from './save';
@@ -59,7 +59,7 @@ export function collectionData(saved: Collection): CollectionData {
   const haveSet = new Set(saved.setPieces);
   const groups: CollectionGroup[] = [];
   for (const [kind, title] of KIND_GROUPS) {
-    const entries = UNIQUES.filter((u) => baseOf(u.base).kind === kind).map((u) => ({ id: u.id, name: u.name, base: u.base, found: have.has(u.id), lines: rangeLines(u.mods) }));
+    const entries = UNIQUES.filter((u) => baseOf(u.base).kind === kind).map((u) => ({ id: u.id, name: u.name, base: u.base, found: have.has(u.id), lines: [...rangeLines(u.mods), ...(u.power ? [POWERS[u.power]] : [])] }));
     if (entries.length) groups.push({ title, entries });
   }
   for (const s of SETS) {

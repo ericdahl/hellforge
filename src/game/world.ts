@@ -1,13 +1,13 @@
 import { AREA_BY_ID, areaAct, DIFFICULTY_LEVELS, QUEST_BY_ID, QUESTS, TOWN_OF_ACT, WAYPOINT_AREAS, type AreaDef } from './areas';
 import {
-  addPotion, addToGrid, addToInventory, addXp, choosePotion, chronicleOf, CLASSES, clockTime, computeStats, equipFromInventory, INV_COLS, INV_ROWS,
+  addPotion, addToGrid, addToInventory, addXp, choosePotion, chronicleOf, CLASSES, clockTime, computeStats, equipFromInventory, equippedPowers, INV_COLS, INV_ROWS,
   removeFromGrid, respec, skillLevel, STASH_COLS, STASH_ROWS, takePotion, unequip, xpForLevel, xpMultiplier,
   newSharedStash, type Buffs, type Character, type DailyResult, type PotionPool, type SharedStash, type Stats,
 } from './character';
 import { addPoison, applyResists, arcaneResists, hitChance, reducePhysical, roll, scaleDamage, ZERO_DAMAGE, type Damage } from './combat';
 import {
   baseOf, buyPrice, displayName, gamble, gamblePrice, generateItem, itemColor, makeItem, nextUid, potionFor, rollDrops, rollGem,
-  sellPrice, type DropTier, type Item, type ItemKind, type Slot,
+  sellPrice, type DropTier, type PowerId, type Item, type ItemKind, type Slot,
 } from './items';
 import {
   afflictionLabel, dailyBetter, dailyFloorSeed, DEPTH_BOSSES, DEPTH_STRIDE, depthCinders, depthDef, depthFortune, depthId, depthOf, depthStarts, DEPTHS_TOWN,
@@ -71,6 +71,18 @@ export const BOSS_HOARD_DELAY = 1;
 export const DUMMY_RANGE = 6;
 export const DUMMY_WINDOW = 5;
 export const DUMMY_FADE = 4;
+/** Cinderstep's burning ground: how long it burns and how wide. */
+export const FIREWALK_TIME = 3;
+export const FIREWALK_RADIUS = 1.2;
+/** Coldheart Loop: a share of the dead monster's life, as cold, to everything this close. */
+export const SHATTER_SHARE = 0.2;
+export const SHATTER_RADIUS = 2;
+/** Knotted Vow: the life left after a saved killing blow, and seconds before it can happen again. */
+export const SECOND_WIND_LIFE = 0.25;
+export const SECOND_WIND_CD = 60;
+/** Graspfist: this many blows landed in a row and the last one is a crit. */
+export const MOMENTUM_HITS = 3;
+
 /** A nemesis gets this much more life and damage when promoted, and holds at most NEMESIS_MAX_MODS modifiers. */
 export const NEMESIS_BOOST = 1.25;
 export const NEMESIS_MAX_MODS = 4;
@@ -693,6 +705,12 @@ export class World {
   private wakeAt = 0;
   /** The blows the training dummy has taken since it was last left alone for DUMMY_FADE seconds. */
   private dummyLog: { start: number; last: number; top: number; total: number; hits: { at: number; amount: number }[] } | null = null;
+  /** The powers of the uniques the hero wears, refreshed with the stats. */
+  powers = new Set<PowerId>();
+  /** World time from which Second Wind can save the hero again. */
+  secondWindAt = 0;
+  /** Melee blows landed in a row, for Momentum. */
+  momentum = 0;
   /** The boss the hero is fighting, for the bar across the top of the screen. */
   boss: Monster | null = null;
   /** Bosses already announced in the fight that is going on. */
@@ -897,6 +915,7 @@ export class World {
   refreshStats() {
     const oldMax = this.stats?.maxLife;
     this.stats = computeStats(this.char, this.buffTotals());
+    this.powers = equippedPowers(this.char);
     const passive = (id: string) => {
       const l = skillLevel(this.char, id);
       return l ? SKILL_BY_ID[id].params(l) : undefined;
@@ -3536,7 +3555,15 @@ export class World {
 
   private playerWeaponHit(m: Monster, def: SkillDef, pr: SkillParams, opts: { knock?: number; stun?: number }): boolean {
     const p = this.player;
-    const { dmg, crit } = this.weaponDamage(def, pr, true);
+    const wd = this.weaponDamage(def, pr, true);
+    const { dmg } = wd;
+    let crit = wd.crit;
+    // Graspfist: the third blow landed in a row is a critical strike.
+    const surge = this.powers.has('momentum') && this.momentum >= MOMENTUM_HITS - 1;
+    if (surge && !crit) {
+      dmg.phys *= 2;
+      crit = true;
+    }
     const lifeBefore = m.life;
     const hit = this.damageMonster(m, dmg, {
       ar: this.stats.ar * (1 + (pr.arPct ?? 0) / 100), crit, leech: true, stun: opts.stun,
@@ -3547,6 +3574,7 @@ export class World {
       const back = (lifeBefore - Math.max(0, m.life)) * THORNS_SHARE;
       if (back > 0) this.damagePlayer(elemDamage('phys', back), { level: m.level, source: m, label: 'Thorns' });
     }
+    this.momentum = hit && !surge ? this.momentum + 1 : 0;
     if (hit) {
       this.sound('hit');
       // Every blow that lands bites for a moment, so a plain swing feels as solid as a crit.
@@ -3782,6 +3810,7 @@ export class World {
       this.emit({ type: 'announce', text: 'Vengeance', sub: `${m.name} is slain`, color: '#ffd070' });
       this.sound('quest');
     }
+    if (m.chill > 0 && this.powers.has('shatter')) this.shatter(m);
     if (m.thief) this.jackpot(m);
     if (m.ambush !== undefined) this.ambushKill(m.ambush);
     if (m.warden) this.wardenSlain(m);
@@ -4023,6 +4052,14 @@ export class World {
       if (src.mods.includes('vampiric')) src.life = Math.min(src.maxLife, src.life + total * 0.5);
       if (src.mods.includes('coldEnch')) p.chill = 2;
     }
+    if (p.life <= 0 && this.powers.has('second_wind') && this.time >= this.secondWindAt) {
+      // Knotted Vow: once a minute a killing blow leaves the hero standing.
+      p.life = this.stats.maxLife * SECOND_WIND_LIFE;
+      this.secondWindAt = this.time + SECOND_WIND_CD;
+      this.floatText(p.x, p.y - 1.2, 'Second Wind', '#ffe890', 16);
+      this.fx({ kind: 'heal', x: p.x, y: p.y, dur: 0.8, color: '#ffe890' });
+      this.sound('shrine');
+    }
     if (p.life <= 0) this.die(undefined, o.source);
     return true;
   }
@@ -4109,6 +4146,20 @@ export class World {
     Object.assign(m, { name: was.name, rarity: was.rarity, mods: was.mods, summoned: was.summoned, maxLife: was.maxLife, dmgMin: was.dmgMin, dmgMax: was.dmgMax });
     m.life = Math.max(1, share * m.maxLife);
     m.wasNemesis = undefined;
+  }
+
+  /**
+   * Coldheart Loop: a chilled monster that dies bursts into ice, hurting those around it. A beat later, so a
+   * chain of bursts ripples outward instead of recursing, and not at all if the hero has left the area.
+   */
+  private shatter(m: Monster) {
+    const a = this.area;
+    const dmg = m.maxLife * SHATTER_SHARE;
+    this.fx({ kind: 'nova', x: m.x, y: m.y, dur: 0.35, r: SHATTER_RADIUS, color: '#bfe8ff' });
+    this.addTimer(0.1, () => {
+      if (this.area !== a) return;
+      for (const o of this.monstersNear(m.x, m.y, SHATTER_RADIUS)) if (o !== m) this.damageMonster(o, elemDamage('cold', dmg));
+    });
   }
 
   /** The nemesis, if it waits in the area the hero is in. */
@@ -5952,6 +6003,13 @@ export class World {
     p.path = [];
     p.invuln = Math.max(p.invuln, DODGE_TIME + 0.1);
     this.dodgeCd = DODGE_COOLDOWN;
+    // Cinderstep: the ground the hero rolled from is left burning.
+    if (this.powers.has('firewalk')) {
+      this.area.hazards.push({
+        x: p.x, y: p.y, t: 0, delay: 0, dur: FIREWALK_TIME, radius: FIREWALK_RADIUS, dmg: { ...ZERO_DAMAGE }, owner: 'player',
+        burnDps: 6 + 2 * this.char.level, srcLevel: this.char.level, fired: true, quiet: true,
+      });
+    }
     this.fx({ kind: 'dust', x: p.x, y: p.y, dur: 0.5 });
     this.sound('dodge');
     return true;

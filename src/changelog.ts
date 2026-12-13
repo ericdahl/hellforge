@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.82.0',
+    date: '2026-12-13',
+    notes: [
+      'Four uniques now have a power that changes how you fight, shown in the unique\'s colour on its tooltip. If you already own one, it has the power too.',
+      'Cinderstep: your dodge roll leaves burning ground. Coldheart Loop: chilled enemies you kill burst into ice and hurt those around them. Knotted Vow: once a minute, a blow that would kill you leaves you at a quarter of your life. Graspfist: every third melee blow you land in a row is a critical strike.',
+      'An item with a power is never shown as a plain upgrade, since it does more than its numbers. The Collection shows each unique\'s power too.',
+    ],
+  },
+  {
     version: '0.81.0',
     date: '2026-12-13',
     notes: [

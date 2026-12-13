@@ -1,6 +1,6 @@
 import {
-  BASES, baseOf, displayName, itemDefense, itemMods, LEGACY_HUNTER, makeItem, renameLegacyMods, SET_BY_ID, weaponBaseDamage,
-  type BaseItem, type ClassId, type Item, type ItemKind, type Mod, type PotionInfo, type Rarity, type Slot, type StatKey,
+  BASES, baseOf, displayName, itemDefense, itemMods, itemPower, LEGACY_HUNTER, makeItem, renameLegacyMods, SET_BY_ID, weaponBaseDamage,
+  type BaseItem, type ClassId, type Item, type ItemKind, type Mod, type PotionInfo, type PowerId, type Rarity, type Slot, type StatKey,
   isTreeStat, treeOf,
 } from './items';
 import type { HirelingState } from './hireling';
@@ -446,6 +446,16 @@ export interface Stats {
 
 export function equippedItems(c: Character): Item[] {
   return Object.values(c.equipment).filter((i): i is Item => !!i);
+}
+
+/** The powers of the identified uniques the hero wears. Two of the same power count once. */
+export function equippedPowers(c: Character): Set<PowerId> {
+  const out = new Set<PowerId>();
+  for (const it of equippedItems(c)) {
+    const p = itemPower(it);
+    if (p) out.add(p);
+  }
+  return out;
 }
 
 /** All item, gem and set bonus mods from worn gear. */

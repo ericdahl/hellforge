@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createCharacter, newSharedStash } from '../src/game/character';
-import { makeItem, SETS, UNIQUE_BY_ID, UNIQUES } from '../src/game/items';
+import { makeItem, POWERS, SETS, UNIQUE_BY_ID, UNIQUES } from '../src/game/items';
 import { World } from '../src/game/world';
 import { collectionData, rangeLines } from '../src/ui/collection';
 import { addToCollection, loadCollection, mergeCollection, saveCharacter, saveCollection } from '../src/ui/save';
@@ -39,6 +39,8 @@ describe('the Collection', () => {
     // Uniques by kind, then one group for each set, in order.
     expect(d.groups[0].title).toBe('Weapons');
     expect(d.groups.slice(-SETS.length).map((g) => g.title)).toEqual(SETS.map((s) => s.name));
+    // A unique with a power ends with it, as its tooltip does.
+    expect(all.find((e) => e.id === 'cinderstep')!.lines.at(-1)).toBe(POWERS.firewalk);
     // An unknown id from some other version is not counted.
     expect(collectionData({ uniques: ['no_such_thing'], setPieces: [] }).uniques.found).toBe(0);
   });

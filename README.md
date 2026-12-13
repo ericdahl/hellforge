@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.82.0 | | Four uniques gain a power: Cinderstep, Coldheart Loop, Knotted Vow and Graspfist |
 | 0.81.0 | | Nemesis: the monster that kills you is named, grows stronger and waits for you to come back |
 | 0.80.0 | | Monsters call out when they notice you and die in their own voice |
 | 0.79.0 | | Sounds come from where they happen: left or right, quieter far away, and a little different each time |

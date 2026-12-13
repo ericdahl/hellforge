@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/game/character';
-import { makeItem } from '../src/game/items';
+import { makeItem, UNIQUE_BY_ID } from '../src/game/items';
 import { compareEquip, defaultSlot, isUpgrade } from '../src/ui/compare';
 
 describe('gear comparison', () => {
@@ -65,5 +65,29 @@ describe('gear comparison', () => {
     c.level = 1;
     ring.reqLvl = 30;
     expect(isUpgrade(c, ring)).toBe(false);
+  });
+
+  it('an item with a power, or one that would replace a power, is never a plain upgrade', () => {
+    const c = createCharacter('T', 'reaver');
+    c.level = 20;
+    const u = UNIQUE_BY_ID.cinderstep;
+    const boots = makeItem(u.base, u.qlvl, 'unique');
+    boots.uniqueId = u.id;
+    boots.identified = true;
+    boots.reqLvl = 1;
+    boots.mods = u.mods.map((m) => ({ stat: m.stat, value: m.max }));
+    const plain = makeItem(u.base);
+    plain.identified = true;
+    // Without its power the same boots would be an upgrade over bare feet.
+    const bare = { ...boots, uniqueId: undefined };
+    expect(isUpgrade(c, bare)).toBe(true);
+    expect(isUpgrade(c, boots)).toBe(false);
+    c.equipment.boots = boots;
+    const better = makeItem(u.base);
+    better.identified = true;
+    better.mods = [{ stat: 'frw', value: 60 }, { stat: 'fireRes', value: 60 }, { stat: 'defPct', value: 200 }, { stat: 'dex', value: 30 }];
+    expect(isUpgrade(c, better)).toBe(false);
+    c.equipment.boots = plain;
+    expect(isUpgrade(c, better)).toBe(true);
   });
 });
