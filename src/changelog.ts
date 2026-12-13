@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.69.0',
+    date: '2026-12-13',
+    notes: [
+      'Arriving anywhere, by stairs, exit, waypoint or portal, now fades in from black over a moment instead of cutting straight to the new place. Your life and mana, the buttons and the area\'s name stay as they are, and you can move at once.',
+    ],
+  },
+  {
     version: '0.68.0',
     date: '2026-12-12',
     notes: [

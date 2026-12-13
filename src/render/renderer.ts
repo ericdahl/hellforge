@@ -74,6 +74,9 @@ export class Renderer {
   /** Crows, rats, fireflies and moths: decoration that follows the Weather effects setting. */
   readonly critters = new Critters();
   private flashFx = { color: '#fff', a: 0 };
+  /** How black the picture still is after arriving in an area (1 = black, 0 = clear). */
+  private fade = 0;
+  private fadeDur = 0.35;
   /** Shake, flashes and freeze frames (the Screen effects setting). */
   screenFx = true;
   /** Particle atmosphere (ash, fog, embers...). */
@@ -85,6 +88,17 @@ export class Renderer {
     this.ctx = canvas.getContext('2d')!;
     this.dark = document.createElement('canvas');
     this.dctx = this.dark.getContext('2d')!;
+  }
+
+  /** Start the picture black and let it clear over `seconds`. Not a flash: it ignores the Screen effects setting. */
+  fadeIn(seconds = 0.35) {
+    this.fade = 1;
+    this.fadeDur = seconds;
+  }
+
+  /** True while the picture is still coming up from black. */
+  get fading() {
+    return this.fade > 0;
   }
 
   flash(color: string, a: number) {
@@ -416,6 +430,14 @@ export class Renderer {
       this.flashFx.a *= Math.pow(0.004, Math.max(dt, 1 / 120));
     }
     if (this.automap !== 'off') this.drawAutomap(w);
+    if (this.fade > 0) {
+      // Squared, so the picture comes up quickly at first and settles gently.
+      ctx.globalAlpha = this.fade * this.fade;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, cam.w, cam.h);
+      ctx.globalAlpha = 1;
+      this.fade = Math.max(0, this.fade - dt / this.fadeDur);
+    }
   }
 
   // ---------------------------------------------------------------- lighting

@@ -125,6 +125,7 @@ export class Game implements PanelHost {
     document.addEventListener('visibilitychange', this.onHide);
     window.addEventListener('pagehide', this.onHide);
     this.renderer.cam.snap(this.world.player.x, this.world.player.y);
+    this.renderer.fadeIn();
     this.last = this.lastRaf = performance.now();
     this.raf = requestAnimationFrame(this.frame);
     (window as unknown as { game: Game }).game = this;
@@ -366,6 +367,7 @@ export class Game implements PanelHost {
           this.syncBossMusic();
           this.audio.ambience(e.id, w.area.def);
           this.renderer.cam.snap(w.player.x, w.player.y);
+          this.renderer.fadeIn();
           this.save();
           break;
         case 'levelup':
