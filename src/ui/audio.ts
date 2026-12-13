@@ -10,10 +10,35 @@ const SAND_GROUND = new Set(['desert', 'glass', 'mesa', 'oasis']);
 /** The effects' master gain at 100%. */
 const SFX_GAIN = 0.5;
 
+/** Sounds that vary a little in pitch each time, so a long fight is not one blow repeated. Tunes stay exact. */
+const BENT = new Set<SoundId>(['swing', 'hit', 'miss', 'death', 'hurt', 'step', 'bow', 'thud', 'boom', 'block', 'crack', 'chest']);
+/** How far either way a bent sound may go. */
+const BEND = 0.06;
+/** Never more than this far into one ear. */
+const MAX_PAN = 0.7;
+/** Full volume this close (tiles), falling in a straight line to FAR_VOL at FAR and staying there. */
+const NEAR = 4;
+const FAR = 16;
+const FAR_VOL = 0.2;
+
+/**
+ * Where a sound sits for the hero: its pan from how far left or right of the hero it is on screen, as a share of half
+ * the screen, and its volume from how far away it is in tiles. Off-screen sounds are faint, not silent.
+ */
+export function placeSound(heroScreenX: number, soundScreenX: number, halfWidth: number, tiles: number): { pan: number; vol: number } {
+  const side = Math.max(-1, Math.min(1, (soundScreenX - heroScreenX) / Math.max(1, halfWidth)));
+  const vol = tiles <= NEAR ? 1 : tiles >= FAR ? FAR_VOL : 1 - ((tiles - NEAR) / (FAR - NEAR)) * (1 - FAR_VOL);
+  return { pan: side * MAX_PAN, vol };
+}
+
 /** Tiny procedural sound bank on WebAudio; no audio files needed. */
 export class Audio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  /** Where tone and hiss connect: the master, or a positioned sound's own gain and panner while it is being made. */
+  private out: AudioNode | null = null;
+  /** The pitch of the sound being made, as a share of its written pitch. */
+  private bend = 1;
   private noise: AudioBuffer | null = null;
   private last: Partial<Record<SoundId, number>> = {};
   private ambient: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
@@ -96,11 +121,11 @@ export class Audio {
     const g = c.createGain();
     const t = c.currentTime + delay;
     o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    o.frequency.setValueAtTime(f0 * this.bend, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1 * this.bend), t + dur);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(this.master!);
+    o.connect(g).connect(this.out ?? this.master!);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -124,22 +149,47 @@ export class Audio {
     s.buffer = this.noise;
     const f = c.createBiquadFilter();
     f.type = type;
-    f.frequency.value = freq;
+    f.frequency.value = freq * this.bend;
     f.Q.value = q;
     const g = c.createGain();
     const t = c.currentTime + delay;
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f).connect(g).connect(this.master!);
+    s.connect(f).connect(g).connect(this.out ?? this.master!);
     s.start(t, Math.random() * 0.5);
     s.stop(t + dur + 0.02);
   }
 
-  play(id: SoundId) {
+  /**
+   * Plays a sound: in the middle at full strength, or, given a place (see placeSound), through a gain and a stereo
+   * panner of its own. Those two nodes are held by nothing but the sound's own sources, so they go when it ends. A
+   * browser with no stereo panner (old Safari) gets the volume alone.
+   */
+  play(id: SoundId, o?: { pan: number; vol: number }) {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;
     if ((this.last[id] ?? -1) > now - 0.05) return;
     this.last[id] = now;
+    this.bend = BENT.has(id) ? 1 + (Math.random() * 2 - 1) * BEND : 1;
+    if (o) {
+      const g = this.ctx.createGain();
+      g.gain.value = o.vol;
+      const pan = typeof this.ctx.createStereoPanner === 'function' ? this.ctx.createStereoPanner() : null;
+      if (pan) {
+        pan.pan.value = o.pan;
+        g.connect(pan).connect(this.master!);
+      } else g.connect(this.master!);
+      this.out = g;
+    }
+    try {
+      this.voice(id);
+    } finally {
+      this.out = null;
+      this.bend = 1;
+    }
+  }
+
+  private voice(id: SoundId) {
     switch (id) {
       case 'swing': return this.hiss(0.12, 0.25, 1800, 0.8);
       case 'hit': this.hiss(0.08, 0.5, 600, 1); return this.tone('square', 140, 60, 0.08, 0.12);

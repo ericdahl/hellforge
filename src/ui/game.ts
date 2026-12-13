@@ -7,7 +7,7 @@ import { STORIES, type StoryBeat } from '../game/story';
 import { DODGE_COOLDOWN, HEAT_MAX, HEAT_SLAG, HEAT_VENT, lighten, SPREE_TIERS, SPREE_WINDOW, World, type DamageKind, type Interactable, type Monster, type RecentHit, type SoundId } from '../game/world';
 import { baseIconUrl, skillIconUrl } from '../render/icons';
 import { Renderer } from '../render/renderer';
-import { Audio } from './audio';
+import { Audio, placeSound } from './audio';
 import { h, isTouch } from './dom';
 import { forgeKey, resetForgeUi } from './forge';
 import { BUZZ, Haptics } from './haptics';
@@ -344,6 +344,13 @@ export class Game implements PanelHost {
     }
   }
 
+  /** How a sound at this point in the world is heard: left or right of the hero on screen, and fainter far away. */
+  private placeSound(x: number, y: number) {
+    const p = this.world.player;
+    const cam = this.renderer.cam;
+    return placeSound(cam.toScreen(p.x, p.y).x, cam.toScreen(x, y).x, cam.w / 2, Math.hypot(x - p.x, y - p.y));
+  }
+
   private drainEvents() {
     const w = this.world;
     // Several moments can come in one frame and only one buzz can start, so the one that matters most is felt.
@@ -355,7 +362,7 @@ export class Game implements PanelHost {
     for (const e of w.events) {
       switch (e.type) {
         case 'sound':
-          this.audio.play(e.id);
+          this.audio.play(e.id, e.x === undefined || e.y === undefined ? undefined : this.placeSound(e.x, e.y));
           if (e.id === 'unique') want(1, BUZZ.bigDrop);
           break;
         case 'msg':
