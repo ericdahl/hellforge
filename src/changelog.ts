@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.89.0',
+    date: '2026-12-13',
+    notes: [
+      'You can play with a game controller. The left stick walks, A, X, Y and B use your four skills on the nearest enemy, LB dodges, RB opens a Town Portal and the triggers drink potions.',
+      'The D-pad opens the inventory, character and skills panels and shows item labels. The hotbar shows the pad\'s buttons while you use one, and How to Play lists them.',
+    ],
+  },
+  {
     version: '0.88.0',
     date: '2026-12-13',
     notes: [

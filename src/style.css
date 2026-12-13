@@ -441,6 +441,28 @@ button {
 .touch .dbtn .key { display: none; }
 .mouse .dbtn { left: calc(50% + 126px); bottom: calc(70px + var(--safe-b)); border-radius: 8px; }
 
+/* With a controller in hand the hotbar shows its buttons, in the colours they have on the pad. */
+.hud.pad .sbtn .key, .hud.pad .dbtn .key { display: block; }
+.hud.pad .key { font-weight: bold; color: #e8e2d0; text-shadow: 0 1px 2px #000; }
+.hud.pad .sbtn .key {
+  left: 50%;
+  top: auto;
+  bottom: 3px;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.78);
+  text-align: center;
+  font-size: 11px;
+}
+.hud.pad .key[data-pad='A'] { color: #7ed86a; }
+.hud.pad .key[data-pad='B'] { color: #ff7a66; }
+.hud.pad .key[data-pad='X'] { color: #6ab4ff; }
+.hud.pad .key[data-pad='Y'] { color: #f4d35a; }
+.hud.pad .bslot .key { font-size: 8px; }
+
 .spree {
   --spree: #c8b890;
   position: absolute;
