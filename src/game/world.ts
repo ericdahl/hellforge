@@ -6,7 +6,7 @@ import {
 } from './character';
 import { addPoison, applyResists, arcaneResists, hitChance, reducePhysical, roll, scaleDamage, ZERO_DAMAGE, type Damage } from './combat';
 import {
-  baseOf, buyPrice, displayName, forgeLevel, gamble, gamblePrice, generateItem, itemColor, makeItem, MAX_FORGE_LEVEL, nextUid, potionFor, rollDrops, rollGem,
+  baseOf, buyPrice, displayName, forgeLevel, gamble, gamblePrice, generateItem, isCharm, itemColor, makeItem, MAX_FORGE_LEVEL, nextUid, potionFor, rollDrops, rollGem,
   sellPrice, SET_BY_ID, type DropTier, type PowerId, type Item, type ItemKind, type Slot,
 } from './items';
 import {
@@ -697,6 +697,8 @@ const SHRINE_TEXT: Record<ShrineKind, string> = {
 export class World {
   char: Character;
   stats!: Stats;
+  /** The charms in the pack, and where, when the stats were last worked out. */
+  private charmKey = '';
   rng: Rng;
   seed: number;
   areas = new Map<string, AreaState>();
@@ -951,6 +953,7 @@ export class World {
   refreshStats() {
     const oldMax = this.stats?.maxLife;
     this.stats = computeStats(this.char, this.buffTotals());
+    this.charmKey = this.charmsInPack();
     this.powers = equippedPowers(this.char);
     this.checkFullSet();
     const passive = (id: string) => {
@@ -966,6 +969,20 @@ export class World {
       this.player.life = Math.min(this.player.life, this.stats.maxLife);
       this.player.mana = Math.min(this.player.mana, this.stats.maxMana);
     }
+  }
+
+  private charmsInPack(): string {
+    let k = '';
+    for (const e of this.char.inventory) if (isCharm(e.item)) k += `${e.item.uid}@${e.x},${e.y} `;
+    return k;
+  }
+
+  /**
+   * Charms work from the pack, so the stats follow whatever goes into it or comes out. Each way in and out calls this,
+   * and every step does too, so nothing that moves an item past them leaves the stats behind.
+   */
+  checkCharms() {
+    if (this.charmsInPack() !== this.charmKey) this.refreshStats();
   }
 
   // ---------------------------------------------------------------- areas
@@ -1772,6 +1789,7 @@ export class World {
     this.wyrmOffer = null;
     if (!addToInventory(this.char, it)) this.dropToGround(it, this.player.x, this.player.y);
     else this.noteFound(it);
+    this.checkCharms();
     this.sound(it.rarity === 'rare' ? 'rare' : 'unique');
     this.fx({ kind: 'coins', x: this.player.x, y: this.player.y, dur: 1.1, r: 2 });
     return it;
@@ -2396,6 +2414,7 @@ export class World {
     this.sound('item');
     a.ground.splice(a.ground.indexOf(g), 1);
     this.noteFound(it);
+    this.checkCharms();
   }
 
   /** A unique or set piece the hero now holds and knows: the Collection hears of it (it keeps each only once). */
@@ -2457,6 +2476,7 @@ export class World {
   dropFromInventory(uid: number) {
     const it = removeFromGrid(this.char.inventory, uid);
     if (it) this.dropToGround(it, this.player.x, this.player.y);
+    this.checkCharms();
   }
 
   equip(uid: number, slot?: Slot): string | null {
@@ -2577,6 +2597,7 @@ export class World {
       return false;
     }
     removeFromGrid(this.char.inventory, it.uid);
+    this.checkCharms();
     return true;
   }
 
@@ -2604,6 +2625,7 @@ export class World {
       this.msg('Inventory is full', '#ff8a6a');
       return false;
     }
+    this.checkCharms();
     return true;
   }
 
@@ -2639,6 +2661,7 @@ export class World {
     if (copy === it) list.splice(i, 1);
     this.char.gold -= price;
     this.sound('gold');
+    this.checkCharms();
     return null;
   }
 
@@ -2648,6 +2671,7 @@ export class World {
     this.char.gold += sellPrice(it);
     if (!['potion', 'scroll', 'gem'].includes(baseOf(it).kind)) this.vendors.smith.unshift(it);
     this.sound('gold');
+    this.checkCharms();
     return null;
   }
 
@@ -2744,6 +2768,7 @@ export class World {
 
   step(dt: number) {
     dt = Math.min(dt, 0.05);
+    this.checkCharms();
     // A boss's fall plays out slowly: the slow motion counts real time, everything else world time.
     if (this.slowT > 0) {
       this.slowT -= dt;

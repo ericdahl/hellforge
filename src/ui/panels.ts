@@ -1,7 +1,7 @@
 import { ACT_NAMES, AREA_BY_ID, areaAct, DIFFICULTY_LEVELS, QUESTS } from '../game/areas';
 import {
-  allocStat, chronicleOf, CLASSES, clockTime, DIFFICULTIES, difficultiesFinished, fourArmed, slotsFor, hasSpentPoints, INV_COLS, INV_ROWS, requirementError,
-  firstRespecEarned, playedTime, respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type Character, type GridEntry,
+  allocStat, charmMods, chronicleOf, CLASSES, clockTime, DIFFICULTIES, difficultiesFinished, fourArmed, slotsFor, hasSpentPoints, INV_COLS, INV_ROWS, requirementError,
+  firstRespecEarned, packCharms, playedTime, respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type Character, type GridEntry,
 } from '../game/character';
 import { type ClassId, baseOf, buyPrice, displayName, gamblePrice, itemColor, LABEL_LEVEL_NAMES, sellPrice, type Item, type LabelLevel, type Slot } from '../game/items';
 import { GAMBLE_KINDS, type SoundId, type World } from '../game/world';
@@ -14,7 +14,7 @@ import { MONSTERS } from '../game/monsters';
 import { DEEDS, deedReward } from '../game/deeds';
 import { forgeRank, MASTERY_RANKS } from '../game/forge';
 import { hireCost, HIRE_KINDS, HIRELINGS, reviveCost } from '../game/hireling';
-import { itemTooltip } from './tooltip';
+import { itemTooltip, modLines } from './tooltip';
 import { STRANGER_LINES, STRANGER_NAME, WYRM_LINES, WYRM_NAME, WYRM_OFFERS } from '../game/wyrm';
 import { skillsPanel } from './skilltree';
 import { dailyPanel, dailyWaypoint } from './daily';
@@ -489,6 +489,7 @@ function characterPanel(host: PanelHost) {
         statRow('Energy', 'ene', s.ene),
         h('div', { class: 'dim small' }, 'Strength boosts melee damage, Dexterity boosts bows, attack rating and defense, Vitality adds life, Energy adds mana.'),
         respecControl(host),
+        ...charmRows(c),
       ),
       h(
         'div',
@@ -521,6 +522,19 @@ function characterPanel(host: PanelHost) {
       ),
     ),
   );
+}
+
+/** What the charms in the pack give, all together: nothing is shown until the hero carries one. */
+function charmRows(c: Character): HTMLElement[] {
+  const charms = packCharms(c);
+  if (!charms.length) return [];
+  const idle = charms.filter((p) => !p.counts).length;
+  const lines = modLines(charmMods(c), c);
+  const rows: HTMLElement[] = [h('div', { class: 'sub' }, `Charms (${charms.length})`)];
+  for (const m of lines) rows.push(h('div', { class: `charm-total ${m.wasted ? 'dim' : 'blue'}` }, m.text));
+  if (!lines.length) rows.push(h('div', { class: 'dim small' }, charms.length === 1 ? 'It gives nothing yet: see its tooltip.' : 'None of them gives anything yet: see their tooltips.'));
+  else if (idle) rows.push(h('div', { class: 'dim small' }, `${idle === 1 ? 'One gives' : `${idle} give`} nothing: see ${idle === 1 ? 'its' : 'their'} tooltip.`));
+  return rows;
 }
 
 /** The Chronicle on the character sheet: the hero's life in numbers, and each boss slain with the best time against it. */

@@ -1,11 +1,11 @@
 import {
   BASES, baseOf, displayName, itemDefense, itemMods, itemPower, LEGACY_HUNTER, makeItem, renameLegacyMods, SET_BY_ID, weaponBaseDamage,
   type BaseItem, type ClassId, type Item, type ItemKind, type Mod, type PotionInfo, type PowerId, type Rarity, type Slot, type StatKey,
-  isTreeStat, treeOf,
+  isCharm, isTreeStat, treeOf,
 } from './items';
 import type { HirelingState } from './hireling';
 import { classSkills, FOUR_HANDS_BOW, SKILL_BY_ID, type SkillDef } from './skills';
-import { branchOfSkill } from './skilltree';
+import { branchInfo, branchOfSkill } from './skilltree';
 
 export interface ClassDef {
   id: ClassId;
@@ -291,16 +291,16 @@ export function addXp(c: Character, amount: number): number {
 
 export function skillBonusFromItems(c: Character): number {
   let v = 0;
-  for (const md of equippedMods(c)) {
+  for (const md of carriedMods(c)) {
     if (md.stat === 'allSkills' || md.stat === `skills_${c.classId}`) v += md.value;
   }
   return v;
 }
 
-/** Bonuses from worn gear to whole branches of the skill tree, by branch id. */
+/** Bonuses from worn gear and charms to whole branches of the skill tree, by branch id. */
 export function branchBonusFromItems(c: Character): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const md of equippedMods(c)) if (isTreeStat(md.stat)) out[treeOf(md.stat)] = (out[treeOf(md.stat)] ?? 0) + md.value;
+  for (const md of carriedMods(c)) if (isTreeStat(md.stat)) out[treeOf(md.stat)] = (out[treeOf(md.stat)] ?? 0) + md.value;
   return out;
 }
 
@@ -480,6 +480,44 @@ export function equippedMods(c: Character): Mod[] {
   return out;
 }
 
+/** A charm in the pack, and whether it counts. `sameBranch` names the branch of a grand charm that another one already raises. */
+export interface PackCharm {
+  item: Item;
+  counts: boolean;
+  sameBranch?: string;
+}
+
+/**
+ * The charms in the pack and whether each counts. Like gear, a charm needs its level and must be identified. Only one
+ * grand charm for each branch of the skill tree counts: the first in the pack, reading rows from the top. They all
+ * give the same +1, so which one it is changes nothing but which says it gives nothing.
+ */
+export function packCharms(c: Character): PackCharm[] {
+  const out: PackCharm[] = [];
+  const branches = new Set<string>();
+  const charms = c.inventory.filter((e) => isCharm(e.item)).sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const { item } of charms) {
+    const tree = item.base === 'grand_charm' ? item.mods.map((md) => md.stat).find(isTreeStat) : undefined;
+    if (!item.identified || c.level < item.reqLvl) out.push({ item, counts: false });
+    else if (tree && branches.has(tree)) out.push({ item, counts: false, sameBranch: branchInfo(treeOf(tree))?.name ?? treeOf(tree) });
+    else {
+      if (tree) branches.add(tree);
+      out.push({ item, counts: true });
+    }
+  }
+  return out;
+}
+
+/** What the charms in the pack give, all together. */
+export function charmMods(c: Character): Mod[] {
+  return packCharms(c).flatMap((p) => (p.counts ? itemMods(p.item) : []));
+}
+
+/** Everything the hero's items give: what is worn, and the charms in the pack. */
+export function carriedMods(c: Character): Mod[] {
+  return [...equippedMods(c), ...charmMods(c)];
+}
+
 const dimin = (v: number, k: number) => (v * k) / (v + k);
 /** Mana a second every hero regains whatever their pool, before the share of the maximum. */
 export const BASE_MANA_REGEN = 0.4;
@@ -491,7 +529,7 @@ export function resistPenalty(difficulty: number): number {
 export function computeStats(c: Character, buffs: Buffs = {}): Stats {
   const cls = CLASSES[c.classId];
   const sum: Partial<Record<StatKey, number>> = {};
-  for (const md of equippedMods(c)) sum[md.stat] = (sum[md.stat] ?? 0) + md.value;
+  for (const md of carriedMods(c)) sum[md.stat] = (sum[md.stat] ?? 0) + md.value;
   const g = (k: StatKey) => sum[k] ?? 0;
   const bonus = g('allSkills') + g(`skills_${c.classId}` as StatKey);
   const branches: Record<string, number> = {};

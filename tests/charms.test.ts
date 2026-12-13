@@ -1,14 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { addToInventory, createCharacter, slotsFor, sortGrid, INV_COLS, INV_ROWS } from '../src/game/character';
+import {
+  addToInventory, branchBonusFromItems, charmMods, computeStats, createCharacter, packCharms, skillLevel, slotsFor, sortGrid, INV_COLS, INV_ROWS,
+} from '../src/game/character';
 import { forgePreview } from '../src/game/forge';
 import {
-  AFFIXES, affixFits, BASES, baseOf, CHARM_IDS, EQUIP_KINDS, gamble, generateCharm, generateItem, isCharm, isEquipment, isTreeStat, pickBase, rollDrops, treeOf,
-  type DropTier, type Item,
+  AFFIXES, affixFits, BASES, baseOf, CHARM_IDS, EQUIP_KINDS, gamble, generateCharm, generateItem, isCharm, isEquipment, isTreeStat, makeItem, pickBase, rollDrops,
+  treeOf, type DropTier, type Item, type Mod,
 } from '../src/game/items';
 import { Rng } from '../src/game/rng';
 import { branchInfo } from '../src/game/skilltree';
 import { GAMBLE_KINDS } from '../src/game/world';
 import { defaultSlot, isUpgrade } from '../src/ui/compare';
+import { itemTooltip } from '../src/ui/tooltip';
+import { makeWorld } from './helpers';
+
+/** A charm with exactly these properties. */
+function charm(base: string, mods: Mod[], reqLvl = 1): Item {
+  const it = makeItem(base, 10, 'magic');
+  it.mods = mods;
+  it.reqLvl = reqLvl;
+  return it;
+}
 
 const charmAffix = (group: string) => group.startsWith('charm_');
 
@@ -160,5 +172,105 @@ describe('charms in the pack', () => {
     addToInventory(c, ring);
     const sorted = sortGrid(c.inventory, INV_COLS, INV_ROWS)!;
     expect(sorted.map((e) => e.item.uid)).toEqual([ring.uid, charm.uid]);
+  });
+});
+
+describe('what charms give', () => {
+  it('a charm in the pack raises the matching stat, and moving it to the stash takes the bonus away', () => {
+    const w = makeWorld('reaver');
+    const life = w.stats.maxLife;
+    const fire = w.stats.res.fire;
+    const it = charm('large_charm', [{ stat: 'life', value: 12 }, { stat: 'fireRes', value: 7 }]);
+    w.dropToGround(it, w.player.x, w.player.y, false);
+    w.pickup(w.area.ground[w.area.ground.length - 1]);
+    expect(w.stats.maxLife).toBe(life + 12);
+    expect(w.stats.res.fire).toBe(fire + 7);
+    expect(w.toStash(it.uid)).toBe(true);
+    expect(w.stats.maxLife).toBe(life);
+    expect(w.stats.res.fire).toBe(fire);
+    expect(w.fromStash(it.uid)).toBe(true);
+    expect(w.stats.maxLife).toBe(life + 12);
+    // The shared stash is no different, and nor is selling or dropping it.
+    expect(w.toStash(it.uid, true)).toBe(true);
+    expect(w.stats.maxLife).toBe(life);
+    expect(w.fromStash(it.uid)).toBe(true);
+    w.sell(it.uid);
+    expect(w.stats.maxLife).toBe(life);
+  });
+
+  it('the stats follow the pack even when an item is moved some other way', () => {
+    const w = makeWorld('arcanist');
+    const life = w.stats.maxLife;
+    const it = charm('small_charm', [{ stat: 'life', value: 5 }]);
+    w.char.inventory.push({ item: it, x: 9, y: 3 });
+    w.step(1 / 30);
+    expect(w.stats.maxLife).toBe(life + 5);
+    w.char.inventory.pop();
+    w.step(1 / 30);
+    expect(w.stats.maxLife).toBe(life);
+  });
+
+  it('charms in the pack add to the same totals as gear: damage and resistances', () => {
+    const c = createCharacter('T', 'reaver');
+    const before = computeStats(c);
+    addToInventory(c, charm('small_charm', [{ stat: 'maxDmg', value: 2 }]));
+    addToInventory(c, charm('small_charm', [{ stat: 'allRes', value: 3 }]));
+    const after = computeStats(c);
+    expect(after.maxDmg).toBeGreaterThan(before.maxDmg);
+    expect(after.res.cold).toBe(before.res.cold + 3);
+    expect(charmMods(c).map((m) => m.stat).sort()).toEqual(['allRes', 'maxDmg']);
+  });
+
+  it('two grand charms for the same branch give +1, not +2, and the second says it gives nothing', () => {
+    const c = createCharacter('T', 'reaver');
+    c.skills.war_cry = 3;
+    const a = charm('grand_charm', [{ stat: 'tree_warcries', value: 1 }]);
+    const b = charm('grand_charm', [{ stat: 'tree_warcries', value: 1 }]);
+    const other = charm('grand_charm', [{ stat: 'tree_combat', value: 1 }]);
+    for (const it of [a, b, other]) addToInventory(c, it);
+    expect(branchBonusFromItems(c)).toEqual({ warcries: 1, combat: 1 });
+    expect(skillLevel(c, 'war_cry')).toBe(4);
+    const idle = packCharms(c).filter((p) => !p.counts);
+    expect(idle).toHaveLength(1);
+    expect(idle[0].sameBranch).toBe('Warcries');
+    const extra = idle[0].item;
+    const counted = extra === a ? b : a;
+    expect(itemTooltip(extra, c)).toContain('Another grand charm for Warcries already counts: this one gives nothing');
+    expect(itemTooltip(counted, c)).not.toContain('gives nothing');
+    // Take the one that counts away, and the other one takes over.
+    c.inventory = c.inventory.filter((e) => e.item !== counted);
+    expect(branchBonusFromItems(c)).toEqual({ warcries: 1, combat: 1 });
+    expect(packCharms(c).every((p) => p.counts)).toBe(true);
+  });
+
+  it('a charm needs its level, as gear does', () => {
+    const c = createCharacter('T', 'hunter');
+    const it = charm('small_charm', [{ stat: 'life', value: 7 }], 5);
+    const life = () => computeStats(c).maxLife;
+    const bare = life();
+    addToInventory(c, it);
+    expect(life()).toBe(bare);
+    expect(packCharms(c)[0].counts).toBe(false);
+    c.level = 5;
+    const plain = computeStats({ ...c, inventory: [] }).maxLife;
+    expect(life()).toBe(plain + 7);
+  });
+
+  it('the tooltip says a charm works from the pack', () => {
+    const c = createCharacter('T', 'reaver');
+    const html = itemTooltip(charm('small_charm', [{ stat: 'life', value: 5 }]), c);
+    expect(html).toContain('Charm: works while in your pack');
+    expect(html).toContain('<div class="blue">+5 to Life</div>');
+    expect(itemTooltip(makeItem('ring', 1, 'magic'), c)).not.toContain('Charm:');
+  });
+
+  it('comparing gear counts the charms in the pack on both sides', () => {
+    const c = createCharacter('T', 'reaver');
+    c.level = 10;
+    addToInventory(c, charm('grand_charm', [{ stat: 'life', value: 20 }, { stat: 'fireRes', value: 9 }]));
+    const ring = makeItem('ring', 5, 'magic');
+    ring.mods = [{ stat: 'life', value: 10 }];
+    addToInventory(c, ring);
+    expect(isUpgrade(c, ring)).toBe(true);
   });
 });

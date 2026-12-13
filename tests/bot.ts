@@ -1,5 +1,7 @@
-import { allocStat, computeStats, learnSkill, requirementError, slotsFor } from '../src/game/character';
-import { baseOf, type ClassId, type Item } from '../src/game/items';
+import {
+  allocStat, branchBonusFromItems, computeStats, learnSkill, requirementError, skillBonusFromItems, skillLevel, slotsFor, type Stats,
+} from '../src/game/character';
+import { baseOf, isCharm, type ClassId, type Item } from '../src/game/items';
 import { heatOdds } from '../src/game/forge';
 import { SKILL_BY_ID } from '../src/game/skills';
 import { SLAG_BRITTLE, type World } from '../src/game/world';
@@ -38,9 +40,62 @@ function score(w: World, it: Item): number {
     return (after.minDmg + after.maxDmg) * after.attackSpeed - (before.minDmg + before.maxDmg) * before.attackSpeed;
   }
   if (b.kind === 'shield' && c.equipment.weapon && baseOf(c.equipment.weapon).twoHanded) return -1;
+  return gain(before, after);
+}
+
+/** How much better `after` is than `before` for staying alive, which is what the bot weighs armor by. */
+function gain(before: Stats, after: Stats): number {
   const r = after.res;
   const r0 = before.res;
   return (after.def - before.def) / 4 + (after.maxLife - before.maxLife) + (r.fire + r.cold + r.light + r.poison - r0.fire - r0.cold - r0.light - r0.poison) / 3 + (after.skillBonus - before.skillBonus) * 30;
+}
+
+/** Pack cells the bot gives to charms: they cost room that loot would have, so it keeps the best few. */
+const CHARM_CELLS = 10;
+
+/** What a charm in the pack is worth: what the hero would lose without it, counting damage, skills and luck as well as life. */
+function charmValue(w: World, it: Item): number {
+  const c = w.char;
+  const i = c.inventory.findIndex((e) => e.item === it);
+  const levels = () => {
+    const bonus = skillBonusFromItems(c);
+    const branches = branchBonusFromItems(c);
+    return Object.keys(c.skills).reduce((n, id) => n + skillLevel(c, id, bonus, branches), 0);
+  };
+  const after = computeStats(c);
+  const withIt = levels();
+  const [entry] = c.inventory.splice(i, 1);
+  const before = computeStats(c);
+  const without = levels();
+  c.inventory.splice(i, 0, entry);
+  return gain(before, after) + (withIt - without) * 15 + (after.minDmg + after.maxDmg - before.minDmg - before.maxDmg) * 2 + (after.ar - before.ar) / 10
+    + (after.maxMana - before.maxMana) / 3 + (after.mf - before.mf) / 3 + (after.gf - before.gf) / 10 + (after.moveSpeed - before.moveSpeed) * 10;
+}
+
+/** The charms and hero level keepCharms last looked at, so it only weighs them again when something changed. */
+const charmsSeen = new WeakMap<World, string>();
+
+/** Keeps the charms worth most for the room they take, and sells those that give nothing or do not fit in the bot's share of the pack. */
+function keepCharms(w: World) {
+  const c = w.char;
+  const charms = c.inventory.filter((x) => isCharm(x.item));
+  const key = `${c.level}:${charms.map((e) => e.item.uid).join(',')}`;
+  if (charmsSeen.get(w) === key) return;
+  const cells = (it: Item) => baseOf(it).w * baseOf(it).h;
+  const ranked: { it: Item; v: number }[] = [];
+  // One at a time, so of two grand charms for the same branch the second is worth nothing and goes.
+  for (const e of charms) {
+    const v = charmValue(w, e.item);
+    if (v <= 0) w.sell(e.item.uid);
+    else ranked.push({ it: e.item, v: v / cells(e.item) });
+  }
+  ranked.sort((a, b) => b.v - a.v);
+  let room = CHARM_CELLS;
+  for (const { it } of ranked) {
+    if (cells(it) <= room) room -= cells(it);
+    else w.sell(it.uid);
+  }
+  charmsSeen.set(w, `${c.level}:${c.inventory.filter((x) => isCharm(x.item)).map((e) => e.item.uid).join(',')}`);
 }
 
 /** Keep the army up: raise skeletons from fresh corpses, re-make the golem, ward and curse. */
@@ -203,11 +258,6 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
         for (const e of c.inventory.slice()) {
           e.item.identified = true;
           const b = baseOf(e.item);
-          // Charms do nothing yet: sell them rather than carry them.
-          if (b.kind === 'charm') {
-            w.sell(e.item.uid);
-            continue;
-          }
           if (!slotsFor(e.item).length) continue;
           if (requirementError(c, e.item)) {
             // Keep what is better than what is worn and a few levels' points away; sell the rest, or it fills the pack.
@@ -225,6 +275,7 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
           else if (opts.forge && w.forge({ type: 'salvage', uid: e.item.uid }).ok) continue;
           else if (b.kind !== 'potion') w.sell(e.item.uid);
         }
+        keepCharms(w);
         if (opts.forge) {
           // Weapon first, then armor, and only while a heat cannot fail.
           for (const it of [c.equipment.weapon, c.equipment.body, c.equipment.head, c.equipment.offhand]) {
