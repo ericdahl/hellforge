@@ -1,6 +1,6 @@
 import { AREA_BY_ID, areaAct, DIFFICULTY_LEVELS, QUEST_BY_ID, QUESTS, TOWN_OF_ACT, WAYPOINT_AREAS, type AreaDef } from './areas';
 import {
-  addPotion, addToGrid, addToInventory, addXp, choosePotion, CLASSES, computeStats, equipFromInventory, INV_COLS, INV_ROWS,
+  addPotion, addToGrid, addToInventory, addXp, choosePotion, chronicleOf, CLASSES, clockTime, computeStats, equipFromInventory, INV_COLS, INV_ROWS,
   removeFromGrid, respec, skillLevel, STASH_COLS, STASH_ROWS, takePotion, unequip, xpForLevel, xpMultiplier,
   newSharedStash, type Buffs, type Character, type DailyResult, type PotionPool, type SharedStash, type Stats,
 } from './character';
@@ -2210,6 +2210,7 @@ export class World {
     const a = this.area;
     if (g.gold) {
       this.char.gold += g.gold;
+      if (!this.inTown) chronicleOf(this.char).gold += g.gold;
       this.sound('gold');
       a.ground.splice(a.ground.indexOf(g), 1);
       return;
@@ -3619,6 +3620,10 @@ export class World {
     }
     m.life -= dealt;
     if (m.dummy) this.hitDummy(m, dealt);
+    else if (!o.minion && !o.quiet && !this.inTown && dealt > 0) {
+      const ch = chronicleOf(this.char);
+      if (dealt > ch.topHit) ch.topHit = Math.round(dealt);
+    }
     if (!o.quiet) m.flash = 0.12;
     if (!o.minion && !o.quiet) this.setFocus(m);
     if (m.wyrm === 'fight' && m.life <= m.maxLife * (m.wyrmAngry ? YIELD_ANGRY : YIELD_AT)) {
@@ -3703,6 +3708,7 @@ export class World {
     this.deathEffect(m);
     // Swept away by a fallen boss's shockwave: no experience, no drops, no credit, no parting tricks.
     if (m.noReward) return;
+    this.chronicleKill(m);
     this.countKill(m);
     // Kills made on a spree are worth more, rank by rank.
     const spree = 1 + 0.06 * (this.streak.tier + 1);
@@ -3957,6 +3963,7 @@ export class World {
     p.intent = null;
     p.path = [];
     this.minions = [];
+    chronicleOf(this.char).deaths++;
     this.endSpree(true);
     // The hero's own fall: the action holds for an instant, the screen jolts once, and a sound no monster makes.
     this.sound('herodeath');
@@ -5807,6 +5814,29 @@ export class World {
   }
 
   // ---------------------------------------------------------------- sprees
+
+  /**
+   * Writes a kill into the hero's chronicle. A boss slain in its hall is timed from the moment the hero went in (each
+   * try starts afresh, since leaving or dying calms the hall), and a new best for this difficulty is announced.
+   */
+  private chronicleKill(m: Monster) {
+    if (this.inTown || m.ally) return;
+    const ch = chronicleOf(this.char);
+    ch.kills++;
+    if (m.rarity === 'champion' || m.rarity === 'unique' || m.rarity === 'boss') ch.elites++;
+    if (m.rarity !== 'boss' || m.summoned) return;
+    const b = (ch.bosses[m.def.id] ??= { n: 0, best: [] });
+    b.n++;
+    const ar = this.area.arena;
+    if (!ar?.engaged || ar.bossId !== m.id) return;
+    const t = this.time - ar.engagedAt;
+    const d = this.char.difficulty;
+    // A save keeps a gap in the list as null.
+    const prev = b.best[d] ?? null;
+    if (prev !== null && prev <= t) return;
+    b.best[d] = t;
+    this.msg(prev === null ? `${m.name} slain in ${clockTime(t)}` : `New best: ${m.name} in ${clockTime(t)}`, '#ffd870');
+  }
 
   private countKill(m: Monster) {
     if (this.inTown) return;

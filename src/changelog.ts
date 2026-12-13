@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.76.0',
+    date: '2026-12-13',
+    notes: [
+      'The character sheet has a new Chronicle: time played, monsters slain (and how many were elites), deaths, gold gathered, your hardest hit, and every boss you have slain, how many times, and your best time against it.',
+      'Boss times run from the moment you step into the hall until the boss falls, and are kept for each difficulty. A new best is announced as it happens.',
+      'Heroes from before this version start their chronicle now, from nothing.',
+    ],
+  },
+  {
     version: '0.75.0',
     date: '2026-12-13',
     notes: [
