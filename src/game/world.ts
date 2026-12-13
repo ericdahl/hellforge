@@ -2988,7 +2988,9 @@ export class World {
       const claw = this.clawed && def.id === 'attack' && !!near && Math.hypot(near.x - p.x, near.y - p.y) <= 0.3 + near.def.radius + this.meleeReach;
       const bow = st.isBow && def.weapon !== 'melee' && !claw;
       if (bow) {
-        const dur = def.kind === 'strafe' ? attackDur * 2.2 : attackDur;
+        // Four hands, one bow: a Hiveborn's spare arms feed the arrows.
+        const shot = attackDur / st.bowSpeed;
+        const dur = def.kind === 'strafe' ? shot * 2.2 : shot;
         p.action = { ...base, kind: 'shoot', dur, hitAt: def.kind === 'strafe' ? 0.15 * dur : 0.45 * dur, tick: 0 };
       } else {
         p.action = { ...base, kind: 'melee', dur: attackDur, hitAt: attackDur * 0.5 };

@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.86.0',
+    date: '2026-12-13',
+    notes: [
+      'Four hands, one bow: a Hiveborn holding a bow with nothing in the other upper hand shoots 50% faster, since one pair of arms draws while the other feeds arrows.',
+      'Many Hands adds to it, up to 15% more. The character sheet and item comparison show shots per second when the bonus applies.',
+    ],
+  },
+  {
     version: '0.85.0',
     date: '2026-12-13',
     notes: [

@@ -47,6 +47,7 @@ const ROWS: { label: string; get: (s: Stats) => number; fmt?: (v: number, s: Sta
   { label: 'Damage', get: (s) => (s.minDmg + s.maxDmg) / 2, fmt: (_, s) => `${s.minDmg}-${s.maxDmg}` },
   { label: 'Claw Damage', get: (s) => (s.clawMin + s.clawMax) / 2, fmt: (_, s) => `${s.clawMin}-${s.clawMax}` },
   { label: 'Attack Speed', get: (s) => s.attackSpeed, fmt: (v) => `${v.toFixed(2)}/s` },
+  { label: 'Shots / sec', get: (s) => (s.isBow ? s.attackSpeed * s.bowSpeed : 0), fmt: (v) => `${v.toFixed(2)}/s` },
   { label: 'Attack Rating', get: (s) => s.ar },
   { label: 'Fire Damage', get: (s) => (s.fireMin + s.fireMax) / 2, fmt: (_, s) => `${s.fireMin}-${s.fireMax}` },
   { label: 'Cold Damage', get: (s) => (s.coldMin + s.coldMax) / 2, fmt: (_, s) => `${s.coldMin}-${s.coldMax}` },

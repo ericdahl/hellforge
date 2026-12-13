@@ -1,5 +1,12 @@
 import type { ClassId } from './items';
 
+/**
+ * Four hands, one bow: a Hiveborn with a bow and nothing in the other upper hand fires this much faster, one pair
+ * of arms drawing while the other feeds arrows. It multiplies the final firing rate, after attack speed's
+ * diminishing returns, and only for bow shots. Many Hands adds to it (see `archeryBonus`).
+ */
+export const FOUR_HANDS_BOW = 0.5;
+
 export type Element = 'phys' | 'fire' | 'cold' | 'light' | 'poison';
 export type SkillKind =
   | 'attack' | 'passive' | 'buff' | 'projectile' | 'nova' | 'teleport' | 'leap' | 'whirlwind'
@@ -459,9 +466,9 @@ export const SKILLS: SkillDef[] = [
   },
   {
     id: 'many_hands', name: 'Many Hands', classId: 'hiveborn', reqLevel: 6, prereq: ['rend'], kind: 'passive',
-    mana: () => 0, params: (l) => ({ pct: 5 * l, pct2: dim(4, 2, l, 40) }),
-    desc: 'Passive: an off-hand weapon adds more of its damage to every blow, and all four arms move faster.',
-    lines: (p) => [`Off-hand weapon adds ${50 + p.pct!}% of its damage`, `+${p.pct2}% Attack Speed`], color: '#c8a060', glyph: '⚔',
+    mana: () => 0, params: (l) => ({ pct: 5 * l, pct2: dim(4, 2, l, 40), pct3: Math.min(15, l) }),
+    desc: 'Passive: an off-hand weapon adds more of its damage to every blow, and all four arms move faster. With a bow and an empty off hand, the spare arms feed arrows faster still.',
+    lines: (p) => [`Off-hand weapon adds ${50 + p.pct!}% of its damage`, `+${p.pct2}% Attack Speed`, `With a bow and an empty off hand: shoots ${Math.round(FOUR_HANDS_BOW * 100) + p.pct3!}% faster`], color: '#c8a060', glyph: '⚔',
   },
   {
     id: 'hold_the_line', name: 'Hold the Line', classId: 'hiveborn', reqLevel: 12, prereq: ['carapace'], kind: 'buff',
