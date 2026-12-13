@@ -18,7 +18,7 @@ import { hireCost, hirelingName, HIRELINGS, reviveCost, type HireKind } from './
 import { ERRAND_TOWN, STRANGER_NAME, WYRM_AREA, WYRM_FROM, YIELD_ANGRY, YIELD_AT, type StrangerTalk, type WyrmState, type WyrmTalk } from './wyrm';
 import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, type Exit, type Level, type Point, type Rect } from './map';
 import {
-  baseDamage, baseLife, BOSS_CARDS, MANA_BURN, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, SPLIT_LIFE, THORNS_SHARE, uniqueName, VOICE_OF, WARD_CUT, WARD_RADIUS,
+  baseDamage, baseLife, BOSS_CARDS, UNIQUE_MODS, MANA_BURN, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, SPLIT_LIFE, TACTICAL_MODS, THORNS_SHARE, uniqueName, VOICE_OF, WARD_CUT, WARD_RADIUS,
   type BossAbility, type MonsterDef, type MonsterRarity, type MonsterShape, type Resists, type UniqueMod, type Voice,
 } from './monsters';
 import { FlowField, findPath, lineOfSight } from './path';
@@ -71,6 +71,9 @@ export const BOSS_HOARD_DELAY = 1;
 export const DUMMY_RANGE = 6;
 export const DUMMY_WINDOW = 5;
 export const DUMMY_FADE = 4;
+/** A nemesis gets this much more life and damage when promoted, and holds at most NEMESIS_MAX_MODS modifiers. */
+export const NEMESIS_BOOST = 1.25;
+export const NEMESIS_MAX_MODS = 4;
 
 /** Seconds a ground item takes to bounce when it lands or refuses to be picked up. */
 export const LOOT_BOUNCE = 0.4;
@@ -132,6 +135,11 @@ export interface Monster {
   /** A town's training dummy: takes every blow, never dies, gives nothing. `rockT` is how long it still sways. */
   dummy?: true;
   rockT?: number;
+  /** Killed the hero and was promoted for it; pays `bounty` gold (what that death cost) when it dies. */
+  nemesis?: boolean;
+  bounty?: number;
+  /** What a nemesis was before it was promoted, to go back to when a new killer takes its place. */
+  wasNemesis?: { name: string; rarity: MonsterRarity; mods: UniqueMod[]; summoned?: boolean; maxLife: number; dmgMin: number; dmgMax: number };
   def: MonsterDef;
   x: number;
   y: number;
@@ -697,6 +705,8 @@ export class World {
   private hurtHow: string | undefined;
   /** What the hero died of, for the death screen ('Slain by a Bone Archer', 'Frozen to death'); empty if it is not known. */
   killedBy = '';
+  /** The monster that last killed the hero and waits for them to come back; one at a time, never saved. */
+  nemesis: { area: string; id: number } | null = null;
   /** Real seconds of a boss's fall left to play in slow motion. */
   slowT = 0;
   /** Whether a boss's fall slows the world (the Shake & flashes setting). */
@@ -3764,6 +3774,14 @@ export class World {
     const tier: DropTier = m.rarity === 'boss' ? 'boss' : m.rarity === 'unique' ? 'unique' : m.rarity === 'champion' ? 'champion' : 'normal';
     if (!m.summoned) this.spawnDrops(m.x, m.y, m.level, tier);
     if (!m.summoned) this.dropOrbs(m);
+    if (m.nemesis) {
+      // Vengeance: the gold that death cost, in one heap where it fell.
+      if (m.bounty) a.ground.push({ id: this.id(), x: m.x, y: m.y, gold: m.bounty, t: 0 });
+      m.nemesis = false;
+      if (this.nemesis?.id === m.id) this.nemesis = null;
+      this.emit({ type: 'announce', text: 'Vengeance', sub: `${m.name} is slain`, color: '#ffd070' });
+      this.sound('quest');
+    }
     if (m.thief) this.jackpot(m);
     if (m.ambush !== undefined) this.ambushKill(m.ambush);
     if (m.warden) this.wardenSlain(m);
@@ -4005,14 +4023,15 @@ export class World {
       if (src.mods.includes('vampiric')) src.life = Math.min(src.maxLife, src.life + total * 0.5);
       if (src.mods.includes('coldEnch')) p.chill = 2;
     }
-    if (p.life <= 0) this.die();
+    if (p.life <= 0) this.die(undefined, o.source);
     return true;
   }
 
-  private die(how?: string) {
+  private die(how?: string, killer?: Monster) {
     const p = this.player;
     const by = this.hurtBy;
     this.killedBy = how ?? this.hurtHow ?? (by ? `Slain by ${by.superId || by.rarity === 'unique' || by.rarity === 'boss' ? by.name : `${/^[aeiou]/i.test(by.name) ? 'an' : 'a'} ${by.name}`}` : '');
+    if (killer && !this.char.hardcore) this.promoteNemesis(killer);
     // Falling in a boss's hall leaves a way back: a portal by its door, waiting in town.
     const ar = this.area.arena;
     const g = ar?.engaged ? ar.gates[0] : undefined;
@@ -4038,6 +4057,65 @@ export class World {
     if (run) run.deaths++;
     if (this.char.hardcore) this.char.dead = true;
     this.emit({ type: 'death', daily: (this.char.hardcore && this.endDaily(false)) || undefined });
+  }
+
+  /**
+   * The monster that killed the hero is promoted: named, one more modifier, full life and a quarter more life and
+   * damage, and it waits in its area with the gold that death cost on its head. Dying to it again makes it worse.
+   * Bosses, super-uniques, servants and anything in a boss's hall are never promoted.
+   */
+  private promoteNemesis(m: Monster) {
+    const a = this.area;
+    if (m.dead || m.ally || m.illusion || m.wyrm || m.thief || m.rarity === 'boss' || m.superId || a.def.town) return;
+    if (a.arena && (a.arena.engaged || inRect(a.arena.rect, m))) return;
+    const again = !!m.nemesis;
+    // One at a time: the old grudge is forgotten, and the old nemesis is what it was before, as hurt as it is now.
+    const old = this.nemesis && !again ? this.areas.get(this.nemesis.area)?.monsters.find((o) => o.id === this.nemesis!.id) : undefined;
+    if (old) this.forgetNemesis(old);
+    if (!again) {
+      m.wasNemesis = { name: m.name, rarity: m.rarity, mods: m.mods, summoned: m.summoned, maxLife: m.maxLife, dmgMin: m.dmgMin, dmgMax: m.dmgMax };
+      if (m.rarity !== 'unique') m.name = uniqueName(this.rng);
+      m.rarity = 'unique';
+      m.summoned = false;
+      m.nemesis = true;
+      m.bounty = 0;
+    }
+    if (m.mods.length < NEMESIS_MAX_MODS) {
+      // At most one of the modifiers that change how the fight is played, as for any elite.
+      const tactical = m.mods.some((k) => TACTICAL_MODS.has(k));
+      const add = this.rng.shuffle(UNIQUE_MODS.filter((k) => !m.mods.includes(k) && !(tactical && TACTICAL_MODS.has(k))))[0];
+      if (add) m.mods = [...m.mods, add];
+    }
+    // It grows once, when promoted, and keeps the wounds the hero gave it, then and after (see mends): dying to it
+    // again only adds a modifier. So every attempt counts and a grudge can always be settled; a killer that healed
+    // in full each time could hold a hero who only just loses to it at the same spot for good.
+    if (!again) {
+      m.maxLife *= NEMESIS_BOOST;
+      m.life *= NEMESIS_BOOST;
+      m.dmgMin *= NEMESIS_BOOST;
+      m.dmgMax *= NEMESIS_BOOST;
+    }
+    m.bounty = (m.bounty ?? 0) + this.deathGoldLoss;
+    this.nemesis = { area: a.def.id, id: m.id };
+    this.emit({ type: 'announce', text: `${m.name} has tasted blood`, sub: 'It waits for you to come back', color: '#ff5a3a' });
+  }
+
+  private forgetNemesis(m: Monster) {
+    m.nemesis = false;
+    m.bounty = 0;
+    const was = m.wasNemesis;
+    if (!was || m.dead) return;
+    const share = m.life / m.maxLife;
+    Object.assign(m, { name: was.name, rarity: was.rarity, mods: was.mods, summoned: was.summoned, maxLife: was.maxLife, dmgMin: was.dmgMin, dmgMax: was.dmgMax });
+    m.life = Math.max(1, share * m.maxLife);
+    m.wasNemesis = undefined;
+  }
+
+  /** The nemesis, if it waits in the area the hero is in. */
+  nemesisHere(): Monster | undefined {
+    const n = this.nemesis;
+    if (!n || n.area !== this.area.def.id) return undefined;
+    return this.area.monsters.find((m) => m.id === n.id && !m.dead && m.nemesis);
   }
 
   /** Spends a respec (see character.ts). Servants and standing spells made with the old skills go with them. */
@@ -4459,7 +4537,8 @@ export class World {
 
   /** Whether a monster back at its post still has wounds to mend. (A boss in a hall never gets here: it keeps its wounds.) */
   private mends(m: Monster): boolean {
-    return m.life < m.maxLife;
+    // A nemesis waits for the hero as they left it.
+    return m.life < m.maxLife && !m.nemesis;
   }
 
   /** Walks back to its post at its own pace, then stands there and mends until it is whole. */

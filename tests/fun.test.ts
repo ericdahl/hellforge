@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { AREAS } from '../src/game/areas';
 import { floodDistances, isWalkable } from '../src/game/map';
 import { baseOf } from '../src/game/items';
-import { MOD_LABEL, UNIQUE_MODS } from '../src/game/monsters';
+import { MOD_LABEL, TACTICAL_MODS, UNIQUE_MODS } from '../src/game/monsters';
 import { lineOfSight } from '../src/game/path';
-import { DODGE_COOLDOWN, ECHO_DELAY, elemDamage, ENTRY_CLEAR, SHRINE_KINDS, SPREE_TIERS, SPREE_WINDOW, type ShrineKind, type World } from '../src/game/world';
+import { DODGE_COOLDOWN, ECHO_DELAY, elemDamage, ENTRY_CLEAR, NEMESIS_BOOST, NEMESIS_MAX_MODS, SHRINE_KINDS, SPREE_TIERS, SPREE_WINDOW, type ShrineKind, type World } from '../src/game/world';
 import { makeWorld, nextToMonster, run } from './helpers';
 
 const BIG = elemDamage('phys', 1e7);
@@ -483,4 +483,130 @@ describe('after the hero falls', () => {
       }
     }
   }, 60_000);
+});
+
+describe('the nemesis', () => {
+  /** A hero with gold, killed by a plain monster in the Cinder Fields. */
+  function slain(seed = 7) {
+    const w = makeWorld('reaver', seed);
+    w.char.gold = 1000;
+    w.enterArea('cinder_fields', 'start');
+    const m = w.area.monsters.find((x) => !x.dead && x.rarity === 'normal' && !x.thief && !x.mods.length)!;
+    const life = m.maxLife;
+    const dmg = m.dmgMax;
+    m.life = m.maxLife * 0.4;
+    w.player.x = m.x + 0.6;
+    w.player.y = m.y;
+    w.player.invuln = 0;
+    const lost = w.deathGoldLoss;
+    w.damagePlayer(elemDamage('phys', 1e9), { level: 99, source: m });
+    expect(w.player.dead).toBe(true);
+    return { w, m, life, dmg, lost };
+  }
+
+  it('the monster that kills the hero is named, gains a modifier, grows and keeps its wounds, and says so', () => {
+    const { w, m, life, dmg, lost } = slain();
+    expect(m.nemesis).toBe(true);
+    expect(m.rarity).toBe('unique');
+    expect(m.mods).toHaveLength(1);
+    expect(m.maxLife).toBeCloseTo(life * NEMESIS_BOOST);
+    // It was at 40% when the hero fell, and still is: the blows the hero landed count.
+    expect(m.life / m.maxLife).toBeCloseTo(0.4);
+    // And it does not go home to mend them, as other monsters do.
+    expect((w as any).mends(m)).toBe(false);
+    expect(m.dmgMax).toBeCloseTo(dmg * NEMESIS_BOOST);
+    expect(m.bounty).toBe(lost);
+    expect(lost).toBeGreaterThan(0);
+    expect(announced(w, `${m.name} has tasted blood`)).toBe(true);
+    expect(w.nemesisHere()).toBe(m);
+  });
+
+  it('waits for the hero to come back, and killing it pays back the gold that death cost', () => {
+    const { w, m, lost } = slain();
+    const area = w.area.def.id;
+    w.respawn();
+    run(w, 5);
+    expect(w.nemesisHere()).toBeUndefined();
+    w.enterArea(area, 'start');
+    expect(w.nemesisHere()).toBe(m);
+    const before = w.area.ground.filter((g) => g.gold).reduce((n, g) => n + (g.gold ?? 0), 0);
+    w.damageMonster(m, BIG);
+    const after = w.area.ground.filter((g) => g.gold).reduce((n, g) => n + (g.gold ?? 0), 0);
+    expect(after - before).toBeGreaterThanOrEqual(lost);
+    expect(announced(w, 'Vengeance')).toBe(true);
+    expect(w.nemesis).toBeNull();
+  });
+
+  it('dying to it again makes it worse, up to four modifiers; a new killer replaces it', () => {
+    const { w, m } = slain();
+    const grown = { life: m.maxLife, dmg: m.dmgMax };
+    for (let i = 0; i < 6; i++) {
+      w.respawn();
+      w.enterArea('cinder_fields', 'start');
+      w.player.x = m.x + 0.6;
+      w.player.y = m.y;
+      w.player.invuln = 0;
+      w.damagePlayer(elemDamage('phys', 1e9), { level: 99, source: m });
+    }
+    expect(m.mods.length).toBe(NEMESIS_MAX_MODS);
+    expect(new Set(m.mods).size).toBe(m.mods.length);
+    // It grew once, when it was promoted; it does not keep growing.
+    expect(m.maxLife).toBeCloseTo(grown.life);
+    expect(m.dmgMax).toBeCloseTo(grown.dmg);
+    expect(m.mods.filter((k) => TACTICAL_MODS.has(k)).length).toBeLessThanOrEqual(1);
+    w.respawn();
+    w.enterArea('cinder_fields', 'start');
+    const other = w.area.monsters.find((x) => !x.dead && x !== m && x.rarity === 'normal' && !x.thief)!;
+    w.player.invuln = 0;
+    w.damagePlayer(elemDamage('phys', 1e9), { level: 99, source: other });
+    expect(other.nemesis).toBe(true);
+    expect(m.nemesis).toBe(false);
+    expect(w.nemesisHere()).toBe(other);
+    // The old one is what it was before: no name, no modifiers, no extra life, so deaths don't pile up elites.
+    expect(m.rarity).toBe('normal');
+    expect(m.mods).toEqual([]);
+    expect(m.maxLife).toBeCloseTo(grown.life / NEMESIS_BOOST);
+    expect(m.dmgMax).toBeCloseTo(grown.dmg / NEMESIS_BOOST);
+  });
+
+  it('never holds more than one of the modifiers that change how the fight is played', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { w, m } = slain(seed);
+      for (let i = 0; i < 4; i++) {
+        w.respawn();
+        w.enterArea('cinder_fields', 'start');
+        w.player.x = m.x + 0.6;
+        w.player.y = m.y;
+        w.player.invuln = 0;
+        w.damagePlayer(elemDamage('phys', 1e9), { level: 99, source: m });
+      }
+      expect(m.mods.filter((k) => TACTICAL_MODS.has(k)).length, `seed ${seed}: ${m.mods}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("a hall boss, and a hardcore hero's killer, are never promoted", () => {
+    const w = makeWorld('reaver', 3);
+    const boss = AREAS.map((a) => a.id);
+    let found = false;
+    for (const id of boss) {
+      w.enterArea(id, 'start');
+      const b = w.area.monsters.find((x) => x.rarity === 'boss');
+      if (!b || !w.area.arena) continue;
+      w.enterHall();
+      w.player.invuln = 0;
+      w.damagePlayer(elemDamage('phys', 1e9), { level: 99, source: b });
+      expect(b.nemesis).toBeFalsy();
+      expect(w.nemesis).toBeNull();
+      found = true;
+      break;
+    }
+    expect(found).toBe(true);
+    const h = makeWorld('reaver', 7);
+    h.char.hardcore = true;
+    h.enterArea('cinder_fields', 'start');
+    const m = h.area.monsters.find((x) => !x.dead && x.rarity === 'normal')!;
+    h.player.invuln = 0;
+    h.damagePlayer(elemDamage('phys', 1e9), { level: 99, source: m });
+    expect(m.nemesis).toBeFalsy();
+  });
 });
