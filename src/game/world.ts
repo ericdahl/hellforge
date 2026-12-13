@@ -76,7 +76,7 @@ export const LOOT_BOUNCE = 0.4;
 export type Panel = 'healer' | 'smith' | 'sage' | 'fence' | 'stash' | 'waypoint' | 'caravan' | 'forge' | 'captain' | 'wyrm' | 'stranger' | 'daily';
 
 export type GameEvent =
-  | { type: 'sound'; id: SoundId }
+  | { type: 'sound'; id: SoundId; x?: number; y?: number }
   | { type: 'msg'; text: string; color?: string }
   | { type: 'levelup'; level: number }
   | { type: 'open'; panel: Panel }
@@ -751,8 +751,12 @@ export class World {
     this.events.push(e);
   }
 
-  sound(id: SoundId) {
-    this.emit({ type: 'sound', id });
+  /**
+   * A sound. One that belongs to a monster or a place passes it, so it can be heard from where it happened; the hero's
+   * own sounds pass nothing and are heard at full strength, in the middle.
+   */
+  sound(id: SoundId, at?: { x: number; y: number }) {
+    this.emit(at ? { type: 'sound', id, x: at.x, y: at.y } : { type: 'sound', id });
   }
 
   msg(text: string, color?: string, throttleKey?: string) {
@@ -1156,7 +1160,7 @@ export class World {
     const a = this.area;
     o.used = true;
     const mlvl = this.mlvl(a.def) + 2;
-    this.sound('jackpot');
+    this.sound('jackpot', o);
     this.emit({ type: 'shake', amount: 4 });
     this.fx({ kind: 'coins', x: o.x, y: o.y, dur: 1.1, r: 2 });
     const gf = 1 + this.stats.gf / 100;
@@ -1174,7 +1178,7 @@ export class World {
     const prize = generateItem(this.luck, mlvl, { mf: this.stats.mf + depthFortune(this.depth), bonus: 8, classId: this.char.classId });
     const fine = prize.rarity === 'rare' || prize.rarity === 'set' || prize.rarity === 'unique';
     this.dropToGround(fine ? prize : generateItem(this.luck, mlvl, { rarity: 'rare', classId: this.char.classId }), o.x, o.y);
-    this.sound('rare');
+    this.sound('rare', o);
   }
 
   /**
@@ -3720,7 +3724,7 @@ export class World {
     m.deadT = 0;
     m.action = null;
     m.deathKind = m.def.shape === 'wraith' || m.def.shape === 'bat' ? 'normal' : how;
-    this.sound('death');
+    this.sound('death', m);
     // The one under the boss bar is down: the score marks it.
     if (m === this.boss) this.sound('bossfall');
     if (this.hunt.bloom && m.poison.t > 0) this.blightBloom(m, this.hunt.bloom);
@@ -3761,7 +3765,7 @@ export class World {
       const dmg = (m.dmgMin + m.dmgMax) * 0.35;
       const at = { x: m.x, y: m.y, facing: m.facing };
       this.fx({ kind: 'frost_mark', x: at.x, y: at.y, dur: BURST_FUSE, r: 1.2 });
-      if (rime) this.sound('crack');
+      if (rime) this.sound('crack', at);
       this.addTimer(BURST_FUSE, () => {
         if (this.area !== a) return;
         for (let i = 0; i < m.def.burst!; i++) {
@@ -3770,7 +3774,7 @@ export class World {
             kind: rime ? 'm_ice' : 'm_glass', radius: 0.22, srcLevel: m.level, srcId: m.id, sap: rime ? 0.08 : undefined,
           });
         }
-        this.sound('cold');
+        this.sound('cold', at);
       });
     }
     // The dead give up a little heat, and the burning dead a good deal more.
@@ -4108,7 +4112,7 @@ export class World {
     const mlvl = this.mlvl(this.area.def);
     if (o.kind === 'shrine') {
       const k = o.shrine!;
-      this.sound('shrine');
+      this.sound('shrine', o);
       this.fx({ kind: 'shrine', x: o.x, y: o.y, dur: 1 });
       this.msg(`${SHRINE_NAMES[k]}: ${SHRINE_TEXT[k]}`, k === 'cursed' ? '#d080ff' : '#9fd8ff');
       if (k === 'cursed') {
@@ -4116,7 +4120,7 @@ export class World {
       } else if (k === 'gem') {
         // Three gems spill out, as fine as the area's level allows.
         for (let i = 0; i < 3; i++) this.dropToGround(makeItem(rollGem(this.rng, mlvl)), o.x, o.y);
-        this.sound('chest');
+        this.sound('chest', o);
       } else if (k === 'refill') {
         p.life = this.stats.maxLife;
         p.mana = this.stats.maxMana;
@@ -4129,13 +4133,13 @@ export class World {
     }
     if (o.kind === 'barrel' && this.rng.chance(0.12)) {
       this.fx({ kind: 'explosion', x: o.x, y: o.y, dur: 0.5, r: 2.2 });
-      this.sound('boom');
+      this.sound('boom', o);
       this.emit({ type: 'shake', amount: 5 });
       if (Math.hypot(p.x - o.x, p.y - o.y) < 2.4) this.damagePlayer(elemDamage('fire', 3 + mlvl * 2), { level: mlvl, cause: 'Caught in a barrel blast', label: 'A barrel blast' });
       for (const m of this.monstersNear(o.x, o.y, 2.4)) this.damageMonster(m, elemDamage('fire', 6 + mlvl * 3));
       return;
     }
-    this.sound('chest');
+    this.sound('chest', o);
     this.spawnDrops(o.x, o.y, mlvl, o.kind === 'chest' ? 'chest' : 'barrel');
   }
 
@@ -4601,7 +4605,7 @@ export class World {
           x: m.x, y: m.y, ang, speed: ms.speed, ttl: 1.6, owner: 'monster', dmg, kind: ms.kind, radius: 0.3,
           ar: ms.element === 'phys' ? m.ar : undefined, srcLevel: m.level, srcId: m.id,
         });
-        if (ms.element === 'phys') this.sound('bow');
+        if (ms.element === 'phys') this.sound('bow', m);
       }
     }
     if (act.t >= act.dur) m.action = null;
@@ -4647,7 +4651,7 @@ export class World {
             kind: el === 'fire' ? 'm_fire' : 'm_cold', radius: 0.3, srcLevel: m.level, srcId: m.id,
           });
         }
-        this.sound('nova');
+        this.sound('nova', m);
         break;
       }
       case 'fire_spread': {
@@ -4658,7 +4662,7 @@ export class World {
             radius: 0.4, explode: 1.4, srcLevel: m.level, srcId: m.id,
           });
         }
-        this.sound('fire');
+        this.sound('fire', m);
         break;
       }
       case 'summon_imps':
@@ -4685,7 +4689,7 @@ export class World {
           sm.summoned = true;
           this.fx({ kind: 'revive', x: sm.x, y: sm.y, dur: 0.7 });
         }
-        this.sound('roar');
+        this.sound('roar', m);
         break;
       }
       case 'charge': {
@@ -4694,7 +4698,7 @@ export class World {
           break;
         }
         m.charge = { dx: (p.x - m.x) / d, dy: (p.y - m.y) / d, t: Math.min(1, d / (m.speed * 3.2)), hit: false };
-        this.sound('roar');
+        this.sound('roar', m);
         break;
       }
       case 'poison_spray': {
@@ -4702,7 +4706,7 @@ export class World {
         for (let i = -3; i <= 3; i++) {
           this.spawnProjectile({ x: m.x, y: m.y, ang: base + i * 0.17, speed: 7.5, ttl: 1.5, owner: 'monster', dmg: dmg('poison', 0.8), kind: 'm_poison', radius: 0.3, srcLevel: m.level, srcId: m.id });
         }
-        this.sound('cold');
+        this.sound('cold', m);
         break;
       }
       case 'burrow_strike':
@@ -4722,7 +4726,7 @@ export class World {
         }
         m.life = Math.min(m.maxLife, m.life + m.maxLife * 0.05 * corpses.length);
         this.floatText(m.x, m.y, 'Feasts', '#d04040', 18);
-        this.sound('roar');
+        this.sound('roar', m);
         break;
       }
       case 'sun_lance': {
@@ -4735,7 +4739,7 @@ export class World {
           this.area.hazards.push({ x, y, t: 0, delay, dur: 0.05, radius: 1, dmg: dmg('fire', 0.5), owner: 'monster', src: m, burnDps: 0, srcLevel: m.level, fired: false, quiet: true });
           this.fx({ kind: 'meteor_mark', x, y, dur: delay, r: 1 });
         }
-        this.sound('fire');
+        this.sound('fire', m);
         break;
       }
       case 'ice_lance': {
@@ -4748,7 +4752,7 @@ export class World {
           this.area.hazards.push({ x, y, t: 0, delay, dur: 0.05, radius: 1, dmg: dmg('cold', 0.55), owner: 'monster', src: m, burnDps: 0, srcLevel: m.level, fired: false, quiet: true, cold: true });
           this.fx({ kind: 'frost_mark', x, y, dur: delay, r: 1 });
         }
-        this.sound('cold');
+        this.sound('cold', m);
         break;
       }
       case 'frost_rain': {
@@ -4759,7 +4763,7 @@ export class World {
           this.area.hazards.push({ x, y, t: 0, delay, dur: 3, radius: 1.7, dmg: dmg('cold', 0.9), owner: 'monster', src: m, burnDps: m.dmgMax * 0.25, srcLevel: m.level, fired: false, cold: true });
           this.fx({ kind: 'frost_mark', x, y, dur: delay, r: 1.7 });
         }
-        this.sound('cold');
+        this.sound('cold', m);
         break;
       }
       case 'toll': {
@@ -4809,7 +4813,7 @@ export class World {
           }
         }
         m.action = { t: 0, hitAt: 0.85, dur: 1.5, done: true, kind: 'cast' };
-        this.sound('roar');
+        this.sound('roar', m);
         break;
       }
       case 'buffet': {
@@ -4823,7 +4827,7 @@ export class World {
         this.fx({ kind: 'wave', x: m.x, y: m.y, dur: 0.45, r: 5.5, ang: Math.atan2(uy, ux) });
         this.fx({ kind: 'dust', x: p.x, y: p.y, dur: 0.6 });
         this.emit({ type: 'shake', amount: 7 });
-        this.sound('boom');
+        this.sound('boom', m);
         this.damagePlayer(dmg('phys', 0.45), { level: m.level, source: m });
         p.action = null;
         p.intent = null;
@@ -4844,7 +4848,7 @@ export class World {
             this.fx({ kind: 'meteor_mark', x: p.x, y: p.y, dur: 0.75, r: 1.5 });
           });
         }
-        this.sound('roar');
+        this.sound('roar', m);
         break;
       }
       case 'noon_burst':
@@ -4857,7 +4861,7 @@ export class World {
           this.area.hazards.push({ x, y, t: 0, delay: 1.3 + i * 0.3, dur: 2, radius: 1.8, dmg: dmg('fire', 1.2), owner: 'monster', src: m, burnDps: m.dmgMax * 0.3, srcLevel: m.level, fired: false });
           this.fx({ kind: 'meteor_mark', x, y, dur: 1.3 + i * 0.3, r: 1.8 });
         }
-        this.sound('fire');
+        this.sound('fire', m);
         break;
       }
     }
@@ -5161,7 +5165,7 @@ export class World {
       srcLevel: m.level, src: m, passed: false, hit: new Set(),
     });
     this.emit({ type: 'shake', amount: 3 });
-    this.sound('bell');
+    this.sound('bell', m);
   }
 
   /** The rings spread, and strike whoever they pass over once. Nothing can be hit mid-roll, so they can be rolled through. */
@@ -5358,7 +5362,7 @@ export class World {
     if (pr.cloud) {
       // Venom Cloud: the arrow strikes what it hit and leaves the poison hanging in the air.
       this.fx({ kind: 'nova', x: pr.x, y: pr.y, dur: 0.5, r: pr.cloud.radius, color: '#8ad040' });
-      this.sound('cold');
+      this.sound('cold', pr);
       for (const m of this.monstersNear(pr.x, pr.y, r)) this.damageMonster(m, pr.dmg, { ar: pr.ar, leech: true, poisonStack: pr.stack });
       this.area.hazards.push({
         x: pr.x, y: pr.y, t: 0, delay: 0, dur: pr.cloud.dur, radius: pr.cloud.radius, dmg: { ...ZERO_DAMAGE }, owner: 'player',
@@ -5367,7 +5371,7 @@ export class World {
       return;
     }
     this.fx({ kind: 'explosion', x: pr.x, y: pr.y, dur: 0.45, r });
-    this.sound('boom');
+    this.sound('boom', pr);
     if (pr.owner === 'player') {
       for (const m of this.monstersNear(pr.x, pr.y, r)) this.damageMonster(m, pr.dmg, { arcane: pr.arcane, poisonStack: pr.stack });
     } else {
@@ -5784,7 +5788,7 @@ export class World {
           this.fx({ kind: 'dust', x: h.x, y: h.y, dur: 0.6 });
           this.emit({ type: 'shake', amount: 8 });
           this.emit({ type: 'hitstop', t: 0.05 });
-          this.sound('boom');
+          this.sound('boom', h);
           let landed = false;
           for (const m of this.monstersNear(h.x, h.y, h.radius)) landed = this.damageMonster(m, h.dmg, { stun: h.stun, leech: true }) || landed;
           if (landed) this.gainHeat(10);
@@ -5793,7 +5797,7 @@ export class World {
         this.fx(h.cold ? { kind: 'nova', x: h.x, y: h.y, dur: 0.45, r: h.radius, color: '#a8e8ff' } : { kind: 'explosion', x: h.x, y: h.y, dur: 0.6, r: h.radius });
         if (!h.quiet) {
           this.emit({ type: 'shake', amount: 7 });
-          this.sound('boom');
+          this.sound('boom', h);
         }
         if (h.owner === 'player') for (const m of this.monstersNear(h.x, h.y, h.radius)) this.damageMonster(m, h.dmg, {});
         else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius) this.damagePlayer(h.dmg, { level: h.srcLevel, source: h.src, label: 'An explosion' });
@@ -6143,7 +6147,7 @@ export class World {
           this.fx({ kind: 'teleport', x: m.x, y: m.y, dur: 0.4 });
           this.placeEntity(m, to.x, to.y, m.def.radius);
           this.fx({ kind: 'teleport', x: m.x, y: m.y, dur: 0.4 });
-          this.sound('portal');
+          this.sound('portal', m);
           // A beat to react before it swings.
           m.atkCd = Math.max(m.atkCd, 0.5);
           return true;
@@ -6164,7 +6168,7 @@ export class World {
           });
           this.fx({ kind: 'meteor_mark', x, y, dur: delay, r: 1.5 });
         }
-        this.sound('fire');
+        this.sound('fire', m);
       }
     }
     return false;

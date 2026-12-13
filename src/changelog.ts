@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.79.0',
+    date: '2026-12-13',
+    notes: [
+      'Sounds now come from where they happen. A blow struck to the left of your hero is heard from the left, and a fight far away is quieter. Off screen it is faint, not silent.',
+      'Swings, hits, footsteps and deaths vary a little in pitch each time, so a big fight no longer sounds like one sound played over and over. Tunes such as level up, quest and rare drops are exactly as before.',
+      'Your hero\'s own sounds stay in the middle at full volume.',
+    ],
+  },
+  {
     version: '0.78.0',
     date: '2026-12-13',
     notes: [
