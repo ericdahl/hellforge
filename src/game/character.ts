@@ -150,9 +150,41 @@ export interface Character {
   deepest?: number[];
   /** Respecs spent. One is earned for each difficulty finished. */
   respecsUsed?: number;
+  /** A record of the hero's life so far, for the character sheet. Absent on heroes from before it was kept: see chronicleOf. */
+  chronicle?: Chronicle;
   /** The companion hired at a town's captain, if any. */
   hireling?: HirelingState;
   daily: DailyState;
+}
+
+/**
+ * A hero's record: monsters slain (and how many of them elites), deaths, gold picked up and the hardest blow struck,
+ * and for each boss (by monster id) how often it has fallen and the fastest kill in seconds on each difficulty.
+ */
+export interface Chronicle {
+  kills: number;
+  elites: number;
+  deaths: number;
+  gold: number;
+  topHit: number;
+  bosses: Record<string, { n: number; best: number[] }>;
+}
+
+/** The hero's chronicle, started empty the first time it is needed. */
+export function chronicleOf(c: Character): Chronicle {
+  return (c.chronicle ??= { kills: 0, elites: 0, deaths: 0, gold: 0, topHit: 0, bosses: {} });
+}
+
+/** Seconds as m:ss, for boss times. */
+export function clockTime(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Hours and minutes played, as "6 h 12 m" (or "12 m" under an hour). */
+export function playedTime(sec: number): string {
+  const m = Math.floor(sec / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} m` : `${m} m`;
 }
 
 /** A Daily Descent: the day it was rolled for, and how it has gone so far. */

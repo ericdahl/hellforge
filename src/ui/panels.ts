@@ -1,7 +1,7 @@
 import { ACT_NAMES, AREA_BY_ID, areaAct, DIFFICULTY_LEVELS, QUESTS } from '../game/areas';
 import {
-  allocStat, CLASSES, DIFFICULTIES, difficultiesFinished, fourArmed, slotsFor, hasSpentPoints, INV_COLS, INV_ROWS, requirementError,
-  firstRespecEarned, respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type GridEntry,
+  allocStat, chronicleOf, CLASSES, clockTime, DIFFICULTIES, difficultiesFinished, fourArmed, slotsFor, hasSpentPoints, INV_COLS, INV_ROWS, requirementError,
+  firstRespecEarned, playedTime, respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type Character, type GridEntry,
 } from '../game/character';
 import { type ClassId, baseOf, buyPrice, displayName, gamblePrice, itemColor, LABEL_LEVEL_NAMES, sellPrice, type Item, type LabelLevel, type Slot } from '../game/items';
 import { GAMBLE_KINDS, type SoundId, type World } from '../game/world';
@@ -10,6 +10,7 @@ import { h, isTouch } from './dom';
 import { compareEquip, defaultSlot, isUpgrade } from './compare';
 import { forgeActions, forgeBadge, forgePanel } from './forge';
 import { DEPTH_BASE_LEVEL } from '../game/depths';
+import { MONSTERS } from '../game/monsters';
 import { forgeRank, MASTERY_RANKS } from '../game/forge';
 import { hireCost, HIRE_KINDS, HIRELINGS, reviveCost } from '../game/hireling';
 import { itemTooltip } from './tooltip';
@@ -505,9 +506,32 @@ function characterPanel(host: PanelHost) {
         c.bestSpree ? kv('Longest spree', `${c.bestSpree} kills`, 'gold') : null,
         c.tithes ? kv('Tithe Imps caught', String(c.tithes), 'gold') : null,
         c.purges ? kv('Areas purged', String(c.purges), 'gold') : null,
+        ...chronicleRows(c, kv),
       ),
     ),
   );
+}
+
+/** The Chronicle on the character sheet: the hero's life in numbers, and each boss slain with the best time against it. */
+function chronicleRows(c: Character, kv: (k: string, v: string, cls?: string) => HTMLElement): HTMLElement[] {
+  const ch = chronicleOf(c);
+  const n = (x: number) => Math.round(x).toLocaleString();
+  const rows = [
+    h('div', { class: 'sub' }, 'Chronicle'),
+    kv('Time played', playedTime(c.playTime)),
+    kv('Monsters slain', ch.elites ? `${n(ch.kills)} (${n(ch.elites)} elites)` : n(ch.kills)),
+    kv('Deaths', n(ch.deaths)),
+    kv('Gold gathered', n(ch.gold)),
+    kv('Hardest hit dealt', n(ch.topHit)),
+  ];
+  for (const [id, b] of Object.entries(ch.bosses)) {
+    // The best time on this difficulty, or else on the first difficulty that has one.
+    const here = b.best[c.difficulty];
+    const at = here != null ? c.difficulty : b.best.findIndex((t) => t != null);
+    const best = at >= 0 ? `best ${clockTime(b.best[at])}${at !== c.difficulty ? ` (${DIFFICULTIES[at]})` : ''}` : '';
+    rows.push(kv(`${MONSTERS[id]?.name ?? id} ×${b.n}`, best, 'gold'));
+  }
+  return rows;
 }
 
 function waypointPanel(host: PanelHost) {

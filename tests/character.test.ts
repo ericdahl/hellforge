@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  addPotion, addToInventory, BASE_MANA_REGEN, addXp, allocStat, canLearn, choosePotion, computeStats, createCharacter, equipFromInventory, findSpace,
+  addPotion, addToInventory, BASE_MANA_REGEN, addXp, allocStat, canLearn, choosePotion, chronicleOf, clockTime, computeStats, createCharacter, equipFromInventory, findSpace,
   learnSkill, migrateCharacter, potionCount, skillLevel, sortGrid, takePotion, xpForLevel, INV_COLS, INV_ROWS, SAVE_VERSION, STASH_COLS, STASH_ROWS, type Character, type GridEntry,
-  placeOnHotbar
+  placeOnHotbar, playedTime
 } from '../src/game/character';
 import { baseOf, makeItem, type Rarity } from '../src/game/items';
 import { SKILL_BY_ID } from '../src/game/skills';
-import { World } from '../src/game/world';
+import { elemDamage, World } from '../src/game/world';
+import { makeWorld } from './helpers';
 import v1Save from './fixtures/save-v1.json';
 
 describe('character', () => {
@@ -321,5 +322,50 @@ describe('character', () => {
     r.mods = [{ stat: 'allRes', value: 20 }];
     c.difficulty = 2;
     expect(computeStats(c).res.cold).toBe(-40);
+  });
+
+  describe('the chronicle', () => {
+    it('counts monsters slain, elites among them, deaths, gold and the hardest hit', () => {
+      const w = makeWorld('reaver', 5);
+      w.enterArea('cinder_fields', 'start');
+      const live = () => w.area.monsters.filter((m) => !m.dead && !m.calm && !m.superId);
+      const three = live().slice(0, 3);
+      for (const m of three) w.damageMonster(m, elemDamage('phys', 1e5));
+      const ch = chronicleOf(w.char);
+      expect(ch.kills).toBe(3);
+      expect(ch.elites).toBe(three.filter((m) => m.rarity === 'champion' || m.rarity === 'unique').length);
+      expect(ch.topHit).toBe(1e5);
+      // A smaller blow is not the hardest.
+      w.damageMonster(live()[0], elemDamage('phys', 5));
+      expect(ch.topHit).toBe(1e5);
+      w.pickup({ id: -1, x: w.player.x, y: w.player.y, gold: 120 } as never);
+      expect(ch.gold).toBe(120);
+      w.player.invuln = 0;
+      w.damagePlayer(elemDamage('phys', 1e6), { level: 1 });
+      expect(w.player.dead).toBe(true);
+      expect(ch.deaths).toBe(1);
+    });
+
+    it('does not count what dies in town, or monsters killed by nobody\'s hand', () => {
+      const w = makeWorld('reaver', 5);
+      const d = w.dummyHere()!;
+      w.damageMonster(d, elemDamage('phys', 1e5));
+      expect(chronicleOf(w.char)).toEqual({ kills: 0, elites: 0, deaths: 0, gold: 0, topHit: 0, bosses: {} });
+    });
+
+    it('an old save has none until it is first needed, then starts from nothing', () => {
+      const c = structuredClone(v1Save) as unknown as Character;
+      migrateCharacter(c);
+      expect(c.chronicle).toBeUndefined();
+      expect(chronicleOf(c)).toEqual({ kills: 0, elites: 0, deaths: 0, gold: 0, topHit: 0, bosses: {} });
+      expect(c.chronicle).toBeDefined();
+    });
+
+    it('writes times as minutes and seconds, and time played in hours and minutes', () => {
+      expect(clockTime(48.4)).toBe('0:48');
+      expect(clockTime(125)).toBe('2:05');
+      expect(playedTime(59)).toBe('0 m');
+      expect(playedTime(6 * 3600 + 12 * 60 + 30)).toBe('6 h 12 m');
+    });
   });
 });

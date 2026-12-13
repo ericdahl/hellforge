@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS } from '../src/game/areas';
-import { xpForLevel } from '../src/game/character';
+import { chronicleOf, xpForLevel } from '../src/game/character';
 import { ARENA_SIZE, FLOOR, GATE, WALL, floodDistances, generateLevel, idx } from '../src/game/map';
 import { Rng } from '../src/game/rng';
 import { BRAZIER_RADIUS, elemDamage, type World } from '../src/game/world';
@@ -371,6 +371,43 @@ describe('winning a hall', () => {
     const t0 = w.time;
     run(w, 0.5);
     expect(w.time - t0).toBeGreaterThan(0.45);
+  });
+
+  it('times a boss from the moment the hero walks into its hall, and keeps the best per difficulty', () => {
+    const kill = (secs: number) => {
+      const w = at('sunken_chapel', 'hunter');
+      w.char.chronicle = chronicle;
+      w.enterHall();
+      w.player.invuln = 999;
+      run(w, secs);
+      const boss = bossOf(w);
+      w.damageMonster(boss, elemDamage('phys', 1e9));
+      expect(boss.dead).toBe(true);
+      return w;
+    };
+    const chronicle = chronicleOf(makeWorld().char);
+    let w = kill(3);
+    const id = bossOf(w).def.id;
+    const first = chronicle.bosses[id].best[0];
+    expect(first).toBeGreaterThan(2.9);
+    expect(chronicle.bosses[id].n).toBe(1);
+    expect(w.events.some((e) => e.type === 'msg' && e.text.startsWith('The Drowned Bishop slain in 0:0'))).toBe(true);
+    // Slower is not a new best.
+    w = kill(5);
+    expect(chronicle.bosses[id]).toEqual({ n: 2, best: [first] });
+    // Faster is, and says so.
+    w = kill(1);
+    expect(chronicle.bosses[id].n).toBe(3);
+    expect(chronicle.bosses[id].best[0]).toBeLessThan(first);
+    expect(w.events.some((e) => e.type === 'msg' && e.text.startsWith('New best: The Drowned Bishop in 0:0'))).toBe(true);
+    // Another difficulty keeps its own.
+    w = at('sunken_chapel', 'hunter');
+    w.char.chronicle = chronicle;
+    w.char.difficulty = 1;
+    w.enterHall();
+    run(w, 2);
+    w.damageMonster(bossOf(w), elemDamage('phys', 1e12));
+    expect(chronicle.bosses[id].best.length).toBe(2);
   });
 
   it('a boss out in the open has no veil, but is named and leaves a hoard all the same', () => {
