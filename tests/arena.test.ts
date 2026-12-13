@@ -283,6 +283,9 @@ describe('winning a hall', () => {
     expect(ar.sealed).toBe(false);
     for (const g of ar.gates) expect(l.tiles[idx(l, g.x, g.y)]).toBe(FLOOR);
     expect(floodDistances(l, l.start.x, l.start.y)[idx(l, ar.center.x, ar.center.y)]).toBeGreaterThan(0);
+    // The hoard arrives as the boss's shockwave fades.
+    expect(a.objects.some((o) => o.trophy)).toBe(false);
+    run(w, 2.5);
     const fell = w.events.find((e) => e.type === 'announce' && e.boss && e.sub?.includes('hoard'));
     expect(fell && fell.type === 'announce' && fell.text).toBe('The Drowned Bishop');
     const hoard = a.objects.find((o) => o.trophy)!;
@@ -309,6 +312,67 @@ describe('winning a hall', () => {
     expect(w.area.objects.find((o) => o.trophy)!.used).toBe(true);
   });
 
+  it("a boss's fall holds the action, runs slow, sweeps its hall clean and brings the hoard as the ring fades", () => {
+    const w = at('sunken_chapel', 'hunter');
+    const a = w.area;
+    const ar = a.arena!;
+    w.enterHall();
+    w.player.invuln = 999;
+    const boss = bossOf(w);
+    // Two others still standing in the hall, one near the boss and one by the wall.
+    const others = a.monsters.filter((m) => !m.dead && m !== boss && !m.ally).slice(0, 2);
+    others[0].x = boss.x + 1.5;
+    others[0].y = boss.y;
+    others[1].x = ar.rect.x + 2.5;
+    others[1].y = ar.center.y + 0.5;
+    for (const o of others) {
+      o.calm = false;
+      o.life = o.maxLife = 1e6;
+      o.speed = 0;
+    }
+    const outside = a.monsters.find((m) => !m.dead && m !== boss && !others.includes(m) && !inHall(w, m));
+    w.events.length = 0;
+    const xp0 = w.char.xp;
+    w.damageMonster(boss, elemDamage('phys', 1e9));
+    expect(boss.dead).toBe(true);
+    const bossShare = w.char.xp - xp0;
+    expect(bossShare).toBeGreaterThan(0);
+    expect(w.events.some((e) => e.type === 'hitstop' && e.t >= 0.25)).toBe(true);
+    expect(a.fx.some((f) => f.kind === 'bosswave')).toBe(true);
+    expect(w.slowT).toBeGreaterThan(1);
+    // Not on the same frame: the hoard comes later.
+    expect(a.objects.some((o) => o.trophy)).toBe(false);
+    const ground = a.ground.length;
+    // The world runs at a third of its speed while the boss falls.
+    const t0 = w.time;
+    run(w, 0.5);
+    expect(w.time - t0).toBeLessThan(0.25);
+    const end = w.time + 2;
+    while (w.time < end) w.step(1 / 60);
+    for (const o of others) {
+      expect(o.dead).toBe(true);
+      expect(o.noReward).toBe(true);
+    }
+    if (outside) expect(outside.dead).toBe(false);
+    expect(w.char.xp - xp0).toBe(bossShare);
+    // Only the boss dropped anything.
+    expect(a.ground.length).toBeGreaterThanOrEqual(ground);
+    expect(a.objects.some((o) => o.trophy === 'The Drowned Bishop')).toBe(true);
+    expect(w.slowT).toBeLessThanOrEqual(0);
+  });
+
+  it('with Shake & flashes off, a boss falls at full speed', () => {
+    const w = at('sunken_chapel', 'hunter');
+    w.slowMo = false;
+    w.enterHall();
+    w.player.invuln = 999;
+    w.damageMonster(bossOf(w), elemDamage('phys', 1e9));
+    expect(w.slowT).toBe(0);
+    const t0 = w.time;
+    run(w, 0.5);
+    expect(w.time - t0).toBeGreaterThan(0.45);
+  });
+
   it('a boss out in the open has no veil, but is named and leaves a hoard all the same', () => {
     const w = at('hollow_cave');
     expect(w.area.arena).toBeUndefined();
@@ -324,8 +388,8 @@ describe('winning a hall', () => {
     expect(w.boss).toBe(boss);
     w.damageMonster(boss, elemDamage('phys', 1e9));
     expect(boss.dead).toBe(true);
+    run(w, 2.5);
     expect(w.area.objects.some((o) => o.trophy === 'Gorvath')).toBe(true);
-    run(w, 0.2);
     expect(w.boss).toBeNull();
   });
 });

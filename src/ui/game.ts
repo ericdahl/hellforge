@@ -111,6 +111,7 @@ export class Game implements PanelHost {
     this.renderer.isUpgrade = this.upgradeOnGround();
     this.renderer.showWeather = this.settings.weather;
     this.renderer.screenFx = this.settings.screenFx;
+    this.world.slowMo = this.settings.screenFx;
     this.renderer.automap = this.settings.automap === 'full' ? 'mini' : this.settings.automap;
     this.audio.setEnabled(this.settings.sound);
     this.audio.setMusic(this.settings.music);
@@ -934,7 +935,7 @@ export class Game implements PanelHost {
     if (k === 'sound') this.audio.setEnabled(this.settings.sound);
     if (k === 'music') this.audio.setMusic(this.settings.music);
     if (k === 'weather') this.renderer.showWeather = this.settings.weather;
-    if (k === 'screenFx') this.renderer.screenFx = this.settings.screenFx;
+    if (k === 'screenFx') this.renderer.screenFx = this.world.slowMo = this.settings.screenFx;
     if (k === 'vibration') this.haptics.enabled = this.settings.vibration;
     saveSettings(this.settings);
   }
