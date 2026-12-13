@@ -9,6 +9,25 @@ export type MonsterShape =
   | 'thrall' | 'bellwarden' | 'slag' | 'eater' | 'phylactery' | 'frostwright' | 'unlit'
   | 'ballista' | 'bellows' | 'sentinel' | 'furnace'
   | 'humanoid' | 'wyrm' | 'wyrm_man' | 'dummy';
+/** The eight voices monsters call and die in. Constructs and the Wyrm have none, and keep the sounds they had. */
+export type Voice = 'imp' | 'beast' | 'undead' | 'spirit' | 'wing' | 'insect' | 'stone' | 'human';
+export const VOICES: readonly Voice[] = ['imp', 'beast', 'undead', 'spirit', 'wing', 'insect', 'stone', 'human'];
+
+const VOICE_SHAPES: Record<Voice, MonsterShape[]> = {
+  imp: ['imp', 'hexer'],
+  beast: ['ghoul', 'hound', 'brute', 'glutton', 'burrower'],
+  undead: ['skeleton', 'archer', 'mummy', 'warden', 'thrall'],
+  spirit: ['wraith', 'mirage', 'eater', 'unlit', 'noon'],
+  wing: ['bat', 'kite'],
+  insect: ['scarab', 'scorpion', 'mother'],
+  stone: ['colossus', 'slag', 'bellwarden', 'phylactery', 'frostwright'],
+  human: ['cultist', 'bishop', 'raider', 'acolyte', 'corvin', 'humanoid'],
+};
+/** Which voice a creature of each shape has. */
+export const VOICE_OF: Partial<Record<MonsterShape, Voice>> = Object.fromEntries(
+  (Object.entries(VOICE_SHAPES) as [Voice, MonsterShape[]][]).flatMap(([v, shapes]) => shapes.map((s) => [s, v])),
+);
+
 /** Outfits for creatures with the 'humanoid' shape; the looks themselves are in render/looks.ts. */
 export type HumanoidLookId = 'hire_guard' | 'hire_archer' | 'hire_mage' | 'worker';
 export type MonsterAI = 'melee' | 'ranged' | 'caster' | 'bat' | 'hexer' | 'boss' | 'burrow' | 'eater' | 'totem';

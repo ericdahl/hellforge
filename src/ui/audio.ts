@@ -1,4 +1,5 @@
 import { AREA_BY_ID, type AreaDef } from '../game/areas';
+import { VOICES } from '../game/monsters';
 import type { SoundId } from '../game/world';
 import { Music } from './music';
 
@@ -11,7 +12,10 @@ const SAND_GROUND = new Set(['desert', 'glass', 'mesa', 'oasis']);
 const SFX_GAIN = 0.5;
 
 /** Sounds that vary a little in pitch each time, so a long fight is not one blow repeated. Tunes stay exact. */
-const BENT = new Set<SoundId>(['swing', 'hit', 'miss', 'death', 'hurt', 'step', 'bow', 'thud', 'boom', 'block', 'crack', 'chest']);
+const BENT = new Set<SoundId>([
+  'swing', 'hit', 'miss', 'death', 'hurt', 'step', 'bow', 'thud', 'boom', 'block', 'crack', 'chest',
+  ...VOICES.flatMap((v): SoundId[] => [`die_${v}`, `wake_${v}`]),
+]);
 /** How far either way a bent sound may go. */
 const BEND = 0.06;
 /** Never more than this far into one ear. */
@@ -249,6 +253,24 @@ export class Audio {
           this.tone('square', f * 2, f * 2, last ? 0.9 : 0.18, 0.035, i * 0.15);
         });
         return;
+      // Monsters' voices: a call when a pack notices the hero, and a death for each kind. Deaths stay no louder than
+      // the old shared 'death', since twenty of them can play in a big fight.
+      case 'wake_imp': this.tone('square', 700, 1100, 0.07, 0.07); return this.tone('square', 700, 1100, 0.07, 0.07, 0.09);
+      case 'die_imp': return this.tone('square', 1300, 300, 0.22, 0.08);
+      case 'wake_beast': this.tone('sawtooth', 90, 70, 0.4, 0.14); return this.hiss(0.4, 0.12, 250, 0.8, 'lowpass');
+      case 'die_beast': this.tone('sawtooth', 180, 50, 0.3, 0.12); return this.hiss(0.1, 0.25, 180, 0.7, 'lowpass', 0.25);
+      case 'wake_undead': return [0, 0.05, 0.1, 0.15].forEach((d) => this.hiss(0.02, 0.15, 2600, 4, 'bandpass', d));
+      case 'die_undead': return [900, 600, 1100, 500, 700].forEach((f, i) => this.tone('square', f, f * 0.8, 0.04, 0.06, i * 0.05));
+      case 'wake_spirit': this.tone('sine', 300, 520, 0.6, 0.07); return this.hiss(0.6, 0.08, 1800, 3);
+      case 'die_spirit': this.tone('sine', 500, 1400, 0.8, 0.06); return this.hiss(0.8, 0.1, 3000, 2, 'highpass');
+      case 'wake_wing': return this.tone('sawtooth', 2400, 3200, 0.12, 0.04);
+      case 'die_wing': return this.tone('sawtooth', 3000, 900, 0.1, 0.05);
+      case 'wake_insect': return [0, 1, 2, 3, 4, 5].forEach((i) => this.tone('square', 1600, 1500, 0.015, 0.04, i * 0.03));
+      case 'die_insect': this.hiss(0.12, 0.3, 900, 1.2); return this.tone('square', 300, 90, 0.1, 0.06);
+      case 'wake_stone': this.hiss(0.6, 0.3, 140, 0.6, 'lowpass'); return this.tone('sine', 60, 45, 0.6, 0.2);
+      case 'die_stone': this.hiss(0.15, 0.4, 1200, 0.8); return this.hiss(0.5, 0.3, 200, 0.6, 'lowpass', 0.1);
+      case 'wake_human': return this.tone('sawtooth', 260, 340, 0.18, 0.1);
+      case 'die_human': return this.tone('sawtooth', 320, 120, 0.4, 0.11);
       case 'curse': this.tone('sawtooth', 220, 55, 0.9, 0.16); this.tone('sawtooth', 233, 58, 0.9, 0.12); return this.hiss(0.8, 0.25, 220, 0.6, 'lowpass');
     }
   }

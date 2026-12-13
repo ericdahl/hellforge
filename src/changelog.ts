@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.80.0',
+    date: '2026-12-13',
+    notes: [
+      'Monsters now call out when they notice you, so you hear a pack before you see it in the dark. One of each pack calls, once; bosses still roar.',
+      'Each kind of monster has its own voice. Imps chirp and squeal, beasts growl, the dead rattle and clatter, spirits moan and sigh, bats and kites screech, insects chitter and crunch, stone things rumble and crack, and people shout and cry out as they fall.',
+    ],
+  },
+  {
     version: '0.79.0',
     date: '2026-12-13',
     notes: [

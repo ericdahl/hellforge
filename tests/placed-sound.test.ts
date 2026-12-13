@@ -50,7 +50,7 @@ describe('sounds placed in the world', () => {
     const m = nextToMonster(w);
     w.events.length = 0;
     w.damageMonster(m, elemDamage('phys', 1e6));
-    expect(w.events.find((e) => e.type === 'sound' && e.id === 'death')).toMatchObject({ x: m.x, y: m.y });
+    expect(w.events.find((e) => e.type === 'sound' && (e.id === 'death' || e.id.startsWith('die_')))).toMatchObject({ x: m.x, y: m.y });
   });
 
   it('a placed sound goes through its own gain and panner; the hero’s own straight to the master', () => {
