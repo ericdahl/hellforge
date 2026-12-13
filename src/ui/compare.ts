@@ -1,5 +1,5 @@
 import { computeStats, displacedBy, requirementError, slotsFor, type Buffs, type Character, type Stats } from '../game/character';
-import { baseOf, type Item, type Slot } from '../game/items';
+import { baseOf, itemPower, type Item, type Slot } from '../game/items';
 
 export interface StatChange {
   label: string;
@@ -104,6 +104,8 @@ export function isUpgrade(c: Character, item: Item, buffs: Buffs = {}): boolean 
   const slot = defaultSlot(c, item);
   if (!slot || requirementError(c, item)) return false;
   const cmp = compareEquip(c, item, slot, buffs);
+  // Trading a power, in or out, is the player's call: no plain upgrade arrow.
+  if (itemPower(item) || cmp.replaced.some((r) => itemPower(r))) return false;
   if (!cmp.changes.length) return false;
   return cmp.changes.every((ch) => ch.better > 0);
 }

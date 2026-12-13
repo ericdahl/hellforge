@@ -1,6 +1,6 @@
 import { computeStats, equippedItems, requirementError, type Character, fourArmed } from '../game/character';
 import {
-  baseOf, describeMods, displayName, FORGE_STEP, forgeLevel, gemMods, itemColor, itemDefense, modTotal, SET_BY_ID, weaponBaseDamage,
+  baseOf, describeMods, displayName, FORGE_STEP, forgeLevel, gemMods, itemColor, itemDefense, itemPower, modTotal, POWERS, SET_BY_ID, weaponBaseDamage,
   isTreeStat, TIER_COLORS, TIER_LABELS, treeOf, type Item, type Mod,
 } from '../game/items';
 import { branchInfo } from '../game/skilltree';
@@ -51,6 +51,8 @@ export function itemTooltip(item: Item, c: Character, extra?: string): string {
     for (const m of modLines(item.mods, c)) lines.push(`<div class="${m.wasted ? 'dim' : 'blue'}">${esc(m.text)}</div>`);
     const sealed = item.mods.filter((md) => md.sealed);
     if (sealed.length) lines.push(`<div class="forge-line">Ember-sealed: ${esc(describeMods(sealed).join(', '))}</div>`);
+    const power = itemPower(item);
+    if (power) lines.push(`<div class="power" style="color:${itemColor(item)}">${esc(POWERS[power])}</div>`);
     for (const g of item.gems) lines.push(`<div class="blue">${esc(describeMods(gemMods(g, b.kind)).join(', '))} <span class="dim">(${esc(baseOf(g).name)})</span></div>`);
   }
   if (item.sockets) lines.push(`<div class="gray">Socketed (${item.gems.length}/${item.sockets})</div>`);

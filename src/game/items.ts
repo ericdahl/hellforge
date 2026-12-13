@@ -558,15 +558,28 @@ export function affixFits(a: Affix, b: BaseItem): boolean {
 
 // ---------------------------------------------------------------- uniques & sets
 
+/** A power a unique carries: it changes how a skill works, not just a number. */
+export type PowerId = 'firewalk' | 'shatter' | 'second_wind' | 'momentum';
+
+/** Each power's line on the tooltip. */
+export const POWERS: Record<PowerId, string> = {
+  firewalk: 'Your dodge roll leaves burning ground',
+  shatter: 'Chilled enemies you kill burst into ice',
+  second_wind: 'Once a minute, a blow that would kill you leaves you at a quarter of your life',
+  momentum: 'Every third melee blow you land in a row is a critical strike',
+};
+
 export interface UniqueDef {
   id: string;
   name: string;
   base: string;
   qlvl: number;
   mods: { stat: StatKey; min: number; max: number }[];
+  power?: PowerId;
 }
 
-const U = (id: string, name: string, base: string, qlvl: number, mods: UniqueDef['mods']): UniqueDef => ({ id, name, base, qlvl, mods });
+const U = (id: string, name: string, base: string, qlvl: number, mods: UniqueDef['mods'], power?: PowerId): UniqueDef =>
+  power ? { id, name, base, qlvl, mods, power } : { id, name, base, qlvl, mods };
 export const UNIQUES: UniqueDef[] = [
   U('ember_fang', 'The Ember Fang', 'short_sword', 2, [m('edPct', 50, 80), m('fireMin', 2, 2), m('fireMax', 6, 6), m('ar', 30, 30), m('lifeSteal', 3, 3)]),
   U('gravedigger', "Gravedigger's Mattock", 'club', 3, [m('edPct', 60, 90), m('str', 5, 5), m('ias', 10, 10), m('life', 10, 10)]),
@@ -575,11 +588,11 @@ export const UNIQUES: UniqueDef[] = [
   U('pilgrims_cowl', "Pilgrim's Cowl", 'cap', 2, [m('defPct', 40, 60), m('life', 15, 15), m('allRes', 5, 5), m('mf', 15, 15)]),
   U('wanderers_band', "Wanderer's Band", 'ring', 4, [m('dex', 4, 4), m('str', 4, 4), m('mf', 10, 10), m('life', 10, 10)]),
   U('hollowmail', 'Hollowmail', 'leather_armor', 4, [m('defPct', 60, 80), m('vit', 6, 6), m('poisonRes', 25, 25), m('thorns', 4, 4)]),
-  U('cinderstep', 'Cinderstep', 'boots', 5, [m('frw', 20, 20), m('fireRes', 25, 25), m('defPct', 40, 60), m('dex', 5, 5)]),
-  U('knotted_vow', 'Knotted Vow', 'sash', 6, [m('life', 25, 25), m('str', 5, 5), m('dmgReduce', 2, 2)]),
-  U('graspfist', 'Graspfist', 'heavy_gloves', 8, [m('ias', 15, 15), m('str', 6, 6), m('lifeSteal', 3, 3), m('ar', 40, 40)]),
+  U('cinderstep', 'Cinderstep', 'boots', 5, [m('frw', 20, 20), m('fireRes', 25, 25), m('defPct', 40, 60), m('dex', 5, 5)], 'firewalk'),
+  U('knotted_vow', 'Knotted Vow', 'sash', 6, [m('life', 25, 25), m('str', 5, 5), m('dmgReduce', 2, 2)], 'second_wind'),
+  U('graspfist', 'Graspfist', 'heavy_gloves', 8, [m('ias', 15, 15), m('str', 6, 6), m('lifeSteal', 3, 3), m('ar', 40, 40)], 'momentum'),
   U('wyrmscale', 'Wyrmscale Ward', 'small_shield', 9, [m('block', 15, 15), m('allRes', 15, 15), m('defPct', 70, 90)]),
-  U('coldheart', 'Coldheart Loop', 'ring', 10, [m('coldRes', 25, 25), m('mana', 20, 20), m('manaSteal', 4, 4), m('coldMin', 2, 2), m('coldMax', 6, 6)]),
+  U('coldheart', 'Coldheart Loop', 'ring', 10, [m('coldRes', 25, 25), m('mana', 20, 20), m('manaSteal', 4, 4), m('coldMin', 2, 2), m('coldMax', 6, 6)], 'shatter'),
   U('gloomshroud', 'Gloomshroud', 'studded_leather', 10, [m('defPct', 100, 120), m('frw', 10, 10), m('ias', 10, 10), m('dex', 10, 10), m('allRes', 10, 10)]),
   U('marrowcall', 'Marrowcall', 'bone_wand', 11, [m('skills_necromancer', 2, 2), m('fcr', 20, 20), m('mana', 30, 30), m('poisonRes', 25, 25), m('life', 15, 15)]),
   U('cryptkeepers_shroud', "Cryptkeeper's Shroud", 'hard_leather', 7, [m('skills_necromancer', 1, 1), m('defPct', 60, 80), m('mana', 25, 25), m('poisonRes', 20, 20)]),
@@ -1116,6 +1129,12 @@ export function generateItem(rng: Rng, ilvl: number, opts: GenOpts = {}): Item {
 // ---------------------------------------------------------------- queries
 
 /** All active modifiers on an item: rolled affixes plus socketed gems. Unidentified items give nothing. */
+/** The power an identified unique carries, if it has one. Found again by its unique id, so a reforged unique keeps it. */
+export function itemPower(item: Item): PowerId | undefined {
+  if (!item.identified || !item.uniqueId) return undefined;
+  return UNIQUE_BY_ID[item.uniqueId]?.power;
+}
+
 export function itemMods(item: Item): Mod[] {
   if (!item.identified) return [];
   const out = item.mods.slice();

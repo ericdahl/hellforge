@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addToInventory, createCharacter, type Character } from '../src/game/character';
 import { forgeApply, forgePreview, itemAffixes, MASTERY_RANKS, RECIPE_RANK } from '../src/game/forge';
 import {
-  AFFIXES, baseInTier, BASES, baseOf, displayName, generateItem, makeItem, rollDrops, rootBase, tierOf, UNIQUE_BY_ID, UNIQUES, type Item,
+  AFFIXES, baseInTier, BASES, baseOf, displayName, generateItem, itemPower, makeItem, rollDrops, rootBase, tierOf, UNIQUE_BY_ID, UNIQUES, type Item,
 } from '../src/game/items';
 import { Rng } from '../src/game/rng';
 
@@ -111,6 +111,15 @@ describe('reforging', () => {
     expect(it.uniqueId).toBe('cinderstep');
     return it;
   };
+
+  it("a reforged unique keeps its power", () => {
+    const c = hero();
+    const it = give(c, cinderstep());
+    expect(forgeApply(c, new Rng(1), { type: 'reforge', uid: it.uid }).ok).toBe(true);
+    expect(tierOf(it)).toBe(1);
+    expect(it.uniqueId).toBe('cinderstep');
+    expect(itemPower(it)).toBe('firewalk');
+  });
 
   it('needs Master mastery for Emberforged, Grandmaster for Hellforged', () => {
     const c = hero(2, MASTERY_RANKS[RECIPE_RANK.reforge].xp);
