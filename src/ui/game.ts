@@ -1,6 +1,6 @@
 import { AREA_BY_ID } from '../game/areas';
 import { POTION_POOLS, potionCount, potionSummary, potionTiers, type Character, type DailyResult } from '../game/character';
-import { LABEL_LEVEL_NAMES, nextLabelLevel, type Item } from '../game/items';
+import { LABEL_LEVEL_NAMES, nextLabelLevel, RARITY_COLORS, type Item } from '../game/items';
 import { MOD_LABEL } from '../game/monsters';
 import { SKILL_BY_ID } from '../game/skills';
 import { STORIES, type StoryBeat } from '../game/story';
@@ -15,7 +15,7 @@ import { isUpgrade } from './compare';
 import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
 import { resetSkillUi } from './skilltree';
 import { dailyCard } from './daily';
-import { loadSettings, loadShared, saveCharacter, saveSettings, saveShared, type Settings, type ToggleSetting } from './save';
+import { addToCollection, loadCollection, loadSettings, loadShared, saveCharacter, saveCollection, saveSettings, saveShared, type Settings, type ToggleSetting } from './save';
 
 const TOUCH_JOY_ZONE = 0.42;
 
@@ -418,6 +418,16 @@ export class Game implements PanelHost {
         case 'quest':
           this.save();
           break;
+        case 'found': {
+          // The first of its kind on this device goes into the Collection, with a fanfare.
+          const col = loadCollection();
+          if (addToCollection(col, e.rarity, e.id)) {
+            saveCollection(col);
+            this.toast('New for your collection', e.rarity === 'set' ? RARITY_COLORS.set : RARITY_COLORS.unique);
+            this.audio.play('unique');
+          }
+          break;
+        }
       }
     }
     w.events.length = 0;

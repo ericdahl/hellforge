@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.77.0 | | A Collection page of every unique and set piece found |
 | 0.76.0 | | A Chronicle of each hero on the character sheet, with best boss times |
 | 0.75.0 | | A training dummy in every town shows damage per second |
 | 0.74.0 | | A boss's death is a moment: a freeze, 1.2 s at 35% speed (`World.slowT`, off with Shake & flashes), a ring that sweeps the hall clean, braziers flaring, and the hoard 1 s later |

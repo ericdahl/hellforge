@@ -1,4 +1,5 @@
 import type { Character, SharedStash } from '../game/character';
+import type { Collection } from './save';
 
 /**
  * Save transfer: pack heroes into a portable file or a copy/paste code, and read them back.
@@ -13,16 +14,19 @@ export interface SaveBundle {
   chars: Character[];
   /** The shared stashes, when there is anything in them. Older saves have none. */
   shared?: { soft: SharedStash; hard: SharedStash };
+  /** The uniques and set pieces found on the device it came from. Older saves have none. */
+  collection?: Collection;
 }
 
-export function bundle(chars: Character[], shared?: SaveBundle['shared']): SaveBundle {
+export function bundle(chars: Character[], shared?: SaveBundle['shared'], collection?: Collection): SaveBundle {
   const b: SaveBundle = { game: 'hellforge', format: 1, exported: Date.now(), chars };
   if (shared && (shared.soft.items.length || shared.soft.gold || shared.hard.items.length || shared.hard.gold)) b.shared = shared;
+  if (collection && (collection.uniques.length || collection.setPieces.length)) b.collection = collection;
   return b;
 }
 
-export function bundleJson(chars: Character[], shared?: SaveBundle['shared']): string {
-  return JSON.stringify(bundle(chars, shared), null, 1);
+export function bundleJson(chars: Character[], shared?: SaveBundle['shared'], collection?: Collection): string {
+  return JSON.stringify(bundle(chars, shared, collection), null, 1);
 }
 
 function toB64(bytes: Uint8Array): string {
@@ -43,8 +47,8 @@ async function pipe(bytes: Uint8Array, stream: GenericTransformStream): Promise<
   return new Uint8Array(await res.arrayBuffer());
 }
 
-export async function encodeCode(chars: Character[], shared?: SaveBundle['shared']): Promise<string> {
-  const raw = new TextEncoder().encode(JSON.stringify(bundle(chars, shared)));
+export async function encodeCode(chars: Character[], shared?: SaveBundle['shared'], collection?: Collection): Promise<string> {
+  const raw = new TextEncoder().encode(JSON.stringify(bundle(chars, shared, collection)));
   if (typeof CompressionStream === 'undefined') return `HF0.${toB64(raw)}`;
   return `HF1.${toB64(await pipe(raw, new CompressionStream('gzip')))}`;
 }
@@ -54,8 +58,8 @@ export async function decodeSave(text: string): Promise<Character[]> {
   return (await decodeBundle(text)).chars;
 }
 
-/** As decodeSave, with the shared stashes the save carried, if any. */
-export async function decodeBundle(text: string): Promise<{ chars: Character[]; shared?: SaveBundle['shared'] }> {
+/** As decodeSave, with the shared stashes and the Collection the save carried, if any. */
+export async function decodeBundle(text: string): Promise<{ chars: Character[]; shared?: SaveBundle['shared']; collection?: Collection }> {
   const t = text.trim();
   let json: string;
   if (t.startsWith('{')) json = t;
@@ -85,7 +89,10 @@ export async function decodeBundle(text: string): Promise<{ chars: Character[]; 
   if (!chars.length) throw new Error('The save has no heroes in it.');
   const ok = (s?: SharedStash) => !!s && Array.isArray(s.items) && typeof s.gold === 'number';
   const sh = data.shared;
-  return { chars, shared: sh && ok(sh.soft) && ok(sh.hard) ? sh : undefined };
+  const ids = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []);
+  const col = data.collection;
+  const collection = col && typeof col === 'object' ? { uniques: ids(col.uniques), setPieces: ids(col.setPieces) } : undefined;
+  return { chars, shared: sh && ok(sh.soft) && ok(sh.hard) ? sh : undefined, collection };
 }
 
 export function downloadFile(name: string, text: string) {

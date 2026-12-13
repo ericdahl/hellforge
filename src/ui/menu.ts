@@ -4,7 +4,8 @@ import { CHANGELOG } from '../changelog';
 import { SKILL_TREES } from '../game/skilltree';
 import { h } from './dom';
 import { heroPortrait, heroScene } from './heroselect';
-import { deleteCharacter, importCharacters, loadCharacters, loadSharedStashes, saveCharacter, saveSharedStashes, sharedIsEmpty } from './save';
+import { deleteCharacter, importCharacters, loadCharacters, loadCollection, loadSharedStashes, mergeCollection, saveCharacter, saveSharedStashes, sharedIsEmpty } from './save';
+import { collectionView } from './collection';
 import { bundleJson, decodeBundle, downloadFile, encodeCode } from './transfer';
 
 /** Title screen: pick, create or delete a hero. Calls `play` with the chosen character. */
@@ -58,7 +59,9 @@ export function showMenu(root: HTMLElement, play: (c: Character, intro?: boolean
             }, 'Delete')
           : null,
       ),
-      h('div', { class: 'menu-actions' }, h('button', { class: 'btn', onclick: () => showTransfer(root, play) }, 'Export / Import')),
+      h('div', { class: 'menu-actions' },
+        h('button', { class: 'btn', onclick: () => showTransfer(root, play) }, 'Export / Import'),
+        h('button', { class: 'btn', onclick: showCollection }, 'Collection')),
       h('div', { class: 'credits dim' }, 'All art and sound generated in code. ',
         h('button', { class: 'ver-link', title: "What's new", onclick: showChangelog }, `v${__APP_VERSION__}`)),
     );
@@ -136,11 +139,13 @@ function showTransfer(root: HTMLElement, play: (c: Character) => void) {
 
   const doImport = async (text: string) => {
     try {
-      const { chars: incoming, shared: theirs } = await decodeBundle(text);
+      const { chars: incoming, shared: theirs, collection } = await decodeBundle(text);
       const have = new Set(chars.map((c) => c.id));
       const clash = incoming.filter((c) => have.has(c.id));
       if (clash.length && !confirm(`Replace the existing ${clash.map((c) => c.name).join(', ')} with the imported version?`)) return;
       importCharacters(incoming);
+      // What the other device had found is added to what this one has; nothing here is lost.
+      if (collection) mergeCollection(collection);
       // The shared stash comes too. One already in use here is only replaced if the player says so.
       let stash = '';
       if (theirs) {
@@ -171,10 +176,10 @@ function showTransfer(root: HTMLElement, play: (c: Character) => void) {
     ? h('div', { class: 'xfer-sec' },
         h('div', { class: 'xfer-h' }, `Export (${chars.length} hero${chars.length === 1 ? '' : 'es'})`),
         h('div', { class: 'menu-actions' },
-          h('button', { class: 'btn', onclick: () => { downloadFile(`hellforge-save-${stamp}.json`, bundleJson(chars, loadSharedStashes())); say('Save file downloaded.'); } }, 'Download file'),
+          h('button', { class: 'btn', onclick: () => { downloadFile(`hellforge-save-${stamp}.json`, bundleJson(chars, loadSharedStashes(), loadCollection())); say('Save file downloaded.'); } }, 'Download file'),
           h('button', {
             class: 'btn', onclick: async () => {
-              const c = await encodeCode(chars, loadSharedStashes());
+              const c = await encodeCode(chars, loadSharedStashes(), loadCollection());
               code.value = c;
               code.select();
               try {
@@ -200,6 +205,17 @@ function showTransfer(root: HTMLElement, play: (c: Character) => void) {
       code,
       status,
       file,
+      h('button', { class: 'btn big', onclick: close }, 'Close')));
+  document.body.append(ov);
+}
+
+/** The Collection, from the title screen: what every hero on this device has found. */
+function showCollection() {
+  const close = () => ov.remove();
+  const ov = h('div', { class: 'overlay xfer', onclick: (e: Event) => e.target === ov && close() },
+    h('div', { class: 'ov-box xfer-box col-box' },
+      h('div', { class: 'xfer-title' }, 'Collection'),
+      h('div', { class: 'col-scroll' }, collectionView(loadCollection())),
       h('button', { class: 'btn big', onclick: close }, 'Close')));
   document.body.append(ov);
 }
