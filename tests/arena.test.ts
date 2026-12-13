@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS } from '../src/game/areas';
 import { chronicleOf, xpForLevel } from '../src/game/character';
-import { ARENA_SIZE, FLOOR, GATE, WALL, floodDistances, generateLevel, idx } from '../src/game/map';
+import { ARENA_SIZE, FLOOR, GATE, WALL, floodDistances, generateLevel, idx, isWalkable } from '../src/game/map';
+import { lineOfSight } from '../src/game/path';
 import { Rng } from '../src/game/rng';
 import { BRAZIER_RADIUS, elemDamage, type World } from '../src/game/world';
 import { Audio } from '../src/ui/audio';
@@ -484,5 +485,147 @@ describe('fires in a cold hall', () => {
       }
       for (const a of fires) for (const b of fires) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y), id).toBeGreaterThan(2 * (BRAZIER_RADIUS + 0.3));
     }
+  });
+});
+
+describe('pillars in a hall', () => {
+  /** A hero in the hall of `area` with the fight on, and the pillar to the hall's south-east (centre + 3, + 3). */
+  function inFight(area = 'hellforge') {
+    const w = at(area);
+    w.enterHall();
+    w.player.invuln = 999;
+    const l = w.area.level;
+    const c = w.area.arena!.center;
+    const pillar = l.props.find((p) => p.x === c.x + 3 && p.y === c.y + 3)!;
+    expect(pillar.kind).toBe('pillar');
+    // Two spots either side of it, in a straight line through its stone.
+    const west = { x: pillar.x - 1.5, y: pillar.y + 0.5 };
+    const east = { x: pillar.x + 2.5, y: pillar.y + 0.5 };
+    return { w, l, pillar, west, east, key: `${pillar.x},${pillar.y}` };
+  }
+
+  it('one heavy blow beside a pillar cracks it, and it still stands', () => {
+    const { w, l, pillar, west, east, key } = inFight();
+    w.strikePillars(pillar.x + 0.5, pillar.y + 1 + 1.2);
+    expect(w.area.pillarHits.get(key)).toBe(1);
+    expect(pillar.kind).toBe('pillar');
+    expect(l.tiles[idx(l, pillar.x, pillar.y)]).toBe(WALL);
+    expect(isWalkable(l, pillar.x + 0.5, pillar.y + 0.5)).toBe(false);
+    expect(lineOfSight(l, west, east)).toBe(false);
+    // Only that one: the others are six tiles off.
+    expect(w.area.pillarHits.size).toBe(1);
+  });
+
+  it('a second brings it down: rubble that can be walked over and seen and shot across, with a crash that hurts what is by it', () => {
+    const { w, l, pillar, west, east, key } = inFight();
+    const boss = bossOf(w);
+    // The hero and the boss both stand right by it.
+    w.player.x = pillar.x - 0.6;
+    w.player.y = pillar.y + 0.5;
+    w.player.invuln = 0;
+    w.player.life = w.stats.maxLife;
+    boss.x = pillar.x + 0.5;
+    boss.y = pillar.y + 1 + boss.def.radius + 0.1;
+    boss.invulnT = 0;
+    const bossLife = boss.life;
+    w.strikePillars(pillar.x + 0.5, pillar.y + 1.5);
+    expect(w.player.life).toBe(w.stats.maxLife);
+    w.events.length = 0;
+    w.strikePillars(pillar.x - 0.5, pillar.y + 0.5);
+    expect(w.area.pillarHits.get(key)).toBe(2);
+    expect(pillar.kind).toBe('rubble');
+    expect(l.tiles[idx(l, pillar.x, pillar.y)]).toBe(FLOOR);
+    expect(isWalkable(l, pillar.x + 0.5, pillar.y + 0.5)).toBe(true);
+    expect(lineOfSight(l, west, east)).toBe(true);
+    expect(floodDistances(l, w.area.arena!.center.x, w.area.arena!.center.y)[idx(l, pillar.x, pillar.y)]).toBeGreaterThan(0);
+    // It bursts with dust, a shake and a boom.
+    expect(w.area.fx.some((f) => f.kind === 'dust' && Math.hypot(f.x - pillar.x - 0.5, f.y - pillar.y - 0.5) < 1)).toBe(true);
+    expect(w.events.some((e) => e.type === 'shake')).toBe(true);
+    expect(w.events.some((e) => e.type === 'sound' && e.id === 'boom')).toBe(true);
+    // A small hit, to the hero and the boss alike.
+    expect(w.player.life).toBeLessThan(w.stats.maxLife);
+    expect(w.player.life).toBeGreaterThan(w.stats.maxLife * 0.75);
+    expect(boss.life).toBeLessThan(bossLife);
+    expect(boss.life).toBeGreaterThan(bossLife * 0.95);
+    // A missile flies straight over it.
+    w.player.invuln = 999;
+    w.player.x = west.x;
+    w.player.y = west.y;
+    w.spawnProjectile({ x: east.x, y: east.y, ang: Math.PI, speed: 8, ttl: 1, owner: 'monster', dmg: elemDamage('phys', 1), kind: 'm_arrow', radius: 0.3, srcLevel: 1 });
+    const shot = w.area.projectiles[w.area.projectiles.length - 1];
+    run(w, 0.3);
+    expect(shot.x).toBeLessThan(pillar.x);
+    // A third blow finds nothing left to break.
+    w.strikePillars(pillar.x + 0.5, pillar.y + 0.5);
+    expect(w.area.pillarHits.get(key)).toBe(2);
+  });
+
+  it('after the hero dies and the hall resets, every pillar stands again', () => {
+    const { w, l, pillar, west, east } = inFight();
+    const other = l.props.find((p) => p.x === pillar.x - 6 && p.y === pillar.y)!;
+    w.strikePillars(pillar.x + 0.5, pillar.y + 1.5);
+    w.strikePillars(pillar.x + 0.5, pillar.y + 1.5);
+    w.strikePillars(other.x + 0.5, other.y + 1.5);
+    expect(pillar.kind).toBe('rubble');
+    expect(w.area.pillarHits.size).toBe(2);
+    w.player.invuln = 0;
+    w.damagePlayer(elemDamage('fire', 1e9), { level: 99 });
+    expect(w.player.dead).toBe(true);
+    run(w, 0.1);
+    expect(w.area.arena!.engaged).toBe(false);
+    expect(pillar.kind).toBe('pillar');
+    expect(l.tiles[idx(l, pillar.x, pillar.y)]).toBe(WALL);
+    expect(lineOfSight(l, west, east)).toBe(false);
+    expect(w.area.pillarHits.size).toBe(0);
+    // The one that was only cracked is whole again too.
+    expect(other.kind).toBe('pillar');
+  });
+
+  it('only blows in a fight that is on, within a tile and a half of a pillar of the hall, break anything', () => {
+    const w = at('noon_vault');
+    const l = w.area.level;
+    const ar = w.area.arena!;
+    const pillar = l.props.find((p) => p.x === ar.center.x + 3 && p.y === ar.center.y + 3)!;
+    // The veil is up: nothing in the hall is touched.
+    w.strikePillars(pillar.x + 0.5, pillar.y + 1.5);
+    expect(w.area.pillarHits.size).toBe(0);
+    w.enterHall();
+    w.player.invuln = 999;
+    // Just over a tile and a half from its stone.
+    w.strikePillars(pillar.x + 0.5, pillar.y + 1 + 1.6);
+    expect(w.area.pillarHits.size).toBe(0);
+    // Pillars in the rooms outside the hall never break.
+    const r = ar.rect;
+    const outside = l.props.filter((p) => p.kind === 'pillar' && !(p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h));
+    expect(outside.length).toBeGreaterThan(0);
+    for (const p of outside) for (let i = 0; i < 3; i++) w.strikePillars(p.x + 0.5, p.y + 1.2);
+    for (const p of outside) expect(p.kind).toBe('pillar');
+    expect(w.area.pillarHits.size).toBe(0);
+  });
+
+  it("a boss's charge into a pillar cracks it, and its meteors bring it down", () => {
+    const { w, pillar, key } = inFight('catacombs2');
+    const boss = bossOf(w);
+    expect(boss.def.abilities).toContain('charge');
+    const c = w.area.arena!.center;
+    // The hero well out of the way, across the hall.
+    w.player.x = c.x - 5.5;
+    w.player.y = c.y + 0.5;
+    boss.x = pillar.x - 2.5;
+    boss.y = pillar.y + 0.5;
+    boss.action = null;
+    boss.charge = { dx: 1, dy: 0, t: 1, hit: false };
+    run(w, 0.6);
+    expect(boss.charge).toBeUndefined();
+    expect(w.area.pillarHits.get(key)).toBe(1);
+    expect(pillar.kind).toBe('pillar');
+    // Something heavy coming down out of the air beside it does the rest; an illusion's would not.
+    const drop = (src: typeof boss) => w.area.hazards.push({ x: pillar.x + 0.5, y: pillar.y + 2.2, t: 0, delay: 0.05, dur: 0.1, radius: 1.8, dmg: elemDamage('fire', 1), owner: 'monster', src, burnDps: 0, srcLevel: boss.level, fired: false });
+    drop({ ...boss, illusion: true });
+    run(w, 0.2);
+    expect(pillar.kind).toBe('pillar');
+    drop(boss);
+    run(w, 0.2);
+    expect(pillar.kind).toBe('rubble');
   });
 });

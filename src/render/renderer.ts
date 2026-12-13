@@ -67,6 +67,8 @@ export class Renderer {
   /** Whether Vhorza's ember burns in the town forge. */
   private ember = false;
   private propIndex = new WeakMap<Level, Map<number, Prop>>();
+  /** Blows the pillars of this area's boss hall have taken, by "x,y", copied from the world each frame. */
+  private pillarHits: Map<string, number> = new Map();
   private ground = new Ground();
   private mapCache = new WeakMap<AreaState, { canvas: HTMLCanvasElement; rev: number; sealed: boolean; ox: number; oy: number }>();
   /** Corpses that have settled, drawn once and stamped from then on. Rebaked if the zoom changes. */
@@ -183,6 +185,7 @@ export class Renderer {
     const lightR = w.sight;
     const visR = lightR + 3;
     const props = this.props(l);
+    this.pillarHits = a.pillarHits;
     const lights: Light[] = [{ x: p.x, y: p.y, r: lightR, a: 1 }];
     const theme = l.theme;
     const outdoor = OUTDOOR.has(theme);
@@ -1342,6 +1345,10 @@ export class Renderer {
         break;
       }
       case 'rubble':
+        if (this.pillarHits.size && this.pillarHits.has(`${pr.x},${pr.y}`)) {
+          this.drawFallenPillar(pr);
+          break;
+        }
         for (let i = 0; i < 5; i++) {
           const dx = ((pr.x * 11 + i * 17) % 24) - 12;
           const dy = ((pr.y * 7 + i * 5) % 8) - 4;
@@ -1557,6 +1564,7 @@ export class Renderer {
         ctx.fillStyle = '#7a746e';
         ctx.fillRect(s.x - 13 * z, top - 4 * z, 26 * z, 6 * z);
         ctx.fillRect(s.x - 13 * z, s.y - 4 * z, 26 * z, 6 * z);
+        if (this.pillarHits.size && this.pillarHits.has(`${pr.x},${pr.y}`)) this.drawPillarCrack(pr, s.x, s.y, top);
         break;
       }
       case 'tent': {
@@ -1583,6 +1591,101 @@ export class Renderer {
         ctx.fill();
         break;
       }
+    }
+  }
+
+  /** A hall pillar a boss's blow has cracked: split down the shaft, with a corner of its cap and some stone at its foot. */
+  private drawPillarCrack(pr: Prop, x: number, y: number, top: number) {
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    // Mirrored from pillar to pillar, so no two cracked ones look alike.
+    const f = (pr.x + pr.y) % 2 ? 1 : -1;
+    const crack = [[3, -4], [-2, 12], [4, 26], [-1, 42], [3, 54]];
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const [w, c, dx] of [[2.6, '#141210', 0], [1, 'rgba(210,200,185,0.55)', 1.6]] as const) {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w * z;
+      ctx.beginPath();
+      ctx.moveTo(x + (crack[0][0] * f + dx) * z, top + crack[0][1] * z);
+      for (const [cx, cy] of crack.slice(1)) ctx.lineTo(x + (cx * f + dx) * z, top + cy * z);
+      // A second split running off to the side.
+      ctx.moveTo(x + (-2 * f + dx) * z, top + 12 * z);
+      ctx.lineTo(x + (-9 * f + dx) * z, top + 21 * z);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    // A corner knocked off the cap, and what fell from it.
+    ctx.fillStyle = '#0c0a09';
+    ctx.beginPath();
+    ctx.moveTo(x + 13 * f * z, top - 4 * z);
+    ctx.lineTo(x + 5 * f * z, top - 4 * z);
+    ctx.lineTo(x + 9 * f * z, top + 3 * z);
+    ctx.lineTo(x + 13 * f * z, top + 2 * z);
+    ctx.fill();
+    ctx.fillStyle = '#6a645e';
+    ctx.beginPath();
+    for (const [cx, cy, r] of [[15, 4, 3.5], [-16, 6, 2.5], [6, 9, 3]]) {
+      ctx.moveTo(x + (cx * f - r) * z, y + cy * z);
+      ctx.lineTo(x + (cx * f - r * 0.2) * z, y + (cy - r) * z);
+      ctx.lineTo(x + (cx * f + r) * z, y + (cy - r * 0.3) * z);
+      ctx.lineTo(x + (cx * f + r * 0.6) * z, y + (cy + r * 0.5) * z);
+      ctx.closePath();
+    }
+    ctx.fill();
+  }
+
+  /** A hall pillar brought down: a jagged stump on its plinth, a drum of it lying on the floor, and stone all round. */
+  private drawFallenPillar(pr: Prop) {
+    const ctx = this.ctx;
+    const z = this.cam.zoom;
+    const { x, y } = this.cam.toScreen(pr.x + 0.5, pr.y + 0.5);
+    const f = (pr.x + pr.y) % 2 ? 1 : -1;
+    // Dust settled round it.
+    ctx.fillStyle = 'rgba(140,128,112,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 3 * z, 26 * z, 12 * z, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // The stump, shaded as the pillar was, standing on its plinth.
+    const g = ctx.createLinearGradient(x - 10 * z, 0, x + 10 * z, 0);
+    g.addColorStop(0, '#6a6460');
+    g.addColorStop(1, '#3a3632');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x - 10 * f * z, y - 2 * z);
+    for (const [px, py] of [[-10, 24], [-6, 30], [-2, 21], [3, 26], [7, 17], [10, 19], [10, 2]]) ctx.lineTo(x + px * f * z, y - py * z);
+    ctx.fill();
+    ctx.fillStyle = '#7a746e';
+    ctx.fillRect(x - 13 * z, y - 4 * z, 26 * z, 6 * z);
+    // A drum of the shaft, toppled across the floor, its broken end towards the stump.
+    const dx = 8 * f;
+    ctx.fillStyle = '#5c5651';
+    ctx.beginPath();
+    ctx.moveTo(x + dx * z, y + 1 * z);
+    ctx.lineTo(x + (dx + 20 * f) * z, y + 11 * z);
+    ctx.lineTo(x + (dx + 20 * f) * z, y + 21 * z);
+    ctx.lineTo(x + dx * z, y + 11 * z);
+    ctx.fill();
+    ctx.fillStyle = '#8a837c';
+    ctx.beginPath();
+    ctx.ellipse(x + (dx + 20 * f) * z, y + 16 * z, 4 * z, 5.5 * z, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Broken stone strewn about.
+    for (const [col, rocks] of [
+      ['#6a645e', [[-20, 4, 4], [-8, 12, 3], [22, -2, 3.5], [-26, -3, 2.5]]],
+      ['#3e3a37', [[-14, 9, 3], [16, 3, 2.5], [-3, 15, 2.5]]],
+    ] as const) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      for (const [cx, cy, r] of rocks) {
+        ctx.moveTo(x + (cx * f - r) * z, y + cy * z);
+        ctx.lineTo(x + (cx * f - r * 0.2) * z, y + (cy - r) * z);
+        ctx.lineTo(x + (cx * f + r) * z, y + (cy - r * 0.3) * z);
+        ctx.lineTo(x + (cx * f + r * 0.6) * z, y + (cy + r * 0.5) * z);
+        ctx.closePath();
+      }
+      ctx.fill();
     }
   }
 

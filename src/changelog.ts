@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.88.0',
+    date: '2026-12-13',
+    notes: [
+      'A boss\'s heaviest blows (charges, burrow strikes, and what it brings down from the air) now crack the pillars of its hall, and a second blow shatters one into rubble you can walk and shoot across.',
+      'A shattering pillar hurts whatever stands next to it, the boss included, so baiting a charge into one pays. The pillars stand again if the fight starts over.',
+    ],
+  },
+  {
     version: '0.87.0',
     date: '2026-12-13',
     notes: [
