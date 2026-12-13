@@ -2,6 +2,7 @@ import { hasEmber } from '../game/forge';
 import { baseOf, labelShown, type Item, type LabelLevel } from '../game/items';
 import { FLOOR, GATE, WALL, type Level, type Prop } from '../game/map';
 import { tileHash } from '../game/rng';
+import { WARD_RADIUS } from '../game/monsters';
 import { SKILL_BY_ID } from '../game/skills';
 import { BRAZIER_RADIUS, lighten, LOOT_BOUNCE, NPC_ROLE, ORB_LIFE, SLAG_BRITTLE, SLAG_MOLTEN, type AreaState, type Fx, type Monster, type Npc, type Orb, type Projectile, type World } from '../game/world';
 import { Camera, TILE_H, TILE_W } from './camera';
@@ -853,6 +854,17 @@ export class Renderer {
       ctx.restore();
     }
     // Illusions cast no shadow, which is how you tell them apart.
+    if (m.mods.includes('warder')) {
+      // Warding: a faint ring on the ground shows how far its protection reaches.
+      ctx.save();
+      ctx.strokeStyle = `rgba(150,200,255,${0.22 + 0.08 * Math.sin(this.time * 3 + m.id)})`;
+      ctx.lineWidth = 2 * z;
+      ctx.beginPath();
+      const r = WARD_RADIUS * (TILE_W / 2) * z * 1.4;
+      ctx.ellipse(s.x, s.y, r, r * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (!m.illusion) this.shadow(m.x, m.y, m.shape === 'wyrm_man' ? 0.5 : m.def.radius * 1.4);
     const act = m.action;
     const attack = act ? Math.min(1, act.t / act.dur) : 0;

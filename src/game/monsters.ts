@@ -213,12 +213,24 @@ export const MONSTERS: Record<string, MonsterDef> = {
 };
 
 export type MonsterRarity = 'normal' | 'champion' | 'unique' | 'minion' | 'boss';
-export type UniqueMod = 'fast' | 'strong' | 'stoneskin' | 'fireEnch' | 'coldEnch' | 'vampiric' | 'extraLife' | 'lightEnch' | 'teleport' | 'mortar';
-export const UNIQUE_MODS: UniqueMod[] = ['fast', 'strong', 'stoneskin', 'fireEnch', 'coldEnch', 'vampiric', 'extraLife', 'lightEnch', 'teleport', 'mortar'];
+export type UniqueMod =
+  | 'fast' | 'strong' | 'stoneskin' | 'fireEnch' | 'coldEnch' | 'vampiric' | 'extraLife' | 'lightEnch' | 'teleport' | 'mortar'
+  | 'warder' | 'splitter' | 'manaburn' | 'thorned';
+export const UNIQUE_MODS: UniqueMod[] = ['fast', 'strong', 'stoneskin', 'fireEnch', 'coldEnch', 'vampiric', 'extraLife', 'lightEnch', 'teleport', 'mortar', 'warder', 'splitter', 'manaburn', 'thorned'];
+/** Warding: other monsters this close (in tiles) take WARD_CUT less damage while the warder lives. */
+export const WARD_RADIUS = 5;
+export const WARD_CUT = 0.4;
+/** Splitting: the two copies a splitter bursts into each have this share of its full life. */
+export const SPLIT_LIFE = 0.35;
+/** Mana Burn: each landed hit takes this share of the hero's maximum mana. */
+export const MANA_BURN = 0.12;
+/** Thorned: this share of the melee damage it takes is returned to the attacker. */
+export const THORNS_SHARE = 0.15;
 export const MOD_LABEL: Record<UniqueMod, string> = {
   fast: 'Extra Fast', strong: 'Extra Strong', stoneskin: 'Stone Skin', fireEnch: 'Fire Enchanted',
   coldEnch: 'Cold Enchanted', vampiric: 'Vampiric', extraLife: 'Extra Health',
   lightEnch: 'Lightning Enchanted', teleport: 'Teleporter', mortar: 'Bombardier',
+  warder: 'Warding', splitter: 'Splitting', manaburn: 'Mana Burn', thorned: 'Thorned',
 };
 
 export interface MonsterStats {
@@ -272,8 +284,21 @@ export function monsterStats(def: MonsterDef, mlvl: number, rarity: MonsterRarit
   };
 }
 
+/** The modifiers that change how a fight is played. An elite has at most one, so no fight asks for two answers at once. */
+export const TACTICAL_MODS: ReadonlySet<UniqueMod> = new Set(['warder', 'splitter', 'manaburn', 'thorned']);
+
 export function rollUniqueMods(rng: Rng, n: number): UniqueMod[] {
-  return rng.shuffle(UNIQUE_MODS.slice()).slice(0, n);
+  const out: UniqueMod[] = [];
+  let tactical = false;
+  for (const m of rng.shuffle(UNIQUE_MODS.slice())) {
+    if (out.length >= n) break;
+    if (TACTICAL_MODS.has(m)) {
+      if (tactical) continue;
+      tactical = true;
+    }
+    out.push(m);
+  }
+  return out;
 }
 
 const UNQ_A = ['Gore', 'Rot', 'Bile', 'Ash', 'Grim', 'Blight', 'Gloom', 'Pus', 'Death', 'Bone', 'Flesh', 'Soot', 'Storm', 'Doom'];
