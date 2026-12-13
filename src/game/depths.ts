@@ -138,3 +138,59 @@ export function depthDef(depth: number, rng: Rng): AreaDef {
     },
   };
 }
+
+/** Gifts taken after a warden falls. Each lasts until the descent ends, and the same one can be taken up to BOON_MAX times. */
+export type BoonId = 'whetted' | 'thick_hide' | 'fleet' | 'bloodthirst' | 'wellspring' | 'pyre' | 'captain' | 'fortune';
+
+/** What a boon does when held `n` times: each pick adds the same again. */
+const BOON_SAY: Record<BoonId, (n: number) => string> = {
+  whetted: (n) => `You deal ${15 * n}% more damage`,
+  thick_hide: (n) => `You take ${10 * n}% less damage`,
+  fleet: (n) => `+${10 * n}% run speed and +${10 * n}% attack speed`,
+  bloodthirst: (n) => `Each kill restores ${2 * n}% of your maximum life`,
+  wellspring: (n) => `Each kill restores ${2 * n}% of your maximum mana`,
+  pyre: (n) => `A slain monster has a ${20 * n}% chance to burst, dealing 25% of its maximum life as fire to monsters within 2.5 tiles`,
+  captain: (n) => `Your servants and hirelings deal ${25 * n}% more damage`,
+  fortune: (n) => `+${40 * n}% magic find and gold find`,
+};
+
+const BOON_NAME: Record<BoonId, string> = {
+  whetted: 'Whetted', thick_hide: 'Thick Hide', fleet: 'Fleet', bloodthirst: 'Bloodthirst', wellspring: 'Wellspring', pyre: 'Pyre', captain: 'Captain', fortune: 'Fortune',
+};
+
+/** Each boon's name, and what one pick of it does. */
+export const BOONS = Object.fromEntries(
+  (Object.keys(BOON_NAME) as BoonId[]).map((id) => [id, { name: BOON_NAME[id], text: BOON_SAY[id](1) }]),
+) as Record<BoonId, { name: string; text: string }>;
+
+/** What a boon held `n` times does altogether. */
+export const boonText = (id: BoonId, n: number) => BOON_SAY[id](n);
+
+/** The boons held, each once with how many times it was taken, in the order first taken. */
+export function boonTally(held: readonly BoonId[]): { id: BoonId; n: number }[] {
+  const out: { id: BoonId; n: number }[] = [];
+  for (const id of held) {
+    const row = out.find((r) => r.id === id);
+    if (row) row.n++;
+    else out.push({ id, n: 1 });
+  }
+  return out;
+}
+
+export const BOON_IDS = Object.keys(BOONS) as BoonId[];
+/** How many times one boon can be taken in a descent. */
+export const BOON_MAX = 3;
+
+/**
+ * Three different boons to choose between, none of them one already held BOON_MAX times. Every boon is shuffled and
+ * the first three still open are taken, so the same rng gives the same offer to everyone holding the same boons.
+ * Fewer than three only once nearly everything is held in full.
+ */
+export function rollBoons(rng: Rng, held: Record<string, number>): BoonId[] {
+  return rng.shuffle(BOON_IDS.slice()).filter((id) => (held[id] ?? 0) < BOON_MAX).slice(0, 3);
+}
+
+/** The Daily Descent's offer on a floor is rolled from the day and the depth alone, like the floor itself. */
+export function dailyBoonSeed(day: number, depth: number): number {
+  return hashSeed('boon', day, depth);
+}

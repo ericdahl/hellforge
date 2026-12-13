@@ -4,6 +4,7 @@ import {
   isCharm, isTreeStat, treeOf,
 } from './items';
 import type { HirelingState } from './hireling';
+import type { BoonId } from './depths';
 import { classSkills, FOUR_HANDS_BOW, SKILL_BY_ID, type SkillDef } from './skills';
 import { branchInfo, branchOfSkill } from './skilltree';
 
@@ -202,6 +203,8 @@ export interface DailyRun {
   /** Seconds of play since the run began. */
   time: number;
   deaths: number;
+  /** The boons taken on the way down. Runs saved before there were boons have none. */
+  boons?: BoonId[];
 }
 
 export interface DailyResult extends DailyRun {

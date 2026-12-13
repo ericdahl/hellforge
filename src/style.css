@@ -1228,6 +1228,27 @@ button {
 .wyrm-picks { display: flex; gap: 10px; flex-wrap: wrap; }
 .wyrm-pick { flex: 1 1 190px; display: flex; flex-direction: column; gap: 6px; border: 1px solid rgba(160, 130, 80, 0.35); border-radius: 4px; padding: 8px; }
 .wyrm-pick .tt { flex: 1; }
+/* A fallen warden's boons: three tall buttons side by side, stacked on a narrow screen. */
+.panel.boon { max-width: 720px; }
+.boon-body { display: flex; flex-direction: column; gap: 10px; }
+.boon-say { font-size: 14px; line-height: 1.4; color: #c8b890; }
+.boon-picks { display: flex; gap: 10px; }
+.btn.boon-pick { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 100px; padding: 14px 10px; text-align: center; white-space: normal; }
+.bp-name { font-size: 18px; color: var(--gold-hi); letter-spacing: 0.03em; }
+.bp-held { font-size: 12px; color: #c8b890; }
+.bp-text { font-size: 14px; line-height: 1.35; color: var(--ink); }
+@media (max-width: 560px) {
+  .boon-picks { flex-direction: column; }
+  .btn.boon-pick { flex: none; min-height: 0; padding: 10px; gap: 4px; }
+}
+@media (max-height: 460px) {
+  .btn.boon-pick { min-height: 0; padding: 10px 8px; gap: 4px; }
+  .bp-name { font-size: 16px; }
+  .bp-text { font-size: 13px; }
+}
+.boon-row { font-size: 13px; padding: 2px 0; border-bottom: 1px solid rgba(90, 70, 48, 0.2); }
+.boon-row .bn { color: #ffb060; }
+.boon-row .bt { color: var(--dim); }
 /* ------------------------------------------------------------------ the Daily Descent */
 .panel.daily { max-width: 440px; }
 .daily .p-body { display: flex; flex-direction: column; gap: 8px; }

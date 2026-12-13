@@ -2,7 +2,7 @@ import { CLASSES, DIFFICULTIES, type Character, type DailyResult } from '../game
 import { dailyDay, DEPTH_BASE_LEVEL } from '../game/depths';
 import { DIFFICULTY_LEVELS } from '../game/areas';
 import { h } from './dom';
-import { header, type PanelHost } from './panels';
+import { boonRows, header, type PanelHost } from './panels';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -71,6 +71,7 @@ export function dailyPanel(host: PanelHost) {
       header(host, 'Daily Descent', dayLabel(run.day)),
       h('div', { class: 'p-body' },
         h('div', { class: 'npc-say' }, `Floor ${run.floor} · ${clock(run.time)} · ${run.deaths} death${run.deaths === 1 ? '' : 's'}. The clock keeps running in town.`),
+        ...boonRows(run.boons ?? []),
         h('button', { class: 'btn primary', onclick: () => host.close() }, 'Keep going'),
         h('button', { class: 'btn danger daily-end', onclick: () => { w.endDaily(); host.refresh(); } }, 'End the run')));
   }

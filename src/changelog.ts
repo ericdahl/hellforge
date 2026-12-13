@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.94.0',
+    date: '2026-12-13',
+    notes: [
+      'Underforge boons: after each warden falls, choose one of three boons that last for the rest of that descent, such as more damage, faster attacks, life on every kill, or kills that burst into fire.',
+      'Boons add up, to at most three of one kind. They only work in the Underforge and are listed on the character sheet. In the Daily Descent, everyone on the same day and floor is offered the same three.',
+    ],
+  },
+  {
     version: '0.93.0',
     date: '2026-12-13',
     notes: [
