@@ -11,6 +11,7 @@ import { compareEquip, defaultSlot, isUpgrade } from './compare';
 import { forgeActions, forgeBadge, forgePanel } from './forge';
 import { DEPTH_BASE_LEVEL } from '../game/depths';
 import { MONSTERS } from '../game/monsters';
+import { DEEDS, deedReward } from '../game/deeds';
 import { forgeRank, MASTERY_RANKS } from '../game/forge';
 import { hireCost, HIRE_KINDS, HIRELINGS, reviveCost } from '../game/hireling';
 import { itemTooltip } from './tooltip';
@@ -514,6 +515,7 @@ function characterPanel(host: PanelHost) {
         c.tithes ? kv('Tithe Imps caught', String(c.tithes), 'gold') : null,
         c.purges ? kv('Areas purged', String(c.purges), 'gold') : null,
         ...chronicleRows(c, kv),
+        ...deedRows(c),
       ),
     ),
   );
@@ -539,6 +541,24 @@ function chronicleRows(c: Character, kv: (k: string, v: string, cls?: string) =>
     rows.push(kv(`${MONSTERS[id]?.name ?? id} ×${b.n}`, best, 'gold'));
   }
   return rows;
+}
+
+/** The Deeds on the character sheet: all twelve, those earned in gold with a tick, the rest dim with what they ask for. */
+function deedRows(c: Character): HTMLElement[] {
+  const got = new Set(c.deeds ?? []);
+  const n = DEEDS.filter((d) => got.has(d.id)).length;
+  return [
+    h('div', { class: 'sub' }, `Deeds: ${n} / ${DEEDS.length}`),
+    ...DEEDS.map((d) => {
+      const has = got.has(d.id);
+      return h(
+        'div',
+        { class: `deed${has ? ' got' : ''}`, 'data-deed': d.id },
+        h('div', { class: 'dn' }, h('span', {}, has ? `✓ ${d.name}` : d.name), h('span', { class: 'dr' }, deedReward(d))),
+        has ? null : h('div', { class: 'da' }, d.ask),
+      );
+    }),
+  ];
 }
 
 function waypointPanel(host: PanelHost) {

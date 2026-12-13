@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AREA_BY_ID, DIFFICULTY_LEVELS } from '../src/game/areas';
 import { floodDistances, generateLevel, idx } from '../src/game/map';
+import { DEED_BY_ID } from '../src/game/deeds';
 import { MONSTERS } from '../src/game/monsters';
 import { hashSeed, Rng } from '../src/game/rng';
 import { ERRAND_TOWN, STRANGER_LINES, STRANGER_NAME, WYRM_AREA, WYRM_FROM, WYRM_LINES, YIELD_ANGRY, YIELD_AT } from '../src/game/wyrm';
@@ -273,7 +274,8 @@ describe('the fight', () => {
     expect(m.calm).toBe(true);
     expect(w.area.hazards.filter((h) => h.owner === 'monster')).toEqual([]);
     expect(opened(w, 'wyrm')).toBe(true);
-    expect(w.char.forge.cinders).toBe(cinders + 60);
+    // His 60, and the first time he yields, the Wyrmbreaker deed's.
+    expect(w.char.forge.cinders).toBe(cinders + 60 + DEED_BY_ID.wyrm.cinders!);
     expect(w.char.xp).toBeGreaterThan(xp);
     expect(w.wyrmTalk()).toBe('fight_pay');
     expect(w.wyrmOffers().length).toBe(3);

@@ -750,6 +750,11 @@ button {
 .plus:disabled { opacity: 0.25; cursor: default; }
 .plus.big { width: 36px; height: 36px; flex: none; }
 .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; border-bottom: 1px solid rgba(90, 70, 48, 0.2); }
+.deed { font-size: 13px; padding: 2px 0; border-bottom: 1px solid rgba(90, 70, 48, 0.2); color: var(--dim); }
+.deed .dn { display: flex; justify-content: space-between; gap: 10px; }
+.deed .dr { font-size: 12px; white-space: nowrap; }
+.deed .da { font-size: 12px; color: #6f6656; }
+.deed.got { color: #e8c860; }
 
 .sk-name { color: var(--gold-hi); font-size: 14px; }
 .sk-lvl { color: #fff; }

@@ -25,7 +25,7 @@ test('the character sheet keeps a chronicle of the hero, down to each boss and t
   await expect(panel).toContainText('8,412 (212 elites)');
   await expect(panel).toContainText('184,300');
   await expect(panel).toContainText('best 0:48');
-  // The Chronicle is the last thing on the sheet: it can be scrolled to on every screen.
+  // The Chronicle can be scrolled to on every screen.
   const last = panel.locator('.kv').last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();

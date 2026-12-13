@@ -10,9 +10,10 @@ import { Rng } from '../src/game/rng';
 import { elemDamage, type World } from '../src/game/world';
 import { floodOpen, makeWorld, run } from './helpers';
 
-/** A hero strong enough to stand in the Underforge, with it open. */
+/** A hero strong enough to stand in the Underforge, with it open. Dry Hall is already theirs, so a warden pays only what its floor pays. */
 function deepWorld(seed = 1234) {
   const w = makeWorld('reaver', seed);
+  w.char.deeds = ['dry_hall'];
   w.char.level = 45;
   w.setQuest('rekindle', 'rewarded');
   w.refreshStats();

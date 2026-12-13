@@ -1,18 +1,19 @@
 import { AREA_BY_ID, areaAct, DIFFICULTY_LEVELS, QUEST_BY_ID, QUESTS, TOWN_OF_ACT, WAYPOINT_AREAS, type AreaDef } from './areas';
 import {
-  addPotion, addToGrid, addToInventory, addXp, choosePotion, chronicleOf, CLASSES, clockTime, computeStats, equipFromInventory, equippedPowers, INV_COLS, INV_ROWS,
+  addPotion, addToGrid, addToInventory, addXp, choosePotion, chronicleOf, CLASSES, clockTime, computeStats, equipFromInventory, equippedItems, equippedPowers, INV_COLS, INV_ROWS,
   removeFromGrid, respec, skillLevel, STASH_COLS, STASH_ROWS, takePotion, unequip, xpForLevel, xpMultiplier,
   newSharedStash, type Buffs, type Character, type DailyResult, type PotionPool, type SharedStash, type Stats,
 } from './character';
 import { addPoison, applyResists, arcaneResists, hitChance, reducePhysical, roll, scaleDamage, ZERO_DAMAGE, type Damage } from './combat';
 import {
-  baseOf, buyPrice, displayName, gamble, gamblePrice, generateItem, itemColor, makeItem, nextUid, potionFor, rollDrops, rollGem,
-  sellPrice, type DropTier, type PowerId, type Item, type ItemKind, type Slot,
+  baseOf, buyPrice, displayName, forgeLevel, gamble, gamblePrice, generateItem, itemColor, makeItem, MAX_FORGE_LEVEL, nextUid, potionFor, rollDrops, rollGem,
+  sellPrice, SET_BY_ID, type DropTier, type PowerId, type Item, type ItemKind, type Slot,
 } from './items';
 import {
   afflictionLabel, dailyBetter, dailyFloorSeed, DEPTH_BOSSES, DEPTH_STRIDE, depthCinders, depthDef, depthFortune, depthId, depthOf, depthStarts, DEPTHS_TOWN,
   isDepthId,
 } from './depths';
+import { DEED_BY_ID, deedReward, type DeedId } from './deeds';
 import { forgeApply, isJunk, type ForgeAction, type ForgeResult } from './forge';
 import { hireCost, hirelingName, HIRELINGS, reviveCost, type HireKind } from './hireling';
 import { ERRAND_TOWN, STRANGER_NAME, WYRM_AREA, WYRM_FROM, YIELD_ANGRY, YIELD_AT, type StrangerTalk, type WyrmState, type WyrmTalk } from './wyrm';
@@ -398,6 +399,8 @@ export const SPREE_TIERS: { n: number; title: string; color: string }[] = [
   { n: 35, title: 'Annihilation', color: '#ff3a3a' },
   { n: 50, title: 'Hell Unleashed', color: '#ff40c0' },
 ];
+/** Kills in one spree that earn the Massacre deed: the rank of that name. */
+const MASSACRE_KILLS = SPREE_TIERS.find((t) => t.title === 'Massacre')!.n;
 /** Seconds after a kill before a spree lapses. */
 export const SPREE_WINDOW = 4;
 export const DODGE_COOLDOWN = 1.5;
@@ -735,6 +738,8 @@ export class World {
   boss: Monster | null = null;
   /** Bosses already announced in the fight that is going on. */
   private introduced = new Set<number>();
+  /** Whether the hero has drunk a potion since they last went into a boss's hall, for the Dry Hall deed. */
+  private drankInHall = false;
   /** Whose hall the hero last fell in, while the portal left for them has not been told of. */
   private hallPortal = '';
   /** The monster behind the last hit that hurt the hero, if any. */
@@ -942,6 +947,7 @@ export class World {
     const oldMax = this.stats?.maxLife;
     this.stats = computeStats(this.char, this.buffTotals());
     this.powers = equippedPowers(this.char);
+    this.checkFullSet();
     const passive = (id: string) => {
       const l = skillLevel(this.char, id);
       return l ? SKILL_BY_ID[id].params(l) : undefined;
@@ -1073,6 +1079,7 @@ export class World {
     const p = this.player;
     ar.engaged = true;
     ar.engagedAt = this.time;
+    this.drankInHall = false;
     for (const m of a.monsters) {
       if (m.dead || !inRect(ar.rect, m)) continue;
       m.calm = false;
@@ -1131,6 +1138,8 @@ export class World {
   private openArena(a: AreaState, m: Monster) {
     const ar = a.arena;
     if (!ar?.sealed || ar.bossId !== m.id) return;
+    // Only a fight the hero walked into counts: a hall that was never entered has no potions to go without.
+    if (ar.engaged && !this.drankInHall) this.earnDeed('dry_hall');
     ar.sealed = false;
     ar.engaged = false;
     ar.openedAt = this.time;
@@ -1706,6 +1715,7 @@ export class World {
     this.emit({ type: 'flash', color: '#ffd070', a: 0.4 });
     this.emit({ type: 'announce', text: 'The Brass Wyrm yields', sub: robbed ? 'He keeps what is left of his hoard' : 'He will pay from the hoard · +60 Cinders', color: '#e8b040' });
     this.sound('quest');
+    this.earnDeed('wyrm');
     if (robbed) this.spawnDrops(m.x, m.y, m.level, 'boss');
     this.emit({ type: 'open', panel: 'wyrm' });
   }
@@ -2407,6 +2417,7 @@ export class World {
     const b = baseOf(baseId);
     const pot = b.potion!;
     const p = this.player;
+    this.drankInHall = true;
     if (pot.type === 'rejuv') {
       p.life = Math.min(this.stats.maxLife, p.life + (this.stats.maxLife * pot.amount) / 100);
       p.mana = Math.min(this.stats.maxMana, p.mana + (this.stats.maxMana * pot.amount) / 100);
@@ -2602,6 +2613,7 @@ export class World {
       this.msg(`Forge mastery: ${r.rankUp.name}${r.rankUp.unlock ? ` (${r.rankUp.unlock} unlocked)` : ''}`, '#e8c860');
       this.sound('quest');
     }
+    if (r.type === 'heat' && r.outcome === 'success' && r.item && forgeLevel(r.item) >= MAX_FORGE_LEVEL) this.earnDeed('forge_10');
     return r;
   }
 
@@ -3988,6 +4000,8 @@ export class World {
           this.char.maxDifficulty = Math.max(this.char.maxDifficulty, Math.min(2, this.char.difficulty + 1));
           this.msg('You have earned a respec: see the Character or Skills panel', '#e8c860');
           this.emit({ type: 'victory' });
+          if (this.char.difficulty === 1) this.earnDeed('nightmare');
+          if (this.char.difficulty === 2) this.earnDeed('hell');
         }
       }
     }
@@ -4019,6 +4033,7 @@ export class World {
     });
     this.sound('quest');
     this.emit({ type: 'quest', id: 'depths' });
+    if (depth >= 10 && !this.dailyFloors) this.earnDeed('depth_10');
   }
 
   /** The burst a monster dies in, by how it died, plus a jolt for elites and bosses. */
@@ -6147,6 +6162,33 @@ export class World {
     this.msg(prev === null ? `${m.name} slain in ${clockTime(t)}` : `New best: ${m.name} in ${clockTime(t)}`, '#ffd870');
   }
 
+  // ---------------------------------------------------------------- deeds
+
+  /** Whether this hero has earned a deed. */
+  hasDeed(id: DeedId): boolean {
+    return !!this.char.deeds?.includes(id);
+  }
+
+  /** The hero has done what a deed asks: it is theirs, once, and it pays. */
+  earnDeed(id: DeedId) {
+    if (this.hasDeed(id)) return;
+    const d = DEED_BY_ID[id];
+    const c = this.char;
+    (c.deeds ??= []).push(id);
+    if (d.gold) c.gold += d.gold;
+    if (d.cinders) c.forge.cinders += d.cinders;
+    this.emit({ type: 'announce', text: `Deed: ${d.name}`, sub: deedReward(d), color: '#e8c860' });
+    this.sound('quest');
+  }
+
+  /** Matched: every piece of one set worn at once. Counted as the set bonuses are, so an unidentified piece does not count. */
+  private checkFullSet() {
+    if (this.hasDeed('full_set')) return;
+    const worn: Record<string, number> = {};
+    for (const it of equippedItems(this.char)) if (it.setId && it.identified) worn[it.setId] = (worn[it.setId] ?? 0) + 1;
+    for (const [id, n] of Object.entries(worn)) if (n >= (SET_BY_ID[id]?.pieces.length ?? Infinity)) return this.earnDeed('full_set');
+  }
+
   private countKill(m: Monster) {
     if (this.inTown) return;
     const s = this.streak;
@@ -6159,6 +6201,8 @@ export class World {
     const t = SPREE_TIERS[tier];
     this.emit({ type: 'announce', text: t.title, sub: `${s.n} kills`, color: t.color });
     this.sound('spree');
+    if (s.n >= MASSACRE_KILLS) this.earnDeed('massacre');
+    if (tier === SPREE_TIERS.length - 1) this.earnDeed('hell_unleashed');
     // Each new rank is a second wind.
     this.refreshStats();
     const p = this.player;
@@ -6324,6 +6368,7 @@ export class World {
     this.spawnDrops(m.x, m.y, m.level, 'unique');
     this.spawnDrops(m.x, m.y, m.level, 'unique');
     this.char.tithes = (this.char.tithes ?? 0) + 1;
+    if (this.char.tithes >= 5) this.earnDeed('tithe_5');
   }
 
   // ---------------------------------------------------------------- cursed shrines
@@ -6386,6 +6431,7 @@ export class World {
     if (this.area !== am.area) return;
     this.emit({ type: 'announce', text: 'Curse Broken', sub: 'The shrine gives up its hoard', color: '#9fd8ff' });
     this.sound('quest');
+    this.earnDeed('ambush');
     this.fx({ kind: 'shrine', x: am.x, y: am.y, dur: 1.2 });
     const mlvl = this.mlvl(am.area.def);
     this.spawnDrops(am.x, am.y, mlvl, 'unique');
@@ -6463,6 +6509,7 @@ export class World {
     c.purges = (c.purges ?? 0) + 1;
     this.emit({ type: 'announce', text: 'Area Purged', sub: `${a.def.name} lies silent`, color: '#9fe08a' });
     this.sound('quest');
+    if (c.purges >= 10) this.earnDeed('purge_10');
     const gained = addXp(c, (xpForLevel(c.level + 1) - xpForLevel(c.level)) * 0.08);
     if (gained) this.levelUp();
     this.addTimer(0.7, () => {
