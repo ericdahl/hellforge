@@ -1,5 +1,5 @@
 import { Rng } from './rng';
-import { branchInfo } from './skilltree';
+import { branchInfo, SKILL_TREES } from './skilltree';
 
 export type StatKey =
   | 'str' | 'dex' | 'vit' | 'ene' | 'allAttr'
@@ -31,7 +31,9 @@ export interface Mod {
 
 export type ItemKind =
   | 'weapon' | 'shield' | 'armor' | 'helm' | 'gloves' | 'boots' | 'belt' | 'ring' | 'amulet'
-  | 'potion' | 'gem' | 'scroll';
+  | 'potion' | 'gem' | 'scroll'
+  /** Worn in no slot: a charm works while it is carried in the pack. */
+  | 'charm';
 export type WeaponCat = 'sword' | 'axe' | 'mace' | 'dagger' | 'wand' | 'staff' | 'bow';
 export type Rarity = 'normal' | 'magic' | 'rare' | 'set' | 'unique';
 export type Slot = 'head' | 'body' | 'weapon' | 'offhand' | 'gloves' | 'belt' | 'boots' | 'amulet' | 'ring1' | 'ring2';
@@ -210,6 +212,10 @@ export const BASES: BaseItem[] = [
   A('plated_belt', 'Plated Belt', 'belt', 20, 8, 11, 2, 1, { potionCap: 20, reqStr: 60 }),
   { id: 'ring', name: 'Ring', kind: 'ring', qlvl: 1, w: 1, h: 1, magicOnly: true },
   { id: 'amulet', name: 'Amulet', kind: 'amulet', qlvl: 1, w: 1, h: 1, magicOnly: true },
+  // Charms: always magic, and the bigger the charm, the more room it takes and the more it gives.
+  { id: 'small_charm', name: 'Small Charm', kind: 'charm', qlvl: 1, w: 1, h: 1, magicOnly: true },
+  { id: 'large_charm', name: 'Large Charm', kind: 'charm', qlvl: 3, w: 1, h: 2, magicOnly: true },
+  { id: 'grand_charm', name: 'Grand Charm', kind: 'charm', qlvl: 6, w: 1, h: 3, magicOnly: true },
 
   { id: 'hp1', name: 'Minor Healing Potion', kind: 'potion', qlvl: 1, w: 1, h: 1, potion: { type: 'hp', amount: 30 }, value: 30 },
   { id: 'hp2', name: 'Light Healing Potion', kind: 'potion', qlvl: 4, w: 1, h: 1, potion: { type: 'hp', amount: 60 }, value: 60 },
@@ -385,7 +391,11 @@ export function gemMods(gemBase: string, hostKind: ItemKind): Mod[] {
 
 // ---------------------------------------------------------------- affixes
 
-type KindSel = ItemKind | 'melee' | 'caster' | 'bow' | 'jewelry' | 'defensive';
+export type CharmId = 'small_charm' | 'large_charm' | 'grand_charm';
+export const CHARM_IDS: readonly CharmId[] = ['small_charm', 'large_charm', 'grand_charm'];
+
+/** An item kind, a group of kinds, or one size of charm. */
+type KindSel = ItemKind | 'melee' | 'caster' | 'bow' | 'jewelry' | 'defensive' | CharmId;
 export interface Affix {
   id: string;
   name: string;
@@ -542,11 +552,49 @@ export const AFFIXES: Affix[] = [
   S('of_doom', 'of Doom', 45, ['weapon'], 'crit', [m('crit', 13, 20)]),
   S('of_feasting', 'of Feasting', 36, ['weapon', 'jewelry', 'gloves'], 'lifeOnKill', [m('lifeOnKill', 5, 10)]),
   S('of_the_bastion', 'of the Bastion', 36, ['shield'], 'block', [m('block', 11, 15)]),
+  ...charmAffixes(),
 ];
+
+/**
+ * Affixes that only roll on charms. Each comes in three sizes with ranges well below gear's (small, large, grand), and
+ * its group is its own, so the Forge never takes one for a tier of a gear affix.
+ */
+function charmAffixes(): Affix[] {
+  const R = (a: number, b: number): [number, number] => [a, b];
+  const family = (type: Affix['type'], id: string, name: string, lvl: number, stat: StatKey, ranges: [number, number][], w = 10): Affix[] =>
+    CHARM_IDS.map((size, i) => ({ id: `charm_${id}_${'slg'[i]}`, name, type, lvl, kinds: [size], mods: [m(stat, ...ranges[i])], group: `charm_${stat}`, w }));
+  const res = [R(3, 6), R(5, 9), R(8, 12)];
+  const attr = [R(1, 2), R(2, 3), R(3, 5)];
+  const out: Affix[] = [
+    ...family('prefix', 'ruby', 'Ruby', 1, 'fireRes', res),
+    ...family('prefix', 'sapphire', 'Sapphire', 1, 'coldRes', res),
+    ...family('prefix', 'topaz', 'Topaz', 1, 'lightRes', res),
+    ...family('prefix', 'emerald', 'Emerald', 1, 'poisonRes', res),
+    ...family('prefix', 'shimmering', 'Shimmering', 10, 'allRes', [R(2, 3), R(3, 5), R(5, 7)], 4),
+    ...family('prefix', 'sharp', 'Sharp', 1, 'maxDmg', [R(1, 2), R(2, 3), R(3, 5)]),
+    ...family('prefix', 'fine', 'Fine', 1, 'ar', [R(4, 10), R(8, 18), R(15, 30)]),
+    ...family('prefix', 'lucky', 'Lucky', 3, 'mf', [R(2, 3), R(3, 5), R(5, 8)]),
+    ...family('prefix', 'glowing', 'Glowing', 4, 'mana', [R(3, 7), R(6, 12), R(10, 17)]),
+    ...family('suffix', 'life', 'of Life', 1, 'life', [R(3, 7), R(8, 14), R(15, 25)]),
+    ...family('suffix', 'strength', 'of Strength', 1, 'str', attr),
+    ...family('suffix', 'dexterity', 'of Dexterity', 1, 'dex', attr),
+    ...family('suffix', 'energy', 'of Energy', 1, 'ene', attr),
+    ...family('suffix', 'greed', 'of Greed', 1, 'gf', [R(4, 8), R(6, 12), R(10, 20)]),
+    ...family('suffix', 'inertia', 'of Inertia', 6, 'frw', [R(2, 3), R(3, 4), R(4, 6)]),
+  ];
+  // A grand charm can raise one branch of a class's skill tree by one, and that alone (see rollCharm).
+  for (const branches of Object.values(SKILL_TREES)) {
+    for (const br of branches) {
+      const the = ['hammer', 'soldier', 'archer'].includes(br.id) ? 'the ' : '';
+      out.push({ id: `charm_tree_${br.id}`, name: `of ${the}${br.name}`, type: 'suffix', lvl: 6, kinds: ['grand_charm'], mods: [m(`tree_${br.id}`, 1, 1)], group: 'charm_tree', w: 10 });
+    }
+  }
+  return out;
+}
 
 export function affixFits(a: Affix, b: BaseItem): boolean {
   return a.kinds.some((k) => {
-    if (k === b.kind) return true;
+    if (k === b.kind || k === b.id) return true;
     if (k === 'jewelry') return b.kind === 'ring' || b.kind === 'amulet';
     if (k === 'defensive') return ['armor', 'helm', 'shield', 'gloves', 'boots', 'belt'].includes(b.kind);
     if (k === 'melee') return b.kind === 'weapon' && b.cat !== 'bow' && b.cat !== 'wand' && b.cat !== 'staff';
@@ -957,8 +1005,14 @@ export function bumpUid(min: number) {
   if (uidCounter <= min) uidCounter = min + 1;
 }
 
+/** Weapons, armor and jewelry: what goes in a slot and can be worked at the Forge. */
 export function isEquipment(b: BaseItem): boolean {
-  return !['potion', 'gem', 'scroll'].includes(b.kind);
+  return !['potion', 'gem', 'scroll', 'charm'].includes(b.kind);
+}
+
+/** Whether an item is a charm, which works from the pack rather than a slot. */
+export function isCharm(item: Item | BaseItem): boolean {
+  return ('kind' in item ? item : baseOf(item)).kind === 'charm';
 }
 
 export const EQUIP_KINDS: ItemKind[] = ['weapon', 'shield', 'armor', 'helm', 'gloves', 'boots', 'belt', 'ring', 'amulet'];
@@ -1072,6 +1126,7 @@ export interface GenOpts {
 
 export function generateItem(rng: Rng, ilvl: number, opts: GenOpts = {}): Item {
   let b = opts.base ? baseOf(opts.base) : pickBase(rng, ilvl, opts.classId, opts.kinds);
+  if (b.kind === 'charm') return rollCharm(rng, b, ilvl, opts.classId);
   let rarity = opts.rarity ?? rollRarity(rng, { mf: opts.mf ?? 0, bonus: opts.bonus ?? 1 });
   if (rarity === 'unique') {
     const kindOk = (base: string) => !opts.kinds || opts.kinds.includes(baseOf(base).kind);
@@ -1131,6 +1186,42 @@ export function generateItem(rng: Rng, ilvl: number, opts: GenOpts = {}): Item {
     item.identified = false;
   }
   finalize(item, rng);
+  return item;
+}
+
+/** How often each size of charm drops, against the others: small ones most. */
+const CHARM_WEIGHT: Record<CharmId, number> = { small_charm: 6, large_charm: 3, grand_charm: 1.5 };
+
+/** A charm of a size this level allows, small ones most often. */
+export function generateCharm(rng: Rng, ilvl: number, classId?: ClassId): Item {
+  const sizes = CHARM_IDS.filter((id) => baseOf(id).qlvl <= Math.max(1, ilvl));
+  const id = rng.weighted(sizes.map((v) => ({ w: CHARM_WEIGHT[v], v })));
+  return rollCharm(rng, baseOf(id), ilvl, classId);
+}
+
+/**
+ * A charm is always magic. A small one has one affix; a large one a prefix and a suffix; a grand one either the same
+ * or, sometimes, one branch of the skill tree alone, most often a branch of the finder's own class.
+ */
+function rollCharm(rng: Rng, b: BaseItem, ilvl: number, classId?: ClassId): Item {
+  const item = makeItem(b.id, ilvl, 'magic');
+  const fits = AFFIXES.filter((a) => a.lvl <= Math.max(ilvl, b.qlvl) && affixFits(a, b));
+  const trees = fits.filter((a) => a.group === 'charm_tree');
+  const pick = (type: Affix['type']) => {
+    const pool = fits.filter((a) => a.type === type && a.group !== 'charm_tree');
+    return pool.length ? rng.weighted(pool.map((v) => ({ w: v.w ?? 10, v }))) : null;
+  };
+  let chosen: Affix[];
+  if (trees.length && rng.chance(0.4)) {
+    const own = (a: Affix) => !!classId && branchInfo(treeOf(a.mods[0].stat as TreeStat))?.classId === classId;
+    chosen = [rng.weighted(trees.map((v) => ({ w: own(v) ? 6 : 1, v })))];
+  } else if (b.id === 'small_charm') chosen = [pick(rng.chance(0.5) ? 'prefix' : 'suffix')!];
+  else chosen = [pick('prefix')!, pick('suffix')!];
+  item.mods = chosen.flatMap((a) => a.mods.map((md) => ({ stat: md.stat, value: rng.int(md.min, md.max) })));
+  const pre = chosen.find((a) => a.type === 'prefix');
+  const suf = chosen.find((a) => a.type === 'suffix');
+  item.name = [pre?.name, b.name, suf?.name].filter(Boolean).join(' ');
+  item.reqLvl = Math.max(1, ...chosen.map((a) => Math.floor(a.lvl * 0.8)));
   return item;
 }
 
@@ -1376,6 +1467,7 @@ export function rollDrops(rng: Rng, mlvl: number, tier: DropTier, opts: { mf?: n
       { w: 4, v: 'gem' },
       { w: 4, v: 'tp' },
       { w: 2, v: 'rejuv' },
+      { w: 2, v: 'charm' },
     ] as const);
     if (what === 'gold') {
       const amt = Math.floor((rng.int(2, 10) + mlvl * rng.range(2, 5)) * (1 + (opts.gf ?? 0) / 100) * (tier === 'boss' ? 4 : 1));
@@ -1388,6 +1480,8 @@ export function rollDrops(rng: Rng, mlvl: number, tier: DropTier, opts: { mf?: n
       out.push({ kind: 'item', item: makeItem('tp_scroll') });
     } else if (what === 'gem') {
       out.push({ kind: 'item', item: makeItem(rollGem(rng, mlvl)) });
+    } else if (what === 'charm') {
+      out.push({ kind: 'item', item: generateCharm(rng, mlvl, opts.classId) });
     } else {
       const forceMagic = guaranteedMagic > 0;
       guaranteedMagic--;

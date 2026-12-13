@@ -650,8 +650,8 @@ export function addToGrid(entries: GridEntry[], cols: number, rows: number, item
   return true;
 }
 
-/** Weapons, armour, jewellery, gems, then everything else. */
-const SORT_KINDS: ItemKind[][] = [['weapon'], ['armor', 'shield', 'helm', 'gloves', 'boots', 'belt'], ['ring', 'amulet'], ['gem']];
+/** Weapons, armour, jewellery, charms, gems, then everything else. */
+const SORT_KINDS: ItemKind[][] = [['weapon'], ['armor', 'shield', 'helm', 'gloves', 'boots', 'belt'], ['ring', 'amulet'], ['charm'], ['gem']];
 const kindRank = (b: BaseItem) => {
   const i = SORT_KINDS.findIndex((ks) => ks.includes(b.kind));
   return i < 0 ? SORT_KINDS.length : i;
