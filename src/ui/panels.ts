@@ -828,10 +828,10 @@ function helpPanel(host: PanelHost) {
     ['Item labels', 'Menu: All, Magic and better, Rare and better, Off', 'Z cycles them', 'D-pad down cycles them'],
     ['Potions', 'Tap a potion slot (hold for details)', '1 health, 2 mana, 3 rejuvenation', 'LT health · hold LT and pull RT for mana · RT rejuvenation'],
     ['Town Portal', 'Portal button', 'T', 'RB'],
-    ['Panels', 'Bottom buttons', 'I inventory · C character · K skills · M/Tab map', 'D-pad up inventory, left character, right skills · Start menu · Select map · B closes'],
-    ['Skill tree', 'Tap a skill, then Learn', 'Click a skill, then Learn. Lines show what each skill requires', ''],
-    ['Items', 'Tap an item, then a button', 'Hover an item: E equip/unequip · U use · S sell · B buy · D drop · X stash/inventory · G socket. Right-click for the main action', ''],
-    ['The Forge', 'Tap an item, then a job', 'Hover an item: H heat · J strike by hand · T temper · Q quench · L ember-seal · P punch socket · M crucible · S salvage', ''],
+    ['Panels', 'Bottom buttons', 'I inventory · C character · K skills · M/Tab map', 'D-pad up inventory, left character, right skills · Start menu · Select map · in a panel, LB and RB switch between them and B closes'],
+    ['Skill tree', 'Tap a skill, then Learn', 'Click a skill, then Learn. Lines show what each skill requires', 'D-pad to a skill and A, then A on Learn'],
+    ['Items', 'Tap an item, then a button', 'Hover an item: E equip/unequip · U use · S sell · B buy · D drop · X stash/inventory · G socket. Right-click for the main action', 'D-pad to an item and A, then A on a button. X does the main action (equip, drink, buy, sell, stash)'],
+    ['The Forge', 'Tap an item, then a job', 'Hover an item: H heat · J strike by hand · T temper · Q quench · L ember-seal · P punch socket · M crucible · S salvage', 'D-pad to an item and A, then A on a job. A strikes the hammer, B steps back'],
   ];
   const c = host.world.char;
   // Only the columns this device can use: a phone has no keys, a desktop no joystick, and the controller's only

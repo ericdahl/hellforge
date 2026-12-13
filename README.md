@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.91.0 | | Controller: every panel works with the pad alone |
 | 0.90.0 | | Controller: A picks things up, the right stick aims |
 | 0.89.0 | | Play with a game controller: walk, fight, dodge and drink |
 | 0.88.0 | | A boss's heaviest blows crack and shatter the pillars of its hall |
@@ -316,7 +317,7 @@ npm run perf       # times set scenes on a phone-sized screen with the CPU slowe
 | `gallery.html` | Dev-only page (`npm run dev`, then `/gallery.html`) showing every character model in several poses; `?zoom=4&m=imp,bat` narrows it |
 | `src/ui/heroselect.ts` | The New Hero campfire scene and saved-hero portraits, drawn with the game's own figure code (`drawHumanoid`), so a new class or a change to a look shows up there with no extra art |
 | `src/ui/` | DOM HUD, panels, title screen, input, audio, saves |
-| `src/ui/gamepad.ts` | Game controllers. `GamepadInput` reads a pad once a frame from any function that returns pad-like objects (`navigator.getGamepads` in play; tests hand in plain objects, and e2e specs replace `navigator.getGamepads`). With no pad it looks only twice a second. What each button does is in `Game.padPlay` (`src/ui/game.ts`), which gives the world the same commands a mouse or a touch gives |
+| `src/ui/gamepad.ts` | Game controllers. `GamepadInput` reads a pad once a frame from any function that returns pad-like objects (`navigator.getGamepads` in play; tests hand in plain objects, and e2e specs replace `navigator.getGamepads`). With no pad it looks only twice a second. What each button does is in `Game.padPlay` and `Game.padPanel` (`src/ui/game.ts`): in play the pad gives the world the same commands a mouse or a touch gives, and in a panel `PadNav` (`src/ui/padnav.ts`) moves a focus outline between its buttons and item tiles, and A clicks |
 | `tests/` | Vitest suites (`bot.ts` is the playthrough bot used by `act.test.ts`; `balance.ts` turns its runs into `BALANCE.md`, and `balance.report.ts` is the runner behind `npm run balance`) |
 | `e2e/` | Playwright specs. `perf.spec.ts` holds the canvas-call budgets for the world, for each monster, plain and tinted, and for a boss hall's veil and sigil |
 | `perf/`, `playwright.perf.config.ts`, `PERF.md` | `npm run perf`: frame rate, slowest frames, script time and canvas calls for an empty field, crowds of 3, 6 and 12 imps (plain, flashing, chilled) and a boss hall (veil up, and the fight inside) at pixel ratios 2 and 1, with the world, the weather and the critters held still so canvas calls are the same every run. Headless Chromium paints in software, so compare runs rather than reading the frame rates as a phone's. `PERF_THROTTLE=1` runs at full speed, `PERF_OUT=path` writes somewhere else |
