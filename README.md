@@ -42,7 +42,7 @@ Panels pause the game
 | **Hunter** | Bows, arcane and poison | *Archery:* Power Shot, Critical Eye, Multishot, Quarry (marks the strongest enemy nearby), Strafe · *Arcane* (ignores resistances, warms the ember): Arcane Arrow, Phase Step, Drawn Shot, Arcane Ruin · *Venom* (poison that stacks): Toxin Coating, Venom Cloud, Corrode, Blight Bloom |
 | **Necromancer** | Summons, curses, bone and poison | *Summons:* Raise Skeleton (from corpses), Grave Golem, Skeletal Mastery · *Curses and corpses:* Mark of Frailty, Corpse Burst · *Bone and poison:* Bone Shards, Bone Ward, Bone Lance, Bone Storm, Blight Nova |
 | **Forgewright** | Two-handed hammers, constructs, Heat | *Hammers:* Sunder, Anvil Drop, Shockwave, Earthshaker · *Constructs:* Ballista and Bellows turrets, Brass Sentinel golem, Furnace (heals allies near it), Gearwork · *Heat:* Temper, Slag Burst, White Heat |
-| **Hiveborn** | Four-armed insect | *Soldier:* Rend, Carapace, Many Hands, Hold the Line, Fourfold Strike · *Archer:* Loose, Sky Hunter, Volley, Skyfall · *Faith:* Prayer of Mending, Ward of Faith, Congregation, Hymn of the Hive, Sky Above |
+| **Hiveborn** | Four-armed insect | *Soldier:* Rend, Carapace, Many Hands, Hold the Line, Fourfold Strike · *Archer* (a bow with nothing in the other upper hand shoots 50% faster): Loose, Sky Hunter, Volley, Skyfall · *Faith:* Prayer of Mending, Ward of Faith, Congregation, Hymn of the Hive, Sky Above |
 
 - Each level gives 5 stat points and a skill point. Skills have level requirements, prerequisites and synergies, and the Skills panel draws them as a tree: three branches per class, a row per level, a line per prerequisite.
 - Servants that can walk follow you between areas (turrets and furnaces stay where they are built and wind down), and monsters fight them as well as you.
@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.86.0 | | Hiveborn: a bow with an empty off hand shoots 50% faster |
 | 0.85.0 | | Four new Arcanist skills: Wildfire, Ice Lance, Chain Lightning and Static Pulse |
 | 0.84.0 | | Four new Reaver skills: Cleave, Howl, Bloodlust and Blood Rage |
 | 0.83.0 | | Six uniques gain a power for one class's skill |

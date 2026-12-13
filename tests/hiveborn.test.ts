@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToInventory, CLASSES, computeStats, createCharacter, displacedBy, equipFromInventory, fourArmed, learnSkill, OFFHAND_SHARE, slotsFor, unequip } from '../src/game/character';
+import { addToInventory, archeryBonus, CLASSES, computeStats, createCharacter, FOUR_HANDS_BOW, displacedBy, equipFromInventory, fourArmed, learnSkill, OFFHAND_SHARE, slotsFor, unequip } from '../src/game/character';
 import { AFFIXES, baseOf, makeItem, SETS, UNIQUES, type Item } from '../src/game/items';
 import { MONSTERS } from '../src/game/monsters';
 import { classSkills, SKILL_BY_ID } from '../src/game/skills';
@@ -183,6 +183,33 @@ describe('four arms and equipment', () => {
     expect(both.isBow).toBe(true);
   });
 
+  it('with a bow and an empty off hand, shoots faster; a second weapon or a shield gives that up', () => {
+    const c = hive();
+    bare(c);
+    wear(c, 'long_bow');
+    const archer = computeStats(c);
+    expect(archer.bowSpeed).toBeCloseTo(1 + FOUR_HANDS_BOW);
+    wear(c, 'long_sword', 'offhand');
+    expect(computeStats(c).bowSpeed).toBe(1);
+    bare(c);
+    wear(c, 'long_bow');
+    wear(c, 'buckler', 'offhand');
+    expect(computeStats(c).bowSpeed).toBe(1);
+    // Many Hands feeds arrows faster still, a little at a time.
+    bare(c);
+    wear(c, 'long_bow');
+    c.skills.many_hands = 10;
+    expect(computeStats(c).bowSpeed).toBeCloseTo(1 + archeryBonus(10));
+    c.skills.many_hands = 20;
+    expect(computeStats(c).bowSpeed).toBeCloseTo(1 + FOUR_HANDS_BOW + 0.15);
+    // Nobody else has four hands.
+    const h = createCharacter('H', 'hunter');
+    const bow = makeItem('long_bow');
+    addToInventory(h, bow);
+    equipFromInventory(h, bow.uid);
+    expect(computeStats(h).bowSpeed).toBe(1);
+  });
+
   it('has claws that grow with level, Strength and Carapace, and nobody else has any', () => {
     const c = hive(10);
     const a = computeStats(c);
@@ -259,6 +286,33 @@ describe('claws in a fight', () => {
     })();
     expect(shot).toBe(0);
     expect(dealt).toBeGreaterThan(0);
+  });
+
+  it('four hands on one bow loose more arrows, and claw no faster up close', () => {
+    const shots = (offhand?: string) => {
+      const { w, m } = arena('ghoul', 7);
+      w.char.equipment = { weapon: makeItem('short_bow'), ...(offhand ? { offhand: makeItem(offhand) } : {}) };
+      w.refreshStats();
+      let n = 0;
+      const spawn = w.spawnProjectile.bind(w);
+      w.spawnProjectile = (o) => (o.owner === 'player' && n++, spawn(o));
+      run(w, 6, () => {
+        if (!w.player.action && !w.player.intent) w.cmdSkill('attack', m.x, m.y, m.id);
+      });
+      return n;
+    };
+    const free = shots();
+    const held = shots('short_sword');
+    expect(free / held).toBeGreaterThan(1.2);
+    expect(free / held).toBeLessThan(1 + FOUR_HANDS_BOW + 0.1);
+    const swing = (offhand?: string) => {
+      const { w, m } = arena('ghoul', 1);
+      w.char.equipment = { weapon: makeItem('short_bow'), ...(offhand ? { offhand: makeItem(offhand) } : {}) };
+      w.refreshStats();
+      w.cmdSkill('attack', m.x, m.y, m.id);
+      return w.player.action?.dur ?? 0;
+    };
+    expect(swing()).toBeCloseTo(swing('buckler'));
   });
 
   it('Rend works with a bow in hand, by walking up and using the claws', () => {
@@ -344,11 +398,16 @@ describe('the archer branch', () => {
     });
     expect(most).toBeGreaterThanOrEqual(SKILL_BY_ID.volley.params(4).count!);
     const others = [1, -1].map((dy) => w.spawnMonster(w.area, 'ghoul', w.player.x + 5, w.player.y + dy * 2, 'normal', { level: 20 }));
-    for (const o of others) (o.speed = 0), (o.life = o.maxLife = 1e7);
+    for (const o of others) (o.speed = 0), (o.life = o.maxLife = 1e7), (o.def_ = 0);
     w.area.projectiles.length = 0;
-    w.player.action = null;
-    w.cmdSkill('skyfall', m.x, m.y, m.id);
-    run(w, 3);
+    // An arrow can still miss one time in twenty: a few volleys make sure every target is reached.
+    for (let i = 0; i < 4 && others.some((o) => o.life >= 1e7); i++) {
+      w.player.action = null;
+      // Four hands on one bow shoot faster, and spend mana as fast.
+      w.player.mana = w.stats.maxMana;
+      w.cmdSkill('skyfall', m.x, m.y, m.id);
+      run(w, 1.5);
+    }
     for (const o of others) expect(o.life).toBeLessThan(1e7);
   });
 });

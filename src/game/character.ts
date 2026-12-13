@@ -4,7 +4,7 @@ import {
   isTreeStat, treeOf,
 } from './items';
 import type { HirelingState } from './hireling';
-import { classSkills, SKILL_BY_ID, type SkillDef } from './skills';
+import { classSkills, FOUR_HANDS_BOW, SKILL_BY_ID, type SkillDef } from './skills';
 import { branchOfSkill } from './skilltree';
 
 export interface ClassDef {
@@ -62,13 +62,15 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   hiveborn: {
     id: 'hiveborn', name: 'Hiveborn', str: 24, dex: 24, vit: 22, ene: 15, life: 50, lifePerLvl: 2, lifePerVit: 3,
     mana: 15, manaPerLvl: 1.5, manaPerEne: 1.5, arBonus: 10, castTime: 0.55, color: '#8a5a2a',
-    desc: 'A four-armed insect from a hive buried under the Glass Sea, the first of its kind to walk out alone. Holds a weapon in each upper hand, or a bow, or anything with a shield, and its lower arms are claws. Fights as a Soldier, shoots as an Archer, or prays.',
+    desc: 'A four-armed insect from a hive buried under the Glass Sea, the first of its kind to walk out alone. Holds a weapon in each upper hand, or a bow, or anything with a shield, and its lower arms are claws. Fights as a Soldier, shoots as an Archer, or prays. With a bow and nothing in the other upper hand it shoots far faster: one pair of arms draws while the other feeds arrows.',
     start: ['short_sword', 'club'], starter: 'rend',
   },
 };
 
 /** Share of an off-hand weapon's damage a Hiveborn adds to each blow, before Many Hands. */
 export const OFFHAND_SHARE = 50;
+// FOUR_HANDS_BOW lives with the skills, whose Many Hands line shows it.
+export { FOUR_HANDS_BOW } from './skills';
 
 export const SAVE_VERSION = 5;
 export const INV_COLS = 10;
@@ -423,6 +425,8 @@ export interface Stats {
   clawMin: number;
   clawMax: number;
   attackSpeed: number;
+  /** Bow shots are this many times quicker than `attackSpeed` (a Hiveborn with a bow and an empty off hand); 1 otherwise. */
+  bowSpeed: number;
   castTime: number;
   moveSpeed: number;
   range: number;
@@ -568,6 +572,7 @@ export function computeStats(c: Character, buffs: Buffs = {}): Stats {
     poisonDmg: g('poisonDmg'),
     clawMin, clawMax,
     attackSpeed: (wb?.speed ?? 1.5) * (1 + ias / 100),
+    bowSpeed: hive && isBow && !off ? 1 + archeryBonus(p('many_hands')?.pct3 ?? 0) : 1,
     castTime: cls.castTime / (1 + fcr / 100),
     moveSpeed: 4.6 * (1 + frw / 100),
     range: wb?.range ?? 1,
@@ -787,6 +792,11 @@ export function migrateCharacter(c: Character & { belt?: string[][] }): boolean 
 
 /** Whether this hero can hold a weapon in the off hand, and a two-hander beside whatever is there. */
 export const fourArmed = (c?: Pick<Character, 'classId'>) => c?.classId === 'hiveborn';
+
+/** How much faster a Hiveborn with a bow and an empty off hand fires, with Many Hands' share in percent. */
+export function archeryBonus(manyHandsPct: number): number {
+  return FOUR_HANDS_BOW + manyHandsPct / 100;
+}
 
 /** What else comes off when `item` goes into `slot`: a shield for a two-hander and the reverse, except for the four-armed. */
 export function displacedBy(c: Character, item: Item, slot: Slot): Slot[] {

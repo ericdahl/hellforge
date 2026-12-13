@@ -494,6 +494,7 @@ function characterPanel(host: PanelHost) {
         s.clawMax ? kv('Claws', `${s.clawMin}-${s.clawMax}`) : null,
         kv('Attack Rating', String(s.ar)),
         kv('Attacks / sec', s.attackSpeed.toFixed(2)),
+        s.bowSpeed > 1 ? kv('Shots / sec', (s.attackSpeed * s.bowSpeed).toFixed(2)) : null,
         kv('Defense', String(s.def)),
         kv('Chance to Block', `${s.block}%`),
         kv('Life', `${Math.ceil(w.player.life)} / ${s.maxLife}`, 'red'),
