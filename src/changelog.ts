@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.92.0',
+    date: '2026-12-13',
+    notes: [
+      'Charms drop: Small Charms, Large Charms and Grand Charms. They are always magic, with smaller properties than gear, and a Grand Charm can give +1 to one branch of the skill tree.',
+      'In this version charms don\'t do anything yet; the next one makes them work while they are in your pack.',
+    ],
+  },
+  {
     version: '0.91.0',
     date: '2026-12-13',
     notes: [

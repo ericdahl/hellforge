@@ -203,6 +203,11 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
         for (const e of c.inventory.slice()) {
           e.item.identified = true;
           const b = baseOf(e.item);
+          // Charms do nothing yet: sell them rather than carry them.
+          if (b.kind === 'charm') {
+            w.sell(e.item.uid);
+            continue;
+          }
           if (!slotsFor(e.item).length) continue;
           if (requirementError(c, e.item)) {
             // Keep what is better than what is worn and a few levels' points away; sell the rest, or it fills the pack.

@@ -335,6 +335,44 @@ function paint(ctx: CanvasRenderingContext2D, b: BaseItem, w: number, h: number)
       ctx.fill();
       break;
     }
+    case 'charm': {
+      // A cord at the top, then a token as long as the charm: a stone for a small one, a bone tablet for a large one,
+      // a carved totem for a grand one. Each carries a rune for every cell it fills.
+      const body = b.id === 'small_charm' ? '#3f8a86' : b.id === 'large_charm' ? '#d8ccaa' : '#7a3426';
+      const rune = b.id === 'small_charm' ? '#bff4e8' : b.id === 'large_charm' ? '#6a4a2a' : '#ffb84a';
+      ctx.strokeStyle = '#8a6a44';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.32, 2);
+      ctx.lineTo(W / 2, H * 0.03 + 5);
+      ctx.lineTo(W * 0.68, 2);
+      ctx.stroke();
+      ctx.fillStyle = body;
+      if (h === 1) {
+        ctx.beginPath();
+        ctx.arc(W / 2, H * 0.58, W * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        roundRectPath(ctx, W * 0.2, 7, W * 0.6, H - 10, h === 2 ? W * 0.3 : 4);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.strokeStyle = rune;
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < h; i++) {
+        const cy = h === 1 ? H * 0.58 : 7 + ((H - 10) * (i + 0.5)) / h;
+        const r = W * 0.13;
+        ctx.beginPath();
+        ctx.moveTo(W / 2, cy - r);
+        ctx.lineTo(W / 2, cy + r);
+        ctx.moveTo(W / 2 - r * 0.8, cy - r * 0.3 * (i % 2 ? -1 : 1));
+        ctx.lineTo(W / 2 + r * 0.8, cy + r * 0.3 * (i % 2 ? -1 : 1));
+        ctx.stroke();
+      }
+      break;
+    }
     case 'scroll': {
       ctx.fillStyle = '#d8c89a';
       ctx.fillRect(W * 0.2, H * 0.22, W * 0.6, H * 0.56);
