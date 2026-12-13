@@ -28,6 +28,9 @@ export interface Settings {
   /** Short vibrations on phones that can. Missing in settings saved before it existed, which means on. */
   vibration: boolean;
   automap: 'off' | 'mini' | 'full';
+  /** Sound effects and music volume, 0 to 1. Missing in settings saved before they existed, which means 1. */
+  soundVol: number;
+  musicVol: number;
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -112,7 +115,7 @@ export const sharedIsEmpty = (s?: SharedStash) => !s || (!s.items.length && !s.g
 export const DEFAULT_LABELS: LabelLevel = 'magic';
 
 export function loadSettings(): Settings {
-  const s: Settings = { sound: true, music: true, weather: true, screenFx: true, labels: DEFAULT_LABELS, numbers: true, vibration: true, automap: 'mini', ...read<Partial<Settings>>(SETTINGS, {}) };
+  const s: Settings = { sound: true, music: true, weather: true, screenFx: true, labels: DEFAULT_LABELS, numbers: true, vibration: true, automap: 'mini', soundVol: 1, musicVol: 1, ...read<Partial<Settings>>(SETTINGS, {}) };
   // Labels were an on/off switch before they had levels.
   const l: unknown = s.labels;
   s.labels = l === false ? 'off' : l === true ? 'all' : LABEL_LEVELS.includes(l as LabelLevel) ? (l as LabelLevel) : DEFAULT_LABELS;

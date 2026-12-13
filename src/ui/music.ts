@@ -157,6 +157,8 @@ export class Music {
   /** Life fraction; the heartbeat starts below 35%. */
   life = 1;
   private on = true;
+  /** The Music slider, 0 to 1, over the bus's full gain of 0.26. */
+  private volume = 1;
 
   constructor(ctx: AudioContext, noise: AudioBuffer, sfxOut: AudioNode) {
     this.ctx = ctx;
@@ -190,7 +192,13 @@ export class Music {
 
   setEnabled(on: boolean) {
     this.on = on;
-    this.bus.gain.setTargetAtTime(on ? 0.26 : 0, this.ctx.currentTime, 0.3);
+    this.bus.gain.setTargetAtTime(on ? 0.26 * this.volume : 0, this.ctx.currentTime, 0.3);
+  }
+
+  setVolume(v: number) {
+    this.volume = v;
+    // Quick, so the change is heard while the slider is dragged.
+    this.bus.gain.setTargetAtTime(this.on ? 0.26 * v : 0, this.ctx.currentTime, 0.05);
   }
 
   setTheme(theme: string) {

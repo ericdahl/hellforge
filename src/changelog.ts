@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.70.0',
+    date: '2026-12-13',
+    notes: [
+      'The Game Menu has a volume slider under the Sound switch and another under the Music switch, so you can have quiet music under full sound, or the reverse. The change is heard while you drag, and it is remembered. Switching either off still silences it without losing where the slider was.',
+    ],
+  },
+  {
     version: '0.69.0',
     date: '2026-12-13',
     notes: [

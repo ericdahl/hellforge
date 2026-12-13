@@ -101,6 +101,8 @@ export class Game implements PanelHost {
     this.renderer.automap = this.settings.automap === 'full' ? 'mini' : this.settings.automap;
     this.audio.setEnabled(this.settings.sound);
     this.audio.setMusic(this.settings.music);
+    this.audio.setVolume(this.settings.soundVol);
+    this.audio.setMusicVolume(this.settings.musicVol);
     this.haptics.enabled = this.settings.vibration;
     this.feelHits();
     this.lifeFrac = this.world.player.life / Math.max(1, this.world.stats.maxLife);
@@ -918,6 +920,14 @@ export class Game implements PanelHost {
     if (k === 'weather') this.renderer.showWeather = this.settings.weather;
     if (k === 'screenFx') this.renderer.screenFx = this.settings.screenFx;
     if (k === 'vibration') this.haptics.enabled = this.settings.vibration;
+    saveSettings(this.settings);
+  }
+
+  /** A volume slider moved: heard at once and remembered. */
+  setVolume(k: 'soundVol' | 'musicVol', v: number) {
+    this.settings[k] = Math.max(0, Math.min(1, v));
+    if (k === 'soundVol') this.audio.setVolume(this.settings.soundVol);
+    else this.audio.setMusicVolume(this.settings.musicVol);
     saveSettings(this.settings);
   }
 
