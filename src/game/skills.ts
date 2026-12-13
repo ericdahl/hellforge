@@ -184,6 +184,33 @@ export const SKILLS: SkillDef[] = [
     lines: (p) => [`Fire Damage: ${p.min}-${p.max}`, `Radius: ${p.radius} yards`, 'Leaves burning ground'],
     synergies: [{ skill: 'fire_bolt', pct: 10 }, { skill: 'fireball', pct: 10 }], color: '#ff5522', glyph: '☀',
   },
+  {
+    id: 'wildfire', name: 'Wildfire', classId: 'arcanist', reqLevel: 12, prereq: ['fire_bolt'], kind: 'passive', element: 'fire',
+    mana: () => 0, params: (l) => ({ pct: 15 + 3 * l, radius: 2 }),
+    desc: 'Passive: a monster that dies while burning bursts into flame, and the burst can set off others.',
+    lines: (p) => [`Burst: ${p.pct}% of the dead monster's life as Fire Damage`, `Radius: ${p.radius} yards`], color: '#ff9a3a', glyph: '✺',
+  },
+  {
+    id: 'ice_lance', name: 'Ice Lance', classId: 'arcanist', reqLevel: 18, prereq: ['frost_nova'], kind: 'projectile', element: 'cold',
+    mana: (l) => 6 + 0.5 * l, params: (l) => ({ min: 14 + 8 * (l - 1), max: 22 + 10 * (l - 1), chill: 2 + 0.2 * l }),
+    desc: 'A spear of ice that passes through every enemy in its path and chills each.',
+    lines: (p) => [`Cold Damage: ${p.min}-${p.max}`, `Chill: ${p.chill!.toFixed(1)}s`, 'Pierces'],
+    synergies: [{ skill: 'ice_bolt', pct: 8 }], color: '#9ee0ff', glyph: '➶',
+  },
+  {
+    id: 'chain_lightning', name: 'Chain Lightning', classId: 'arcanist', reqLevel: 18, prereq: ['charged_bolt'], kind: 'projectile', element: 'light',
+    mana: (l) => 7 + 0.6 * l, params: (l) => ({ min: 8 + 6 * (l - 1), max: 30 + 12 * (l - 1), chains: Math.min(6, 2 + Math.floor(l / 3)) }),
+    desc: 'A bolt that leaps from the enemy it strikes to others nearby.',
+    lines: (p) => [`Lightning Damage: ${p.min}-${p.max}`, `Leaps: ${p.chains}`],
+    synergies: [{ skill: 'charged_bolt', pct: 10 }], color: '#cfe3ff', glyph: 'ϟ',
+  },
+  {
+    id: 'static_pulse', name: 'Static Pulse', classId: 'arcanist', reqLevel: 24, prereq: ['teleport'], kind: 'nova', element: 'light',
+    mana: (l) => 12 + l, params: (l) => ({ min: 10 + 6 * l, max: 30 + 10 * l, radius: 4, stun: Math.round((0.6 + 0.05 * l) * 100) / 100 }),
+    desc: 'A ring of lightning bursts from you, burning and stunning everything close.',
+    lines: (p) => [`Lightning Damage: ${p.min}-${p.max}`, `Stun: ${p.stun!.toFixed(2)}s`, `Radius: ${p.radius} yards`],
+    synergies: [{ skill: 'chain_lightning', pct: 8 }], color: '#b8d8ff', glyph: '◎',
+  },
   // ------------------------------------------------------------ Hunter
   // Archery
   {
