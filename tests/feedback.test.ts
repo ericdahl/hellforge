@@ -147,3 +147,60 @@ describe('footsteps', () => {
     expect(steps(w)).toBe(0);
   });
 });
+
+describe('the recap of the last hits', () => {
+  function world() {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    const m = nextToMonster(w);
+    w.player.life = 1e6;
+    w.stats.maxLife = 1e6;
+    return { w, m };
+  }
+
+  it('keeps the hits taken, newest last, with who dealt them, how much and of what', () => {
+    const { w, m } = world();
+    const [a, b] = [m, ...w.area.monsters.filter((x) => x !== m && !x.dead)];
+    const c = w.area.monsters.find((x) => x !== a && x !== b && !x.dead)!;
+    c.mods = ['fireEnch'];
+    w.damagePlayer(elemDamage('phys', 10), { level: 1, source: a });
+    w.damagePlayer({ phys: 3, fire: 20, cold: 0, light: 0, poison: 0 }, { level: 1, source: b });
+    w.damagePlayer(elemDamage('cold', 30), { level: 1, source: c });
+    const hits = w.recentHits;
+    expect(hits.map((x) => x.name)).toEqual([a.name, b.name, c.name]);
+    expect(hits.map((x) => x.kind)).toEqual(['phys', 'fire', 'cold']);
+    expect(hits[0].amount).toBeGreaterThan(0);
+    expect(hits[1].amount).toBeGreaterThan(hits[0].amount);
+    expect(hits[2].mods).toEqual(['fireEnch']);
+  });
+
+  it('never holds more than five, names what is no monster, and is empty after respawn', () => {
+    const { w } = world();
+    for (let i = 0; i < 7; i++) w.damagePlayer(elemDamage('phys', 10 + i), { level: 1, label: `Trap ${i}` });
+    expect(w.recentHits.map((x) => x.name)).toEqual(['Trap 2', 'Trap 3', 'Trap 4', 'Trap 5', 'Trap 6']);
+    w.damagePlayer(elemDamage('fire', 10), { level: 1 });
+    expect(w.recentHits.at(-1)!.name).toBe('Burning');
+    w.player.life = 1;
+    w.damagePlayer(elemDamage('phys', 1e9), { level: 1, label: 'A trap' });
+    expect(w.player.dead).toBe(true);
+    expect(w.recentHits.at(-1)!.name).toBe('A trap');
+    w.respawn();
+    expect(w.recentHits).toEqual([]);
+  });
+
+  it('a hit that is soaked entirely is not kept', () => {
+    const { w } = world();
+    w.player.invuln = 1;
+    w.damagePlayer(elemDamage('phys', 10), { level: 1, label: 'x' });
+    expect(w.recentHits).toEqual([]);
+  });
+
+  it('poison that kills is the last line', () => {
+    const { w } = world();
+    w.player.life = 5;
+    w.player.poison = { dps: 50, t: 3 };
+    for (let i = 0; i < 30 && !w.player.dead; i++) w.step(1 / 30);
+    expect(w.player.dead).toBe(true);
+    expect(w.recentHits.at(-1)).toMatchObject({ name: 'Poison', kind: 'poison' });
+  });
+});

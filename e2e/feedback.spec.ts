@@ -83,3 +83,44 @@ test('the hero falls before the death screen comes up', async ({ page }, info) =
   await page.screenshot({ path: `test-results/${info.project.name}-hero-dead.png` });
   expect(errors).toEqual([]);
 });
+
+test('the death screen recaps the last five hits, the killing blow first', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/?autostart&seed=7&class=reaver');
+  await page.waitForFunction(() => !!(window as any).game);
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    w.enterArea('cinder_fields', 'start');
+    const ms = w.area.monsters.filter((m: any) => !m.dead).slice(0, 3);
+    ms[2].mods = ['fireEnch', 'fast'];
+    ms[2].name = 'Gorefang the Cruel';
+    ms[2].rarity = 'unique';
+    const hit = (d: any, o: any) => {
+      w.player.invuln = 0;
+      w.player.life = 1e6;
+      w.damagePlayer(d, o);
+    };
+    hit({ phys: 9, fire: 0, cold: 0, light: 0, poison: 0 }, { level: 1, source: ms[0] });
+    hit({ phys: 0, fire: 14, cold: 0, light: 0, poison: 0 }, { level: 1, label: 'Burning ground' });
+    hit({ phys: 0, fire: 0, cold: 22, light: 0, poison: 0 }, { level: 1, source: ms[1] });
+    hit({ phys: 40, fire: 0, cold: 0, light: 0, poison: 0 }, { level: 1, label: 'A barrel blast' });
+    hit({ phys: 12, fire: 0, cold: 0, light: 0, poison: 0 }, { level: 1, source: ms[0] });
+    w.player.invuln = 0;
+    w.player.life = 1;
+    w.damagePlayer({ phys: 0, fire: 212, cold: 0, light: 0, poison: 0 }, { level: 1, source: ms[2] });
+  });
+  await expect(page.getByRole('button', { name: 'Respawn in Town' })).toBeVisible({ timeout: 5000 });
+  const lines = page.locator('.ov-recap li');
+  await expect(lines).toHaveCount(5);
+  await expect(lines.first()).toHaveClass(/kill/);
+  await expect(lines.first()).toContainText('Gorefang the Cruel');
+  await expect(lines.first()).toContainText('Fire Enchanted');
+  await expect(lines.first()).toContainText('fire');
+  await expect(lines.nth(1)).toContainText('physical');
+  await expect(page.getByRole('button', { name: 'Respawn in Town' })).toBeInViewport();
+  await page.screenshot({ path: `test-results/${info.project.name}-death-recap.png` });
+  await page.getByRole('button', { name: 'Respawn in Town' }).click();
+  expect(await page.evaluate(() => (window as any).game.world.recentHits.length)).toBe(0);
+  expect(errors).toEqual([]);
+});

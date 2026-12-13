@@ -4,7 +4,7 @@ import { LABEL_LEVEL_NAMES, nextLabelLevel, type Item } from '../game/items';
 import { MOD_LABEL } from '../game/monsters';
 import { SKILL_BY_ID } from '../game/skills';
 import { STORIES, type StoryBeat } from '../game/story';
-import { DODGE_COOLDOWN, HEAT_MAX, HEAT_SLAG, HEAT_VENT, lighten, SPREE_TIERS, SPREE_WINDOW, World, type Interactable, type Monster } from '../game/world';
+import { DODGE_COOLDOWN, HEAT_MAX, HEAT_SLAG, HEAT_VENT, lighten, SPREE_TIERS, SPREE_WINDOW, World, type DamageKind, type Interactable, type Monster, type RecentHit } from '../game/world';
 import { baseIconUrl, skillIconUrl } from '../render/icons';
 import { Renderer } from '../render/renderer';
 import { Audio } from './audio';
@@ -25,6 +25,19 @@ const LOG_LINES = 40;
 const DEATH_SCREEN_DELAY = 0.9;
 /** The colour of messages worth keeping up longer: quests, levels, points to spend. */
 const GOLD_LINE = '#e8c860';
+
+const KIND_NAME: Record<DamageKind, string> = { phys: 'physical', fire: 'fire', cold: 'cold', light: 'lightning', poison: 'poison' };
+const KIND_COLOR: Record<DamageKind, string> = { phys: '#d8ccb0', fire: '#ff8a4a', cold: '#8ad0ff', light: '#f0e070', poison: '#8ad86a' };
+
+/** The last hits the hero took, newest first, with the killing blow on top and marked. */
+function recap(hits: readonly RecentHit[]) {
+  if (!hits.length) return null;
+  return h('ol', { class: 'ov-recap', 'aria-label': 'Last hits taken' },
+    hits.slice().reverse().map((x, i) =>
+      h('li', { class: i === 0 ? 'kill' : '' },
+        h('span', { class: 'rc-who' }, x.name, x.mods.length ? h('small', {}, x.mods.map((m) => MOD_LABEL[m]).join(', ')) : null),
+        h('span', { class: 'rc-amt', style: { color: KIND_COLOR[x.kind] } }, `${Math.max(1, Math.round(x.amount)).toLocaleString()} ${KIND_NAME[x.kind]}`))));
+}
 
 export class Game implements PanelHost {
   world: World;
@@ -973,6 +986,7 @@ export class Game implements PanelHost {
         h('div', { class: 'ov-title' }, 'You have died'),
         cause ? h('div', { class: 'ov-cause' }, cause) : null,
         h('div', { class: 'ov-sub' }, sub),
+        recap(this.world.recentHits),
         hall
           ? h('button', {
             class: 'btn primary', onclick: () => {

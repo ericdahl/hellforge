@@ -26,6 +26,20 @@ import { hashSeed, Rng } from './rng';
 import { SKILL_BY_ID, synergyBonus, type Element, type SkillDef, type SkillParams } from './skills';
 import type { StoryId } from './story';
 
+/** The kinds of damage a hit can carry, as the death screen's recap names them. */
+export type DamageKind = keyof Damage;
+const DAMAGE_KINDS: DamageKind[] = ['phys', 'fire', 'cold', 'light', 'poison'];
+/** How many hits the death screen's recap keeps. */
+export const RECENT_HITS = 5;
+/** A hit the hero took: who dealt it (a monster's name, or a label like 'Burning ground'), its modifiers, and how much of what. */
+export interface RecentHit {
+  name: string;
+  mods: UniqueMod[];
+  amount: number;
+  kind: DamageKind;
+  at: number;
+}
+
 export type SoundId =
   | 'swing' | 'hit' | 'miss' | 'death' | 'hurt' | 'gold' | 'item' | 'unique' | 'potion' | 'levelup' | 'fire' | 'cold'
   | 'light' | 'bow' | 'portal' | 'nova' | 'block' | 'shrine' | 'chest' | 'boom' | 'nomana' | 'roar' | 'quest' | 'step' | 'thud' | 'rare'
@@ -644,6 +658,10 @@ export class World {
   private hurtHow: string | undefined;
   /** What the hero died of, for the death screen ('Slain by a Bone Archer', 'Frozen to death'); empty if it is not known. */
   killedBy = '';
+  /** The last five hits the hero took, oldest first, for the recap on the death screen. Not saved; cleared on respawn. */
+  recentHits: RecentHit[] = [];
+  /** Poison taken from the dose ticking down since the last recorded hit, for a recap line if it kills. */
+  private poisonTaken = 0;
   /** Cursed shrines whose ambush is still being fought, by the shrine's object id. */
   private ambushes = new Map<number, { area: AreaState; x: number; y: number; wave: number }>();
   private stormShrineT = 0;
@@ -2529,7 +2547,11 @@ export class World {
     if (p.poison.t > 0) {
       p.poison.t -= dt;
       p.life -= p.poison.dps * dt;
-      if (p.life <= 0) return this.die();
+      this.poisonTaken += p.poison.dps * dt;
+      if (p.life <= 0) {
+        this.recordHit('Poison', [], this.poisonTaken, 'poison');
+        return this.die();
+      }
     }
     if (p.chill > 0) p.chill -= dt;
     let buffChanged = false;
@@ -3708,8 +3730,15 @@ export class World {
     this.msg(`You have reached level ${this.char.level}! +5 stat points (☗) and +1 skill point (✦) to spend.`, '#e8c860');
   }
 
-  /** Returns whether the blow landed (it was not dodged, missed, evaded or blocked). */
-  damagePlayer(d: Damage, o: { ar?: number; level: number; melee?: boolean; source?: Monster; missile?: boolean; cause?: string }): boolean {
+  /** Keeps a hit for the death screen's recap: the last five, oldest first. */
+  private recordHit(name: string, mods: UniqueMod[], amount: number, kind: DamageKind) {
+    this.recentHits.push({ name, mods, amount, kind, at: this.time });
+    if (this.recentHits.length > RECENT_HITS) this.recentHits.shift();
+    this.poisonTaken = 0;
+  }
+
+  /** Returns whether the blow landed (it was not dodged, missed, evaded or blocked). `label` names a source that is no monster in the recap. */
+  damagePlayer(d: Damage, o: { ar?: number; level: number; melee?: boolean; source?: Monster; missile?: boolean; cause?: string; label?: string }): boolean {
     const p = this.player;
     if (p.dead || p.invuln > 0) return false;
     const st = this.stats;
@@ -3752,6 +3781,11 @@ export class World {
     this.hurtBy = o.source;
     this.hurtHow = o.cause;
     if (total >= 1) this.floatText(p.x, p.y, String(Math.round(total)), '#ff5050');
+    if (total > 0) {
+      const kind = DAMAGE_KINDS.reduce((a, k) => (d[k] > d[a] ? k : a), 'phys' as DamageKind);
+      const name = o.source?.name ?? o.label ?? (kind === 'fire' ? 'Burning' : kind === 'cold' ? 'Frost' : kind === 'poison' ? 'Poison' : kind === 'light' ? 'Lightning' : 'A trap');
+      this.recordHit(name, o.source?.mods ?? [], total, kind);
+    }
     if (total > st.maxLife * 0.08) this.sound('hurt');
     if (total > st.maxLife * 0.2) {
       this.emit({ type: 'hitstop', t: 0.05 });
@@ -3824,6 +3858,8 @@ export class World {
     this.killedBy = '';
     this.hurtBy = undefined;
     this.hurtHow = undefined;
+    this.recentHits = [];
+    this.poisonTaken = 0;
     if (c.difficulty > 0) {
       const floor = xpForLevel(c.level);
       const span = xpForLevel(c.level + 1) - floor;
@@ -3911,7 +3947,7 @@ export class World {
       this.fx({ kind: 'explosion', x: o.x, y: o.y, dur: 0.5, r: 2.2 });
       this.sound('boom');
       this.emit({ type: 'shake', amount: 5 });
-      if (Math.hypot(p.x - o.x, p.y - o.y) < 2.4) this.damagePlayer(elemDamage('fire', 3 + mlvl * 2), { level: mlvl, cause: 'Caught in a barrel blast' });
+      if (Math.hypot(p.x - o.x, p.y - o.y) < 2.4) this.damagePlayer(elemDamage('fire', 3 + mlvl * 2), { level: mlvl, cause: 'Caught in a barrel blast', label: 'A barrel blast' });
       for (const m of this.monstersNear(o.x, o.y, 2.4)) this.damageMonster(m, elemDamage('fire', 6 + mlvl * 3));
       return;
     }
@@ -4835,7 +4871,10 @@ export class World {
       if (before < 1) this.msg('You are freezing. Get to a fire!', '#ff8a6a', 'freeze');
       p.life -= this.stats.maxLife * 0.04 * dt;
       p.hurt = Math.max(p.hurt, 0.08);
-      if (p.life <= 0) this.die('Frozen to death');
+      if (p.life <= 0) {
+        this.recordHit('Frostbite', [], this.stats.maxLife * 0.04, 'cold');
+        this.die('Frozen to death');
+      }
     }
   }
 
@@ -5549,7 +5588,7 @@ export class World {
           this.sound('boom');
         }
         if (h.owner === 'player') for (const m of this.monstersNear(h.x, h.y, h.radius)) this.damageMonster(m, h.dmg, {});
-        else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius) this.damagePlayer(h.dmg, { level: h.srcLevel, source: h.src });
+        else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius) this.damagePlayer(h.dmg, { level: h.srcLevel, source: h.src, label: 'An explosion' });
       }
       if (h.fired && h.t < h.delay + h.dur && h.poisonDps) {
         if (Math.floor((h.t - dt) * 4) !== Math.floor(h.t * 4)) {
@@ -5566,7 +5605,7 @@ export class World {
           this.fx({ kind: h.cold ? 'frost' : 'burn', x: h.x + this.rng.range(-h.radius, h.radius) * 0.6, y: h.y + this.rng.range(-h.radius, h.radius) * 0.6, dur: 0.6 });
           const burn = elemDamage(h.cold ? 'cold' : 'fire', h.burnDps / 4);
           if (h.owner === 'player') for (const m of this.monstersNear(h.x, h.y, h.radius * 0.8)) this.damageMonster(m, burn, {});
-          else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius * 0.8 && this.damagePlayer(burn, { level: h.srcLevel, source: h.src }) && h.cold && this.cold) this.ember = Math.max(0, this.ember - 0.04);
+          else if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius * 0.8 && this.damagePlayer(burn, { level: h.srcLevel, source: h.src, label: h.cold ? 'Freezing ground' : 'Burning ground' }) && h.cold && this.cold) this.ember = Math.max(0, this.ember - 0.04);
         }
       }
     }
