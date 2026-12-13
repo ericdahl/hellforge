@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.71.0 | | The death screen recaps the last five hits taken, the killing blow first (`World.recentHits`) |
 | 0.70.0 | | Volume sliders for sound and music in the Game Menu (`Settings.soundVol`, `musicVol`, 0 to 1, default 1) |
 | 0.69.0 | | Arriving in an area fades in from black instead of cutting (`Renderer.fadeIn`, 0.35 s) |
 | 0.68.0 | | Footsteps you can hear, with a sound for each kind of ground |

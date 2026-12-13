@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.71.0',
+    date: '2026-12-13',
+    notes: [
+      'The death screen now lists the last five hits you took, newest first, with the killing blow on top and marked: who dealt each one, how much, and of what kind, such as "Gorefang the Cruel — 212 fire". An elite\'s modifiers are shown beside its name, and hits from no monster are named too: burning ground, a barrel blast, poison or frostbite.',
+    ],
+  },
+  {
     version: '0.70.0',
     date: '2026-12-13',
     notes: [
