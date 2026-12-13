@@ -148,6 +148,8 @@ export interface Character {
   bestSpree?: number;
   tithes?: number;
   purges?: number;
+  /** The Deeds this hero has earned (see deeds.ts), in the order they were earned. Absent on heroes who have earned none. */
+  deeds?: string[];
   /** The deepest floor of the Underforge whose warden has fallen, by difficulty. */
   deepest?: number[];
   /** Respecs spent. One is earned for each difficulty finished. */

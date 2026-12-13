@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.87.0',
+    date: '2026-12-13',
+    notes: [
+      'Deeds: twelve goals listed on the character sheet, such as finishing a boss in its hall without a potion, making the Brass Wyrm yield, or wearing a whole set at once.',
+      'Each is earned once per hero, announced across the screen, and pays gold or Cinders.',
+    ],
+  },
+  {
     version: '0.86.0',
     date: '2026-12-13',
     notes: [
