@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.73.0',
+    date: '2026-12-13',
+    notes: [
+      'Every melee blow you throw now leaves a bright arc sweeping across the front of your hero, at the distance the blow can reach. It is pale steel normally, and orange, blue, yellow-white or green when your weapon carries fire, cold, lightning or poison. Whirlwind, Leap Attack, Shockwave and Earthshaker keep their own effects.',
+    ],
+  },
+  {
     version: '0.72.0',
     date: '2026-12-13',
     notes: [
