@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.93.0',
+    date: '2026-12-13',
+    notes: [
+      'Charms now work while they are in your backpack: their bonus counts as long as you carry them, and goes when you stash or sell them.',
+      'Only one Grand Charm for each skill branch counts; any extra one says so in its tooltip. The character sheet lists what your charms add.',
+    ],
+  },
+  {
     version: '0.92.0',
     date: '2026-12-13',
     notes: [

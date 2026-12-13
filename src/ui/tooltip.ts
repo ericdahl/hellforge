@@ -1,4 +1,4 @@
-import { computeStats, equippedItems, requirementError, type Character, fourArmed } from '../game/character';
+import { computeStats, equippedItems, packCharms, requirementError, type Character, fourArmed } from '../game/character';
 import {
   baseOf, describeMods, displayName, FORGE_STEP, forgeLevel, gemMods, itemColor, itemDefense, itemPower, modTotal, POWERS, SET_BY_ID, weaponBaseDamage,
   isTreeStat, TIER_COLORS, TIER_LABELS, treeOf, type Item, type Mod,
@@ -46,14 +46,20 @@ export function itemTooltip(item: Item, c: Character, extra?: string): string {
   if (b.reqStr) lines.push(req(stats.str >= b.reqStr, `Required Strength: ${b.reqStr}`));
   if (b.reqDex) lines.push(req(stats.dex >= b.reqDex, `Required Dexterity: ${b.reqDex}`));
   if (item.reqLvl > 1) lines.push(req(c.level >= item.reqLvl, `Required Level: ${item.reqLvl}`));
+  // A second grand charm for a branch that one already raises gives nothing, and says so.
+  const sameBranch = b.kind === 'charm' ? packCharms(c).find((p) => p.item === item)?.sameBranch : undefined;
   if (!item.identified) lines.push('<div class="red">Unidentified</div>');
   else {
-    for (const m of modLines(item.mods, c)) lines.push(`<div class="${m.wasted ? 'dim' : 'blue'}">${esc(m.text)}</div>`);
+    for (const m of modLines(item.mods, c)) lines.push(`<div class="${m.wasted || sameBranch ? 'dim' : 'blue'}">${esc(m.text)}</div>`);
     const sealed = item.mods.filter((md) => md.sealed);
     if (sealed.length) lines.push(`<div class="forge-line">Ember-sealed: ${esc(describeMods(sealed).join(', '))}</div>`);
     const power = itemPower(item);
     if (power) lines.push(`<div class="power" style="color:${itemColor(item)}">${esc(POWERS[power])}</div>`);
     for (const g of item.gems) lines.push(`<div class="blue">${esc(describeMods(gemMods(g, b.kind)).join(', '))} <span class="dim">(${esc(baseOf(g).name)})</span></div>`);
+  }
+  if (b.kind === 'charm') {
+    lines.push('<div class="charm-line">Charm: works while in your pack</div>');
+    if (sameBranch) lines.push(`<div class="red small">Another grand charm for ${esc(sameBranch)} already counts: this one gives nothing</div>`);
   }
   if (item.sockets) lines.push(`<div class="gray">Socketed (${item.gems.length}/${item.sockets})</div>`);
   if (item.setId && item.identified) {
@@ -71,7 +77,7 @@ export function itemTooltip(item: Item, c: Character, extra?: string): string {
 }
 
 /** Mod text for this hero, flagging what does nothing for them: another class's skill bonus, or claws and off-hand weapons for the two-armed. */
-function modLines(mods: Mod[], c: Character): { text: string; wasted: boolean }[] {
+export function modLines(mods: Mod[], c: Character): { text: string; wasted: boolean }[] {
   const idle = (md: Mod) => (md.stat.startsWith('skills_') && md.stat !== `skills_${c.classId}`) || ((md.stat === 'clawPct' || md.stat === 'offhandPct') && !fourArmed(c))
     || (isTreeStat(md.stat) && branchInfo(treeOf(md.stat))?.classId !== c.classId);
   const wasted = new Set(describeMods(mods.filter(idle)));

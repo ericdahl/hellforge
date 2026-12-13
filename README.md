@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.93.0 | | Charms work while they are in your pack |
 | 0.92.0 | | Charms drop: small, large and grand |
 | 0.91.0 | | Controller: every panel works with the pad alone |
 | 0.90.0 | | Controller: A picks things up, the right stick aims |

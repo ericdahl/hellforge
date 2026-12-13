@@ -778,6 +778,7 @@ button {
 .plus:disabled { opacity: 0.25; cursor: default; }
 .plus.big { width: 36px; height: 36px; flex: none; }
 .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; border-bottom: 1px solid rgba(90, 70, 48, 0.2); }
+.charm-total { font-size: 13px; padding: 2px 0; }
 .deed { font-size: 13px; padding: 2px 0; border-bottom: 1px solid rgba(90, 70, 48, 0.2); color: var(--dim); }
 .deed .dn { display: flex; justify-content: space-between; gap: 10px; }
 .deed .dr { font-size: 12px; white-space: nowrap; }
@@ -1085,6 +1086,7 @@ button {
 .forge-help p { margin: 6px 4px; color: #b8a888; }
 .forge-help b { color: var(--gold-hi); }
 .forge-line { color: #ffb060; }
+.charm-line { color: var(--gold-hi); font-style: italic; margin-top: 2px; }
 .tt-name.forge-hot { text-shadow: 0 0 8px rgba(255, 210, 140, 0.9), 0 0 2px #fff; }
 .crucible { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid #5a3a20; background: rgba(40, 20, 8, 0.5); border-radius: 4px; }
 .cru-row { display: flex; gap: 8px; align-items: center; }
