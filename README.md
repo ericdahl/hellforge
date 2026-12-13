@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.73.0 | | A bright arc behind every melee swing, at the blow's reach and in the weapon's element colour (`drawSwingArc`) |
 | 0.72.0 | | Sounds for the interface: panels opening and closing, equipping by material (`equipSound`), spending skill and stat points |
 | 0.71.0 | | The death screen recaps the last five hits taken, the killing blow first (`World.recentHits`) |
 | 0.70.0 | | Volume sliders for sound and music in the Game Menu (`Settings.soundVol`, `musicVol`, 0 to 1, default 1) |

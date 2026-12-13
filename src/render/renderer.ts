@@ -2,6 +2,7 @@ import { hasEmber } from '../game/forge';
 import { baseOf, labelShown, type Item, type LabelLevel } from '../game/items';
 import { FLOOR, GATE, WALL, type Level, type Prop } from '../game/map';
 import { tileHash } from '../game/rng';
+import { SKILL_BY_ID } from '../game/skills';
 import { BRAZIER_RADIUS, lighten, LOOT_BOUNCE, NPC_ROLE, ORB_LIFE, SLAG_BRITTLE, SLAG_MOLTEN, type AreaState, type Fx, type Monster, type Npc, type Orb, type Projectile, type World } from '../game/world';
 import { Camera, TILE_H, TILE_W } from './camera';
 import { baseIconCanvas } from './icons';
@@ -498,6 +499,48 @@ export class Renderer {
     return heroLook(w.char.classId, w.char.equipment);
   }
 
+  /**
+   * A bright crescent behind a melee blow, at the distance it can land, sweeping across the hero's front
+   * and fading in about a fifth of a second. One path, stroked twice; nothing for skills with their own effect.
+   */
+  private drawSwingArc(w: World, z: number, lift: number) {
+    const ctx = this.ctx;
+    const p = w.player;
+    const act = p.action;
+    if (!act || act.kind !== 'melee' || p.dead || SKILL_BY_ID[act.skill]?.kind !== 'attack') return;
+    const k = act.t / act.dur;
+    if (k < 0.3 || k > 0.75) return;
+    const u = (k - 0.3) / 0.45;
+    const a0 = p.facing - 1.1 + 2.2 * Math.max(0, u - 0.45);
+    const a1 = p.facing - 1.1 + 2.2 * Math.min(1, u + 0.1);
+    const r = w.meleeReach + 0.5;
+    const st = w.stats;
+    const el = [[st.fireMax, '#ff9a40'], [st.coldMax, '#8ac8ff'], [st.lightMax, '#fff6b0'], [st.poisonDmg, '#8ae060']] as const;
+    let color = '#e8eef8';
+    let best = 0;
+    for (const [v, c] of el) if (v > best) (best = v), (color = c);
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i <= 9; i++) {
+      const a = a0 + ((a1 - a0) * i) / 9;
+      const s = this.cam.toScreen(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r);
+      const y = s.y - (24 + lift) * z;
+      if (i) ctx.lineTo(s.x, y);
+      else ctx.moveTo(s.x, y);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.25 * (1 - u);
+    ctx.lineWidth = 7 * z;
+    ctx.stroke();
+    ctx.globalAlpha = 0.8 * (1 - u);
+    ctx.lineWidth = 2 * z;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   private drawPlayer(w: World) {
     const p = w.player;
     const ctx = this.ctx;
@@ -563,6 +606,8 @@ export class Renderer {
       ctx.ellipse(s.x - 6 * z, s.y, g * 18 * z, g * 8 * z, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    // A swing's arc lies beyond the weapon: behind the figure when the hero faces away, in front otherwise.
+    if (pose.back) this.drawSwingArc(w, z, lift);
     ctx.save();
     ctx.translate(s.x, s.y - lift * z);
     ctx.scale(z, z);
@@ -593,6 +638,7 @@ export class Renderer {
     }
     drawWithTints(ctx, (c) => drawHumanoid(c, look, pose, this.time), tints);
     ctx.restore();
+    if (!pose.back) this.drawSwingArc(w, z, lift);
     if (w.cold && !p.dead) {
       // Vhorza's ember, carried at the chest: bright while it has heat, a dull red seed when it is nearly out.
       const e = w.ember;
