@@ -18,7 +18,7 @@ import { hireCost, hirelingName, HIRELINGS, reviveCost, type HireKind } from './
 import { ERRAND_TOWN, STRANGER_NAME, WYRM_AREA, WYRM_FROM, YIELD_ANGRY, YIELD_AT, type StrangerTalk, type WyrmState, type WyrmTalk } from './wyrm';
 import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, type Exit, type Level, type Point, type Rect } from './map';
 import {
-  baseDamage, baseLife, BOSS_CARDS, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, uniqueName,
+  baseDamage, baseLife, BOSS_CARDS, MANA_BURN, MOD_LABEL, MONSTERS, monsterStats, rollUniqueMods, SPLIT_LIFE, THORNS_SHARE, uniqueName, WARD_CUT, WARD_RADIUS,
   type BossAbility, type MonsterDef, type MonsterRarity, type MonsterShape, type Resists, type UniqueMod,
 } from './monsters';
 import { FlowField, findPath, lineOfSight } from './path';
@@ -3517,10 +3517,16 @@ export class World {
   private playerWeaponHit(m: Monster, def: SkillDef, pr: SkillParams, opts: { knock?: number; stun?: number }): boolean {
     const p = this.player;
     const { dmg, crit } = this.weaponDamage(def, pr, true);
+    const lifeBefore = m.life;
     const hit = this.damageMonster(m, dmg, {
       ar: this.stats.ar * (1 + (pr.arPct ?? 0) / 100), crit, leech: true, stun: opts.stun,
       knock: opts.knock ? { x: m.x - p.x, y: m.y - p.y, f: opts.knock } : undefined,
     });
+    if (hit && m.mods.includes('thorned') && def.weapon !== 'bow' && !this.player.dead) {
+      // Thorned: a share of the melee blow comes back as physical damage. Arrows and spells are not returned.
+      const back = (lifeBefore - Math.max(0, m.life)) * THORNS_SHARE;
+      if (back > 0) this.damagePlayer(elemDamage('phys', back), { level: m.level, source: m, label: 'Thorns' });
+    }
     if (hit) {
       this.sound('hit');
       // Every blow that lands bites for a moment, so a plain swing feels as solid as a crit.
@@ -3604,6 +3610,8 @@ export class World {
       if (h.quarry && m.id === this.quarryId) total *= 1 + h.quarry.pct! / 100;
       if (h.corrode && m.poison.t > 0) total *= 1 + h.corrode.pct! / 100;
     }
+    // Warding: a live warder close by takes the edge off every blow its neighbours take, from anyone.
+    if (total > 0 && this.area.monsters.some((w) => w !== m && !w.dead && w.mods.includes('warder') && Math.hypot(w.x - m.x, w.y - m.y) <= WARD_RADIUS)) total *= 1 - WARD_CUT;
     if (d.fire > 0 && res.fire < 100) m.burnT = 3;
     if (m.def.slag) {
       // Fire stokes a Slag Golem, cold tempers it. The blow lands on whatever it was a moment ago.
@@ -3785,6 +3793,21 @@ export class World {
         this.reviveMonster(m, 0.5);
       });
     }
+    if (m.mods.includes('splitter') && !m.noReward) {
+      // Splitting: it bursts into two plain copies of itself, worth nothing, that do not split again.
+      for (const side of [-1, 1]) {
+        const ang = m.facing + (side * Math.PI) / 2;
+        const tx = m.x + Math.cos(ang) * 0.7;
+        const ty = m.y + Math.sin(ang) * 0.7;
+        const at = isWalkable(a.level, tx, ty) ? { x: tx, y: ty } : { x: m.x, y: m.y };
+        const c = this.spawnMonster(a, m.def.id, at.x, at.y, 'normal', { packId: m.packId, level: m.level });
+        c.maxLife = c.life = Math.max(1, m.maxLife * SPLIT_LIFE);
+        c.xp = 0;
+        c.summoned = true;
+        c.alert = true;
+        this.fx({ kind: 'blood', x: at.x, y: at.y, dur: 0.5 });
+      }
+    }
     if (m.def.flees || m.def.id === 'imp') {
       // Imps lose their nerve when a packmate falls.
       for (const o of a.monsters) if (!o.dead && o.def.flees && Math.hypot(o.x - m.x, o.y - m.y) < 6 && this.rng.chance(0.7)) o.fleeT = this.rng.range(1.5, 3);
@@ -3945,6 +3968,13 @@ export class World {
       this.emit({ type: 'shake', amount: 5 });
     }
     const src = o.source;
+    if (src?.mods.includes('manaburn') && total > 0) {
+      const burn = Math.min(p.mana, st.maxMana * MANA_BURN);
+      if (burn > 0) {
+        p.mana -= burn;
+        this.floatText(p.x, p.y - 0.4, `-${Math.round(burn)} mana`, '#7a9aff');
+      }
+    }
     if (src && o.melee) {
       if (st.thorns > 0) this.damageMonster(src, { phys: st.thorns, fire: 0, cold: 0, light: 0, poison: 0 });
       if (p.buffs.frost_shell) src.chill = Math.max(src.chill, 2);

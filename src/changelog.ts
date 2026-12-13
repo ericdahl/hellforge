@@ -1,6 +1,17 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.78.0',
+    date: '2026-12-13',
+    notes: [
+      'Elite monsters can now roll four new modifiers, each of which asks you to fight differently. Warding: other monsters near it take 40% less damage while it lives, inside a faint ring; kill it first.',
+      'Splitting: when it dies it bursts into two plain copies at a third of its life. They give no experience and drop nothing.',
+      'Mana Burn: each of its hits that lands also burns away 12% of your maximum mana.',
+      'Thorned: 15% of the melee damage you deal it comes back to you. Arrows and spells are safe.',
+      'An elite has at most one of these four, so no single fight asks for two answers at once.',
+    ],
+  },
+  {
     version: '0.77.0',
     date: '2026-12-13',
     notes: [

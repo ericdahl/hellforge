@@ -177,6 +177,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.78.0 | | Four new elite modifiers: Warding, Splitting, Mana Burn and Thorned |
 | 0.77.0 | | A Collection page of every unique and set piece found |
 | 0.76.0 | | A Chronicle of each hero on the character sheet, with best boss times |
 | 0.75.0 | | A training dummy in every town shows damage per second |
