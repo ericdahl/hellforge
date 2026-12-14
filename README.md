@@ -9,9 +9,11 @@ npm install
 npm run dev        # http://localhost:5173 (also exposed on your LAN so you can open it on a phone)
 ```
 
-`npm run build` writes a static site to `dist/` that you can host anywhere (it is published to GitHub Pages from this repo, at <https://ericdahl.github.io/hellforge/>). On a phone, "Add to Home Screen" runs it fullscreen. Landscape is recommended, but portrait works too.
+`npm run build` writes a static site to `dist/` that you can host anywhere (it is published to GitHub Pages from this repo, and played at <https://games.ericdahl.app/hellforge/>; <https://ericdahl.github.io/hellforge/> is the same game, but each address keeps its own heroes). On a phone, "Add to Home Screen" runs it fullscreen. Landscape is recommended, but portrait works too.
 
 URL options: `?seed=123` fixes the world layout, `?autostart&class=hunter` skips the menu with a fresh hero, `?fps` shows frame rate, script time and pixel ratio, `?dpr=1` holds the pixel ratio (no stepping up or down), and `?off=floor,sprites,lighting,weather` leaves those layers out, to see what each costs on a device.
+
+**Usage pings.** The page loads `https://ericdahl.app/beat.js`, which requests a 1x1 pixel when the game opens and once a minute while someone is playing, with the version, class and level (`src/ui/usage.ts`). It shows whether anyone plays. There are no cookies or lasting IDs, the hero's name is never sent, and it does nothing on localhost. The ai-web repo has the script and the report.
 
 ## Controls
 

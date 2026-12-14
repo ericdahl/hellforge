@@ -17,6 +17,7 @@ import { isUpgrade } from './compare';
 import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
 import { resetSkillUi } from './skilltree';
 import { dailyCard } from './daily';
+import { reportHero } from './usage';
 import { addToCollection, loadCollection, loadSettings, loadShared, saveCharacter, saveCollection, saveSettings, saveShared, type Settings, type ToggleSetting } from './save';
 
 const TOUCH_JOY_ZONE = 0.42;
@@ -140,6 +141,7 @@ export class Game implements PanelHost {
     this.root = root;
     this.onExit = onExit;
     this.world = new World(char, seed, loadShared(char.hardcore));
+    reportHero(this.world.char);
     // A hero just made on the New Hero screen hears how things stand before taking a step.
     if (intro) this.world.tellOnce('opening');
     root.innerHTML = '';
@@ -442,6 +444,7 @@ export class Game implements PanelHost {
           this.flashButton('char');
           this.flashButton('skills');
           want(3, BUZZ.levelUp);
+          reportHero(w.char);
           break;
         case 'shake':
           if (this.settings.screenFx) this.renderer.cam.shake = Math.max(this.renderer.cam.shake, e.amount);
