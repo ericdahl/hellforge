@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.103.0',
+    date: '2026-12-15',
+    notes: [
+      'Uniques and set pieces found in Nightmare and Hell come on the Emberforged or Hellforged version of their base, with their properties grown to match.',
+      'Act 1 set pieces no longer crowd out everything else deep in the game.',
+    ],
+  },
+  {
     version: '0.102.0',
     date: '2026-12-15',
     notes: [

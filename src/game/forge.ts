@@ -1,7 +1,7 @@
 import { addToInventory, ESSENCE_TYPES, removeFromGrid, type Character, type EssenceType } from './character';
 import {
   AFFIXES, affixFits, baseInTier, baseOf, describeMods, displayName, forgeLevel, generateItem, isEquipment, MAX_FORGE_LEVEL, scaleModValue,
-  SET_PIECES, TIER_LABELS, TIER_MULT, TIER_NAMES, tierOf, UNIQUE_BY_ID, uniquesAt,
+  SET_PIECES, setPiecesAt, TIER_LABELS, TIER_MULT, TIER_NAMES, tierOf, UNIQUE_BY_ID, uniquesAt,
   type Affix, type Item, type ItemKind, type Mod, type Rarity, type Slot, type StatKey,
 } from './items';
 import type { Rng } from './rng';
@@ -325,7 +325,7 @@ const SMELT_COST: Partial<Record<Rarity, [number, number]>> = { normal: [0, 6], 
 /** Which legend three rares of this kind can become at this item level: a unique if one exists, else a set piece. */
 function legendRarity(kind: ItemKind, ilvl: number): Rarity | null {
   if (uniquesAt(ilvl).some((u) => baseOf(u.base).kind === kind)) return 'unique';
-  if (SET_PIECES.some((p) => p.qlvl <= ilvl && baseOf(p.base).kind === kind)) return 'set';
+  if (setPiecesAt(ilvl, (p) => baseOf(p.base).kind === kind).length) return 'set';
   return null;
 }
 

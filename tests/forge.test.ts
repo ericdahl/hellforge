@@ -381,6 +381,23 @@ describe('smelt', () => {
   });
 });
 
+describe('smelting legends deep in the game', () => {
+  it('three Hell rares of any kind, jewelry too, still make a legend on the base for their level', () => {
+    for (const [kind, ilvl] of [['ring', 80], ['amulet', 99], ['armor', 99], ['boots', 80]] as const) {
+      const c = hero();
+      c.forge.xp = MASTERY_RANKS[RECIPE_RANK.legend].xp;
+      c.gold = 1e7;
+      c.forge.cinders = 1e4;
+      const uids = [1, 2, 3].map((s) => give(c, generateItem(new Rng(s), ilvl, { rarity: 'rare', kinds: [kind] })).uid);
+      for (const uid of uids) c.inventory.find((e) => e.item.uid === uid)!.item.identified = true;
+      const r = ok(c, { type: 'smelt', uids });
+      expect(['unique', 'set']).toContain(r.item!.rarity);
+      expect(baseOf(r.item!).kind).toBe(kind);
+      if (kind === 'armor' || kind === 'boots') expect(baseOf(r.item!).tier).toBe(2);
+    }
+  });
+});
+
 describe('socket punching', () => {
   it('is taught at Apprentice and fills a plain item up to what its base allows', () => {
     const c = hero();
