@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.104.0',
+    date: '2026-12-15',
+    notes: [
+      'Each shop keeps the last 6 things you sold it, to buy back for what you got, until you leave town.',
+      'Things you sell no longer show up in the blacksmith\'s wares.',
+      'Selling a rare, set or unique item, a charm, or anything forged or socketed asks you to press again.',
+    ],
+  },
+  {
     version: '0.103.0',
     date: '2026-12-15',
     notes: [

@@ -14,7 +14,7 @@ import { BUZZ, Haptics } from './haptics';
 import { PadNav, type NavDir } from './padnav';
 import { aimOffset, GamepadInput, PAD, PAD_REACH, padMoveTarget, padPick, screenDirToWorld } from './gamepad';
 import { isUpgrade } from './compare';
-import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
+import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetShopUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
 import { resetSkillUi } from './skilltree';
 import { dailyCard } from './daily';
 import { reportHero } from './usage';
@@ -973,6 +973,7 @@ export class Game implements PanelHost {
       if (p === 'stash') resetStashUi();
       if (p === 'skills') resetSkillUi();
       resetRespecUi();
+      resetShopUi();
     }
     this.panel = p;
     this.world.cmdMoveDir(null);

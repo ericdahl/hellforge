@@ -1,6 +1,6 @@
 import { addToInventory, ESSENCE_TYPES, removeFromGrid, type Character, type EssenceType } from './character';
 import {
-  AFFIXES, affixFits, baseInTier, baseOf, describeMods, displayName, forgeLevel, generateItem, isEquipment, MAX_FORGE_LEVEL, scaleModValue,
+  AFFIXES, affixFits, baseInTier, baseOf, describeMods, displayName, forgeLevel, generateItem, isCharm, isEquipment, MAX_FORGE_LEVEL, scaleModValue,
   SET_PIECES, setPiecesAt, TIER_LABELS, TIER_MULT, TIER_NAMES, tierOf, UNIQUE_BY_ID, uniquesAt,
   type Affix, type Item, type ItemKind, type Mod, type Rarity, type Slot, type StatKey,
 } from './items';
@@ -310,6 +310,16 @@ export function materialsText(m: Materials): string {
 /** Plain loot nobody would miss: normal, never worked at the forge, no gems in it. */
 export function isJunk(item: Item): boolean {
   return isEquipment(baseOf(item)) && item.rarity === 'normal' && !item.forge && !item.gems.length;
+}
+
+/** Worked at the forge in any way: heated, tempered, quenched or ember-sealed. */
+export function isWorked(item: Item): boolean {
+  return !!item.forge || !!item.tempers || item.mods.some((md) => md.sealed || md.quenched);
+}
+
+/** Whether selling deserves a second press: anything rare or better, worked at the forge, socketed, or a charm. */
+export function sellNeedsConfirm(item: Item): boolean {
+  return item.rarity === 'rare' || item.rarity === 'set' || item.rarity === 'unique' || isWorked(item) || item.sockets > 0 || item.gems.length > 0 || isCharm(item);
 }
 
 /** Whether salvaging deserves a second look first. */
