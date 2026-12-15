@@ -160,7 +160,7 @@ export const AREAS: AreaDef[] = [
     },
   },
   {
-    id: 'noon_vault', name: 'The Noon Vault', alvl: 22, monsters: ['acolyte', 'colossus', 'mirage', 'shade', 'mummy'], packs: 14, dark: 0.55, light: 9, act: 2,
+    id: 'noon_vault', name: 'The Noon Vault', alvl: 22, monsters: ['acolyte', 'mirage', 'scorpion', 'raider', 'jackal'], packs: 14, dark: 0.55, light: 9, act: 2,
     superUnique: 'corvin', quest: 'hollow_sun',
     spec: { gen: 'rooms', w: 68, h: 68, theme: 'vault', bossLair: true, links: [{ to: 'hall_of_dials', label: 'Buried Imhara: Hall of Dials', kind: 'up' }] },
   },
@@ -198,7 +198,7 @@ export const AREAS: AreaDef[] = [
     },
   },
   {
-    id: 'cold_furnace', name: 'The Cold Furnace', alvl: 31, monsters: ['slag_golem', 'bellwarden', 'hearth_eater', 'rime_thrall', 'snow_shade'], packs: 17, dark: 0.88, light: 8, act: 3,
+    id: 'cold_furnace', name: 'The Cold Furnace', alvl: 31, monsters: ['frozen_miner', 'rime_hound', 'frozen_bowman', 'rime_thrall', 'snow_shade'], packs: 12, dark: 0.88, light: 8, act: 3,
     cold: true,
     spec: {
       gen: 'rooms', w: 64, h: 64, theme: 'furnace', waypoint: true,
