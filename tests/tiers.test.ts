@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addToInventory, createCharacter, type Character } from '../src/game/character';
+import { addToInventory, createCharacter, equippedMods, type Character } from '../src/game/character';
 import { forgeApply, forgePreview, itemAffixes, MASTERY_RANKS, RECIPE_RANK } from '../src/game/forge';
 import {
-  AFFIXES, baseInTier, BASES, baseOf, displayName, generateItem, itemPower, makeItem, rollDrops, rootBase, tierOf, UNIQUE_BY_ID, UNIQUES, type Item,
+  AFFIXES, baseInTier, BASES, baseOf, displayName, generateItem, itemPower, legendBaseAt, makeItem, makeLegend, setPiecesAt, uniquesAt, rollDrops, rootBase, SET_BY_ID, SET_PIECES,
+  tierOf, UNIQUE_BY_ID, UNIQUES, type Item, type Slot,
 } from '../src/game/items';
+import { DIFFICULTY_LEVELS } from '../src/game/areas';
+import { collectionId } from '../src/ui/save';
 import { Rng } from '../src/game/rng';
 
 const TIERED = BASES.filter((b) => ['weapon', 'shield', 'armor', 'helm', 'gloves', 'boots', 'belt'].includes(b.kind) && !b.tier);
@@ -88,6 +91,140 @@ describe('exceptional and elite uniques', () => {
     expect(high.filter((u) => tierOf(u.base) === 2).some((u) => found.has(u.id))).toBe(true);
     // Hell leaves the humblest uniques behind.
     expect(found.has('ember_fang')).toBe(false);
+  });
+});
+
+describe('uniques and set pieces found deep', () => {
+  const fang = UNIQUE_BY_ID.ember_fang;
+  const at = (ilvl: number, seed = 5) => {
+    const it = makeLegend(new Rng(seed), fang, ilvl);
+    it.identified = true;
+    return it;
+  };
+  const mod = (it: Item, stat: string) => it.mods.find((md) => md.stat === stat)!.value;
+
+  it('a Normal unique found at item level 50 comes Emberforged, its properties grown as a reforge would', () => {
+    expect(fang.qlvl).toBe(2);
+    const low = at(20);
+    const it = at(50);
+    expect(it.base).toBe('short_sword_x');
+    expect(it.uniqueId).toBe('ember_fang');
+    expect(displayName(it)).toBe('The Ember Fang');
+    expect(collectionId(it)).toEqual({ rarity: 'unique', id: 'ember_fang' });
+    // Same seed, same roll: plain amounts double, percentages rise a step, the rest stay.
+    expect(mod(it, 'edPct')).toBe(mod(low, 'edPct') + 50);
+    expect(mod(it, 'fireMax')).toBe(12);
+    expect(mod(it, 'ar')).toBe(60);
+    expect(mod(it, 'lifeSteal')).toBe(3);
+    expect(it.reqLvl).toBeGreaterThanOrEqual(baseOf('short_sword_x').reqLvl!);
+    expect(it.def).toBeUndefined();
+  });
+
+  it('one found at item level 80 comes Hellforged', () => {
+    const it = at(80);
+    expect(it.base).toBe('short_sword_e');
+    expect(mod(it, 'edPct')).toBe(mod(at(20), 'edPct') + 100);
+    expect(mod(it, 'fireMax')).toBe(18);
+    expect(it.uniqueId).toBe('ember_fang');
+  });
+
+  it('comes on the better base from the drop tables too, within the reach of its quality level', () => {
+    const it = generateItem(new Rng(1), 47, { rarity: 'unique', base: 'short_sword' });
+    expect(it.uniqueId).toBe('ember_fang');
+    expect(it.base).toBe('short_sword_x');
+  });
+
+  it('an Emberforged unique found in Hell comes Hellforged', () => {
+    const it = makeLegend(new Rng(2), UNIQUE_BY_ID.cinderbrand, 80);
+    expect(it.base).toBe('broad_sword_e');
+    expect(it.uniqueId).toBe('cinderbrand');
+  });
+
+  it('a set piece found at item level 60 comes on a finer base and still counts toward its set', () => {
+    const rng = new Rng(8);
+    const c = createCharacter('T', 'reaver');
+    for (let i = 0; i < 40; i++) {
+      const it = generateItem(rng, 60, { rarity: 'set', kinds: ['armor'] });
+      const p = SET_PIECES.find((x) => x.id === it.uniqueId)!;
+      expect(it.setId).toBe(p.setId);
+      expect(it.name).toBe(p.name);
+      expect(tierOf(it)).toBe(1);
+      expect(rootBase(it).id).toBe(p.base);
+      const def = it.mods.find((md) => md.stat === 'defPct');
+      const range = p.mods.find((md) => md.stat === 'defPct');
+      if (def && range) expect(def.value).toBe(range.max + 40);
+      expect(it.def!).toBeGreaterThanOrEqual(baseOf(it).defMin!);
+    }
+    // Pieces of a set on upgraded bases still give the set's bonus.
+    const set = SET_BY_ID.emberwatch;
+    const n = Math.min(...Object.keys(set.bonuses).map(Number));
+    const pieces = set.pieces.slice(0, n).map((p) => makeLegend(new Rng(1), SET_PIECES.find((x) => x.id === p.id)!, 60));
+    for (const it of pieces) {
+      expect(tierOf(it)).toBe(1);
+      it.identified = true;
+      c.equipment[baseOf(it).kind as Slot] = it;
+    }
+    expect(equippedMods(c)).toEqual(expect.arrayContaining(set.bonuses[n]));
+  });
+
+  it('sets never run out: past the reach of every set, the latest ones drop, Hellforged', () => {
+    const top = Math.max(...SET_PIECES.map((p) => p.qlvl));
+    for (const ilvl of [80, 99]) {
+      expect(setPiecesAt(ilvl).length).toBeGreaterThan(0);
+      for (const p of setPiecesAt(ilvl)) expect(p.qlvl).toBeGreaterThanOrEqual(top - 10);
+      const rng = new Rng(ilvl);
+      for (let i = 0; i < 30; i++) {
+        const it = generateItem(rng, ilvl, { rarity: 'set', kinds: ['helm', 'armor', 'gloves', 'boots', 'belt', 'shield'] });
+        expect(it.rarity).toBe('set');
+        expect(tierOf(it)).toBe(2);
+      }
+    }
+    // A ring or amulet can still be a set piece, from smelting or gambling, however deep.
+    expect(generateItem(new Rng(1), 99, { rarity: 'set', kinds: ['ring'] }).rarity).toBe('set');
+  });
+
+  it('uniques never run out either, however deep the Underforge goes', () => {
+    for (const ilvl of [99, 130, 200]) {
+      expect(uniquesAt(ilvl).length).toBeGreaterThan(0);
+      expect(generateItem(new Rng(ilvl), ilvl, { rarity: 'unique' }).rarity).toBe('unique');
+    }
+  });
+
+  it('jewelry stays as it is', () => {
+    const band = makeLegend(new Rng(1), UNIQUE_BY_ID.wanderers_band, 80);
+    expect(band.base).toBe(UNIQUE_BY_ID.wanderers_band.base);
+  });
+
+  it('nothing changes at Normal item levels', () => {
+    for (let ilvl = 1; ilvl <= 36; ilvl++) {
+      for (const d of [...UNIQUES, ...SET_PIECES]) expect(legendBaseAt(d.base, ilvl).id).toBe(d.base);
+    }
+    const rng = new Rng(3);
+    for (let i = 0; i < 300; i++) {
+      const it = generateItem(rng, 34, { rarity: i % 2 ? 'unique' : 'set' });
+      const d = it.rarity === 'set' ? SET_PIECES.find((x) => x.id === it.uniqueId)! : UNIQUE_BY_ID[it.uniqueId!];
+      expect(it.base).toBe(d.base);
+      d.mods.forEach((r, k) => expect(it.mods[k].value).toBeGreaterThanOrEqual(r.min));
+      d.mods.forEach((r, k) => expect(it.mods[k].value).toBeLessThanOrEqual(r.max));
+    }
+  });
+
+  it('seeded Nightmare drops hold no unique or set piece more than 45 levels below the item', () => {
+    const rng = new Rng(11);
+    let legends = 0;
+    for (let alvl = 1; alvl <= 32; alvl += 3) {
+      const mlvl = alvl + DIFFICULTY_LEVELS[1];
+      for (let i = 0; i < 150; i++) {
+        for (const d of rollDrops(rng, mlvl, 'boss', { mf: 300 })) {
+          if (d.kind !== 'item' || (d.item.rarity !== 'unique' && d.item.rarity !== 'set')) continue;
+          const def = d.item.rarity === 'set' ? SET_PIECES.find((x) => x.id === d.item.uniqueId)! : UNIQUE_BY_ID[d.item.uniqueId!];
+          expect(def.qlvl).toBeGreaterThanOrEqual(d.item.ilvl - 45);
+          expect(baseOf(d.item).qlvl).toBeLessThanOrEqual(d.item.ilvl);
+          legends++;
+        }
+      }
+    }
+    expect(legends).toBeGreaterThan(100);
   });
 });
 

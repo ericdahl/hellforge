@@ -722,9 +722,23 @@ export const UNIQUES: UniqueDef[] = [
 ];
 export const UNIQUE_BY_ID: Record<string, UniqueDef> = Object.fromEntries(UNIQUES.map((u) => [u.id, u]));
 
+/** How far below the item level a unique or set piece can still be found. */
+const LEGEND_REACH = 45;
+/** Past the reach of every legend (deep in the Underforge), the latest ones still drop: those this close to the finest. */
+const LEGEND_TOP_BAND = 10;
+
+/** Legends (of those that fit) an item of this level can be: those within reach of it, or past them all the latest ones. */
+function legendsAt<T extends { qlvl: number }>(all: T[], ilvl: number, fits: (d: T) => boolean = () => true): T[] {
+  const can = all.filter((d) => d.qlvl <= ilvl && fits(d));
+  const near = can.filter((d) => d.qlvl >= ilvl - LEGEND_REACH);
+  if (near.length || !can.length) return near;
+  const top = Math.max(...can.map((d) => d.qlvl));
+  return can.filter((d) => d.qlvl >= top - LEGEND_TOP_BAND);
+}
+
 /** Uniques that can come out of an item of this level: deep enough drops leave the humblest ones behind. */
 export function uniquesAt(ilvl: number): UniqueDef[] {
-  return UNIQUES.filter((u) => u.qlvl <= ilvl && u.qlvl >= ilvl - 45);
+  return legendsAt(UNIQUES, ilvl);
 }
 
 export interface SetDef {
@@ -994,6 +1008,49 @@ export const SETS: SetDef[] = [
 ];
 export const SET_PIECES = SETS.flatMap((s) => s.pieces.map((p) => ({ ...p, setId: s.id, qlvl: Math.max(2, baseOf(p.base).qlvl + 2) })));
 export const SET_BY_ID: Record<string, SetDef> = Object.fromEntries(SETS.map((s) => [s.id, s]));
+export type SetPiece = (typeof SET_PIECES)[number];
+
+/**
+ * Set pieces that can come out of an item of this level: like uniques, deep enough drops leave the humblest ones behind,
+ * and past them all (late Hell, the Underforge) the latest sets still drop, on the finest base the level reaches. Given
+ * `fits`, the window and the fallback are of the pieces that fit, so a ring or an amulet can still be a set piece.
+ */
+export function setPiecesAt(ilvl: number, fits?: (p: SetPiece) => boolean): SetPiece[] {
+  return legendsAt(SET_PIECES, ilvl, fits);
+}
+
+/**
+ * The base a unique or set piece comes on at this item level: its own, or the finest tier of it the level reaches,
+ * so a legend found deep comes on the better metal, as if the forge had reforged it. Jewelry has no tiers.
+ */
+export function legendBaseAt(base: string, ilvl: number): BaseItem {
+  const own = baseOf(base);
+  for (let t = 2; t > tierOf(own); t--) {
+    const b = baseInTier(own, t);
+    if (b && b.qlvl <= ilvl) return b;
+  }
+  return own;
+}
+
+/**
+ * A unique or set piece made at this item level, unidentified: on the base for that level, its properties rolled from
+ * its own ranges and grown to that tier. It keeps its id and name whatever base it comes on.
+ */
+export function makeLegend(rng: Rng, def: UniqueDef | SetPiece, ilvl: number): Item {
+  const set = 'setId' in def;
+  const from = tierOf(def.base);
+  const b = legendBaseAt(def.base, ilvl);
+  const to = tierOf(b);
+  const item = makeItem(b.id, ilvl, set ? 'set' : 'unique');
+  if (set) item.setId = def.setId;
+  item.uniqueId = def.id;
+  item.name = def.name;
+  item.mods = def.mods.map((md) => ({ stat: md.stat, value: scaleModValue(md.stat, rng.int(md.min, md.max), from, to) }));
+  item.reqLvl = set ? Math.max(1, def.qlvl - 1) : Math.max(1, def.qlvl > 35 ? highLevelReq(def.qlvl) : Math.floor(def.qlvl * 0.9));
+  item.identified = false;
+  finalize(item, rng);
+  return item;
+}
 
 // ---------------------------------------------------------------- generation
 
@@ -1133,33 +1190,14 @@ export function generateItem(rng: Rng, ilvl: number, opts: GenOpts = {}): Item {
     const pool = uniquesAt(ilvl).filter((u) => (u.base === b.id || !opts.base) && kindOk(u.base));
     const exact = pool.filter((u) => u.base === b.id);
     const u = exact.length && rng.chance(0.6) ? rng.pick(exact) : pool.length ? rng.weighted(pool.map((v) => ({ w: uniqueFit(v, opts.classId), v }))) : null;
-    if (u) {
-      const item = makeItem(u.base, ilvl, 'unique');
-      item.uniqueId = u.id;
-      item.name = u.name;
-      item.mods = u.mods.map((md) => ({ stat: md.stat, value: rng.int(md.min, md.max) }));
-      item.reqLvl = Math.max(1, u.qlvl > 35 ? highLevelReq(u.qlvl) : Math.floor(u.qlvl * 0.9));
-      item.identified = false;
-      finalize(item, rng);
-      return item;
-    }
+    if (u) return makeLegend(rng, u, ilvl);
     rarity = 'rare';
   }
   if (rarity === 'set') {
-    const pool = SET_PIECES.filter(
-      (p) => p.qlvl <= ilvl && (!opts.base || p.base === b.id) && (!opts.kinds || opts.kinds.includes(baseOf(p.base).kind)),
-    );
+    const pool = setPiecesAt(ilvl, (p) => (!opts.base || p.base === b.id) && (!opts.kinds || opts.kinds.includes(baseOf(p.base).kind)));
     if (pool.length) {
       const p = rng.weighted(pool.map((v) => ({ w: opts.classId && SET_BY_ID[v.setId].classId === opts.classId ? 3 : 1, v })));
-      const item = makeItem(p.base, ilvl, 'set');
-      item.setId = p.setId;
-      item.uniqueId = p.id;
-      item.name = p.name;
-      item.mods = p.mods.map((md) => ({ stat: md.stat, value: rng.int(md.min, md.max) }));
-      item.reqLvl = Math.max(1, p.qlvl - 1);
-      item.identified = false;
-      finalize(item, rng);
-      return item;
+      return makeLegend(rng, p, ilvl);
     }
     rarity = 'rare';
   }

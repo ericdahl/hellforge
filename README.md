@@ -179,6 +179,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.103.0 | | Uniques and set pieces deep in the game come on stronger bases |
 | 0.102.0 | | Quick taps on the joystick side of a touch screen act on what is there |
 | 0.101.0 | | How to Play is offered at the start and covers newer systems |
 | 0.100.0 | | The death screen names your nemesis's area and bounty |
