@@ -3454,7 +3454,7 @@ export class World {
       }
       case 'curse': {
         this.fx({ kind: 'curse', x: act.x, y: act.y, dur: 0.6, r: pr.radius });
-        this.sound('nomana');
+        this.sound('curse');
         for (const m of this.monstersNear(act.x, act.y, pr.radius!)) {
           m.curse = { t: pr.duration!, pct: pr.pct! };
           this.alertPack(m);
