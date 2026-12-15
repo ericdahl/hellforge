@@ -3488,7 +3488,12 @@ export class World {
       if (def.kind === 'multishot') {
         const n = pr.count! + (this.powers.has('volley') ? VOLLEY_EXTRA : 0);
         const spread = Math.min(1.1, 0.12 * n);
-        for (let i = 0; i < n; i++) this.fireArrow(def, pr, ang + (n === 1 ? 0 : -spread / 2 + (spread * i) / (n - 1)));
+        // The middle arrow goes first, so a drawn shot (which the first arrow carries) flies where it was aimed.
+        const mid = Math.floor((n - 1) / 2);
+        for (let k = 0; k < n; k++) {
+          const i = k === 0 ? mid : k <= mid ? k - 1 : k;
+          this.fireArrow(def, pr, ang + (n === 1 ? 0 : -spread / 2 + (spread * i) / (n - 1)));
+        }
       } else {
         this.fireArrow(def, pr, ang);
       }

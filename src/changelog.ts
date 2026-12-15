@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.108.0',
+    date: '2026-12-15',
+    notes: [
+      'In a Multishot fan, Drawn Shot now rides the middle arrow, the one that flies where you aim.',
+      'While Drawn Shot is ready, the Hunter\'s bow hand glows violet.',
+    ],
+  },
+  {
     version: '0.107.0',
     date: '2026-12-15',
     notes: [

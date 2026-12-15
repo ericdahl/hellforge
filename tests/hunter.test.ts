@@ -154,6 +154,22 @@ describe('the hunter', () => {
     expect(m.poison.dps).toBeGreaterThan(0);
   });
 
+  it("in a Multishot fan the drawn shot is the arrow that flies where it was aimed", () => {
+    const { w, m } = arena({ multishot: 10, drawn_shot: 1 });
+    w.player.mana = 1e6;
+    w.player.drawn = 0;
+    w.area.projectiles.length = 0;
+    w.cmdSkill('multishot', m.x, m.y, m.id);
+    run(w, 0.4);
+    const shots = w.area.projectiles.filter((pr) => pr.owner === 'player');
+    expect(shots.length).toBeGreaterThanOrEqual(10);
+    const drawn = shots.find((pr) => pr.kind === 'drawnshot')!;
+    expect(drawn).toBeTruthy();
+    const off = (pr: { vx: number; vy: number }) => Math.abs(Math.atan2(pr.vy, pr.vx));
+    // The monster is due east: the drawn arrow is the fan's middle one.
+    expect(off(drawn)).toBeLessThanOrEqual(Math.min(...shots.map(off)) + 1e-9);
+  });
+
   it('Drawn Shot turns an arrow into a piercing blast every few seconds', () => {
     const { w, m } = arena({ arcane_arrow: 1, drawn_shot: 1 });
     const behind = spawn(w, 'ghoul', 7, 0);
