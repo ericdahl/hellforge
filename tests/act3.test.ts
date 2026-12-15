@@ -115,6 +115,9 @@ describe('act 3 content', () => {
     expect(top).toBe(AREA_BY_ID.hellforge_heart.alvl);
     expect(DIFFICULTY_LEVELS[1] + 1).toBeGreaterThan(top);
     expect(DIFFICULTY_LEVELS[2]).toBeGreaterThan(DIFFICULTY_LEVELS[1]);
+    // Hell's first area is no easier than the end of Nightmare's Act 2.
+    const lastOfAct2 = Math.max(...AREAS.filter((a) => a.act === 2 && !a.town).map((a) => a.alvl));
+    expect(AREA_BY_ID.cinder_fields.alvl + DIFFICULTY_LEVELS[2]).toBeGreaterThanOrEqual(lastOfAct2 + DIFFICULTY_LEVELS[1]);
   });
 
   it('has four quests, each with its text, its area and a story to go with the act', () => {

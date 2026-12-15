@@ -179,6 +179,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.114.0 | | Hell's monsters start at level 55, not 43 |
 | 0.113.0 | | Deep rares and tempering skip the weakest affix tiers |
 | 0.112.0 | | The Necromancer's bone spells warm the ember |
 | 0.111.0 | | Multishot and Volley cost less mana |

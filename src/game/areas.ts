@@ -223,8 +223,11 @@ export const areaAct = (a: AreaDef): Act => a.act ?? 1;
 export const TOWN_OF_ACT: Record<Act, string> = { 1: 'town', 2: 'tel_maresh', 3: 'emberwatch_ruins' };
 export const ACT_NAMES: Record<Act, string> = { 1: 'The Hellforge', 2: 'The Glass Sea', 3: 'The Ember Road' };
 
-/** Offset added to area level per difficulty. Act 3 tops out near 33, so Nightmare has to start above it. */
-export const DIFFICULTY_LEVELS = [0, 32, 42];
+/**
+ * Offset added to area level per difficulty. Act 3 tops out near 33, so Nightmare has to start above it; Hell starts
+ * about where Nightmare's Act 2 ends, so it is never a step down from Nightmare.
+ */
+export const DIFFICULTY_LEVELS = [0, 32, 54];
 
 export interface QuestDef {
   id: string;

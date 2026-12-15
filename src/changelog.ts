@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.114.0',
+    date: '2026-12-15',
+    notes: [
+      'Hell now starts where Nightmare\'s Act 2 ends: its monsters begin at level 55 instead of 43, so the first act of Hell is no longer easier than the end of Nightmare.',
+    ],
+  },
+  {
     version: '0.113.0',
     date: '2026-12-15',
     notes: [
