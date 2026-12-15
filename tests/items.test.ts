@@ -299,6 +299,8 @@ describe('affix tiers deep in the game', () => {
   });
 
   it('leave early drops as they were', () => {
-    for (const b of BASES) for (const a of AFFIXES) for (let ilvl = 1; ilvl < TIER_FLOOR_ILVL; ilvl++) expect(outgrown(a, ilvl, b)).toBe(false);
+    // outgrown() returns before looking at the affix below TIER_FLOOR_ILVL, so the edges stand for every level in between.
+    for (const b of BASES) for (const a of AFFIXES) for (const ilvl of [1, TIER_FLOOR_ILVL - 1]) if (outgrown(a, ilvl, b)) expect.fail(`${a.id} on ${b.id} at ${ilvl}`);
+    expect(AFFIXES.some((a) => BASES.some((b) => outgrown(a, TIER_FLOOR_ILVL + 30, b)))).toBe(true);
   });
 });
