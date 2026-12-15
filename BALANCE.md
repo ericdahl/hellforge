@@ -1,6 +1,6 @@
 # Hellforge balance report
 
-Made by `npm run balance` from version 0.108.0: the playthrough bot (`tests/bot.ts`) plays every class through all three acts on Normal, on seeds 99, 7, 77, and the numbers below are averages over those runs.
+Made by `npm run balance` from version 0.109.0: the playthrough bot (`tests/bot.ts`) plays every class through all three acts on Normal, on seeds 99, 7, 77, and the numbers below are averages over those runs.
 
 The bot does not kite (a Hunter only rolls away from what reaches it), never goes to town, hires no one and drinks a potion whenever it is hurt, so its numbers are not a player's. What they are good for is comparing the classes with each other, and comparing a change with the report before it. A class is flagged when it is out of line with the median of the classes.
 
@@ -8,14 +8,9 @@ To see what a change did, run it again and read the diff of this file.
 
 ## What stands out
 
-### Likely problems
-
-- **Necromancer, Act 3**: 10 deaths a run, against a median of 3
-
 ### Worth a look
 
-- Necromancer, The Cold Furnace: 244s, against a median of 116s
-- Hunter, Act 3: 90 potions a run, against a median of 45
+- Hunter, Act 3: 100 potions a run, against a median of 43
 
 ## By act
 
@@ -36,23 +31,23 @@ Time, deaths and potions are totals for the act. Time to kill is seconds per mon
 
 | Class | Time | Deaths | Potions | Time to kill | Cleared | Bosses killed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Reaver | 19:21 | 3.7 | 70 | 2.9s | 94% | 12/12 |
-| Arcanist | 10:27 | 0.3 | 29 | 1.5s | 95% | 12/12 |
-| Hunter | 18:12 | 2 | 120 | 2.7s | 94% | 12/12 |
-| Necromancer | 15:46 | 4.7 | 43 | 2.3s | 94% | 12/12 |
-| Forgewright | 18:23 | 4 | 80 | 2.7s | 95% | 12/12 |
-| Hiveborn | 17:07 | 3 | 78 | 2.5s | 95% | 12/12 |
+| Reaver | 18:47 | 2.7 | 71 | 2.8s | 94% | 12/12 |
+| Arcanist | 10:27 | 0.3 | 31 | 1.5s | 95% | 12/12 |
+| Hunter | 17:31 | 2.3 | 117 | 2.6s | 94% | 12/12 |
+| Necromancer | 15:05 | 3.3 | 39 | 2.2s | 94% | 12/12 |
+| Forgewright | 17:42 | 2.7 | 75 | 2.6s | 95% | 12/12 |
+| Hiveborn | 16:27 | 1.7 | 71 | 2.4s | 95% | 12/12 |
 
 ### Act 3
 
 | Class | Time | Deaths | Potions | Time to kill | Cleared | Bosses killed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Reaver | 12:53 | 2.7 | 42 | 2.7s | 96% | 9/9 |
-| Arcanist | 11:19 | 3.3 | 35 | 2.4s | 96% | 9/9 |
-| Hunter | 13:41 | 3 | 90 | 2.9s | 96% | 9/9 |
-| Necromancer | 14:44 | 10 | 45 | 3.1s | 96% | 9/9 |
-| Forgewright | 12:47 | 2.3 | 45 | 2.7s | 96% | 9/9 |
-| Hiveborn | 13:18 | 0 | 45 | 2.8s | 96% | 9/9 |
+| Reaver | 11:45 | 0.7 | 37 | 2.5s | 96% | 9/9 |
+| Arcanist | 10:59 | 3.3 | 41 | 2.4s | 96% | 9/9 |
+| Hunter | 13:19 | 2 | 100 | 2.9s | 96% | 9/9 |
+| Necromancer | 12:52 | 0.7 | 30 | 2.8s | 96% | 9/9 |
+| Forgewright | 12:60 | 3 | 53 | 2.8s | 96% | 9/9 |
+| Hiveborn | 12:50 | 0.3 | 45 | 2.8s | 96% | 9/9 |
 
 ## By area
 
@@ -73,9 +68,9 @@ Each cell is time in the area / deaths / potions. A dagger marks a boss that sur
 | Carrion Mesa | 25 | 2:39 / 2.3 / 13 | 1:05 / 0 / 5.3 | 2:26 / 0.3 / 14 | 2:00 / 2 / 7.3 | 2:58 / 1.3 / 23 | 2:10 / 0.7 / 11 |
 | Buried Imhara: The Bazaar | 27 | 2:15 / 0 / 4 | 0:60 / 0 / 1.3 | 1:52 / 0 / 13 | 1:33 / 0 / 3.7 | 1:53 / 0 / 5 | 1:38 / 0 / 6 |
 | Buried Imhara: Hall of Dials | 28 | 3:48 / 0 / 15 | 2:06 / 0.3 / 7.3 | 3:48 / 0.3 / 33 | 3:22 / 1 / 11 | 3:31 / 0.7 / 14 | 3:45 / 1 / 21 |
-| The Noon Vault | 31 | 3:60 / 1.3 / 12 | 1:58 / 0 / 8.7 | 4:25 / 1.3 / 28 | 3:14 / 1.3 / 8.7 | 3:32 / 1.3 / 13 | 3:52 / 1.3 / 21 |
-| Rimefall Pass | 33 | 1:55 / 0 / 4.7 | 1:49 / 0 / 5.7 | 2:22 / 0 / 16 | 2:14 / 0 / 5 | 1:53 / 0.3 / 4 | 2:09 / 0 / 8 |
-| The Drowned Mines | 35 | 3:56 / 1.7 / 17 | 2:45 / 0.7 / 7 | 3:07 / 0.3 / 20 | 2:21 / 0 / 4.3 | 2:40 / 0 / 11 | 2:59 / 0 / 10 |
-| The Bellfounders' Halls | 37 | 2:32 / 0 / 8.3 | 3:35 / 2.7 / 18 | 3:43 / 1.7 / 32 | 3:37 / 2.3 / 14 | 2:57 / 0.3 / 12 | 3:26 / 0 / 18 |
-| The Cold Furnace | 40 | 1:44 / 0 / 5 | 1:14 / 0 / 1 | 1:50 / 1 / 9 | 4:04 / 8 / 18 | 2:41 / 1.7 / 11 | 2:02 / 0 / 4.7 |
-| The Hellforge's Heart | 42 | 2:47 / 1 / 6.7 | 1:56 / 0 / 3.7 | 2:38 / 0 / 13 | 2:29 / 0 / 4 | 2:35 / 0 / 6.7 | 2:41 / 0 / 4.3 |
+| The Noon Vault | 31 | 3:25 / 0.3 / 14 | 1:57 / 0 / 11 | 3:44 / 1.7 / 24 | 2:33 / 0 / 4.3 | 2:50 / 0 / 8.3 | 3:13 / 0 / 13 |
+| Rimefall Pass | 33 | 1:58 / 0.3 / 4.7 | 1:42 / 0 / 5 | 2:20 / 0 / 18 | 2:24 / 0 / 5.7 | 1:59 / 0.3 / 3.7 | 2:08 / 0 / 7.3 |
+| The Drowned Mines | 35 | 3:04 / 0.3 / 15 | 2:39 / 1 / 11 | 3:17 / 0.7 / 25 | 3:10 / 0.7 / 8 | 2:58 / 1 / 13 | 3:16 / 0.3 / 13 |
+| The Bellfounders' Halls | 37 | 2:40 / 0 / 10 | 3:10 / 2.3 / 19 | 3:36 / 1 / 31 | 3:07 / 0 / 11 | 3:22 / 1 / 20 | 3:20 / 0 / 15 |
+| The Cold Furnace | 40 | 1:32 / 0 / 2.3 | 1:08 / 0 / 1 | 1:28 / 0 / 8.3 | 1:36 / 0 / 2 | 1:42 / 0 / 3.3 | 1:35 / 0 / 3.3 |
+| The Hellforge's Heart | 41 | 2:31 / 0 / 5.3 | 2:20 / 0 / 5 | 2:37 / 0.3 / 18 | 2:34 / 0 / 3.7 | 2:59 / 0.7 / 14 | 2:32 / 0 / 6 |

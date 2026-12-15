@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.109.0',
+    date: '2026-12-15',
+    notes: [
+      'The Noon Vault and the Cold Furnace have new monster mixes instead of repeating the area before them, and the Cold Furnace has fewer packs.',
+    ],
+  },
+  {
     version: '0.108.0',
     date: '2026-12-15',
     notes: [
