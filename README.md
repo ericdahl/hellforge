@@ -179,6 +179,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.108.0 | | Drawn Shot rides Multishot's middle arrow and shows when ready |
 | 0.107.0 | | Frost Nova hits harder for less mana |
 | 0.106.0 | | War Cry's stun is capped at 2.5 seconds |
 | 0.105.0 | | Sell or salvage all spare magic items at once |

@@ -613,6 +613,16 @@ export class Renderer {
       ctx.fill();
       ctx.restore();
     }
+    if (w.hunt.drawn && p.drawn <= 0 && !p.dead) {
+      // Drawn Shot is ready: a violet light gathers at the bow, breathing slowly, until the next arrow takes it.
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(190,140,255,${0.3 + 0.12 * Math.sin(this.time * 5)})`;
+      ctx.beginPath();
+      ctx.arc(s.x + 9 * z, s.y - 24 * z - lift * z, 6 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     if (p.dead && p.deadT > 0.2) {
       // A dark pool spreads under the fallen hero, as under a fallen monster.
       const g = Math.min(1, p.deadT);
