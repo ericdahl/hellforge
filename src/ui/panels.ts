@@ -141,7 +141,7 @@ function detail(host: PanelHost, context: 'inventory' | 'vendor' | 'stash'): HTM
   const b = baseOf(item);
   const price = sel.from === 'vendor' ? `<div class="gold">Cost: ${buyPrice(item).toLocaleString()} gold</div>` : context === 'vendor' && sel.from === 'inv' ? `<div class="gold">Sell value: ${sellPrice(item).toLocaleString()} gold</div>` : '';
   const tip = h('div', { class: 'tt', html: itemTooltip(item, c, price) });
-  const slot = sel.from === 'equip' ? null : defaultSlot(c, item);
+  const slot = sel.from === 'equip' ? null : defaultSlot(c, item, w.buffTotals());
   if (slot) box.append(...compareView(host, item, slot, tip));
   else box.append(tip);
   const btns = h('div', { class: 'acts' });
@@ -232,13 +232,17 @@ export function itemActions(host: PanelHost, sel: Selection, context: ItemContex
         if (err) host.toast(err, '#ff8a6a');
         else host.select(null);
       };
+      // A ring, or a one-handed weapon for four arms, can go in two places: the one it was compared with is the
+      // right-click.
+      const two = slotsFor(item, w.char).length > 1;
+      const best = two ? defaultSlot(w.char, item, w.buffTotals()) : null;
       if (b.kind === 'ring') {
-        act('Equip Left', 'E', () => equip('ring1'), 'primary', context !== 'vendor');
-        act('Equip Right', 'R', () => equip('ring2'), 'primary');
-      } else if (slotsFor(item, w.char).length > 1) {
+        act('Equip Left', 'E', () => equip('ring1'), 'primary', context !== 'vendor' && best === 'ring1');
+        act('Equip Right', 'R', () => equip('ring2'), 'primary', context !== 'vendor' && best === 'ring2');
+      } else if (two) {
         // The four-armed choose a hand for a one-handed weapon.
-        act('Equip Main Hand', 'E', () => equip('weapon'), 'primary', context !== 'vendor');
-        act('Equip Off Hand', 'R', () => equip('offhand'), 'primary');
+        act('Equip Main Hand', 'E', () => equip('weapon'), 'primary', context !== 'vendor' && best === 'weapon');
+        act('Equip Off Hand', 'R', () => equip('offhand'), 'primary', context !== 'vendor' && best === 'offhand');
       } else act('Equip', 'E', () => equip(), 'primary', context !== 'vendor');
     }
     if (b.kind === 'potion' || b.kind === 'scroll') act(b.kind === 'potion' ? 'Drink' : 'Read', 'U', () => w.useItem(item.uid) && host.select(null), 'primary', context !== 'vendor');
