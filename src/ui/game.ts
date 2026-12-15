@@ -730,6 +730,7 @@ export class Game implements PanelHost {
     const modsOf = (m: Monster) => {
       const mods = [...m.mods.map((x) => MOD_LABEL[x])];
       if (m.def.undead) mods.unshift('Undead');
+      if (m.nemesis) mods.unshift(m.bounty ? `Nemesis: holds ${m.bounty.toLocaleString()} gold` : 'Nemesis');
       if (m.def.rises && !m.rose) mods.push('Rises Again');
       if (m.def.support) mods.push('Wards Allies');
       for (const [k, n] of [['fire', 'Fire'], ['cold', 'Cold'], ['light', 'Lightning'], ['poison', 'Poison'], ['phys', 'Physical']] as const) if (m.res[k] >= 100) mods.push(`Immune to ${n}`);
@@ -1076,6 +1077,10 @@ export class Game implements PanelHost {
         ? `${hall} waits. A portal will take you back to the door of the hall.${cost}`
         : `You will awaken in ${AREA_BY_ID[this.world.homeTown].name}.${cost}`;
     const cause = this.world.killedBy;
+    const nem = hc ? null : this.world.nemesisInfo();
+    const grudge = nem
+      ? h('div', { class: 'ov-nemesis' }, h('b', {}, nem.name), ` waits in ${nem.area}. ${nem.bounty ? `Kill it to win back ${nem.bounty.toLocaleString()} gold.` : 'Kill it to settle the score.'}`)
+      : null;
     this.overlayEl.append(
       h(
         'div',
@@ -1083,6 +1088,7 @@ export class Game implements PanelHost {
         h('div', { class: 'ov-title' }, 'You have died'),
         cause ? h('div', { class: 'ov-cause' }, cause) : null,
         h('div', { class: 'ov-sub' }, sub),
+        grudge,
         recap(this.world.recentHits),
         hall
           ? h('button', {

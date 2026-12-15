@@ -4522,6 +4522,14 @@ export class World {
     });
   }
 
+  /** The nemesis wherever it waits: its name, the area's name and the gold on its head. */
+  nemesisInfo(): { name: string; area: string; bounty: number } | null {
+    const n = this.nemesis;
+    if (!n) return null;
+    const m = (n.area === this.area.def.id ? this.area : this.areas.get(n.area))?.monsters.find((o) => o.id === n.id && !o.dead && o.nemesis);
+    return m ? { name: m.name, area: AREA_BY_ID[n.area]?.name ?? n.area, bounty: m.bounty ?? 0 } : null;
+  }
+
   /** The nemesis, if it waits in the area the hero is in. */
   nemesisHere(): Monster | undefined {
     const n = this.nemesis;
