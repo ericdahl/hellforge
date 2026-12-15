@@ -468,6 +468,12 @@ export class Game implements PanelHost {
         case 'announce':
           // Logged as it happens, so an announcement still waiting its turn (or dropped from the queue) is kept.
           this.logLine(e.sub ? `${e.text}: ${e.sub}` : e.text, e.color);
+          if (e.quiet) {
+            this.hud.spree.classList.remove('rankup');
+            void this.hud.spree.offsetWidth;
+            this.hud.spree.classList.add('rankup');
+            break;
+          }
           // A boss's name waits for any story beat in front of it to be read.
           if (e.boss && this.storyOpen) this.heldAnnounce = e;
           else this.announce(e.text, e.sub, e.color, e.boss);
@@ -558,6 +564,8 @@ export class Game implements PanelHost {
     });
     dodge.addEventListener('contextmenu', (e) => e.preventDefault());
     const spree = h('div', { class: 'spree hidden' }, h('div', { class: 'spree-n' }), h('div', { class: 'spree-t' }), h('div', { class: 'spree-bar' }, h('div', { class: 'spree-fill' })));
+    // The rank flare is played once; after it the counter goes back to popping on each kill.
+    spree.addEventListener('animationend', (e) => { if (e.animationName === 'spree-rank') spree.classList.remove('rankup'); });
     const buffs = h('div', { class: 'buffs' });
     const ember = h('div', { class: 'ember hidden', title: "Vhorza's ember" }, h('span', { class: 'ember-icon' }), h('div', { class: 'ember-bar' }, h('div', { class: 'ember-fill' }), h('div', { class: 'frost-fill' })), h('span', { class: 'ember-t' }));
     // The Forgewright's Heat gauge: a wide bar over the middle of the bottom row, with marks where Slag Burst unlocks and where it leaves fire.

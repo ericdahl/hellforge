@@ -22,8 +22,19 @@ test('a spree shows its counter and announces its rank', async ({ page }, info) 
   });
   await expect(page.locator('.spree-n')).toHaveText('×6');
   await expect(page.locator('.spree-t')).toHaveText('Killing Spree');
-  await expect(page.locator('.announce .an-t')).toHaveText('Killing Spree');
+  // The first ranks flare the counter instead of covering the middle of the screen.
+  await expect(page.locator('.spree')).toHaveClass(/rankup/);
+  await expect(page.locator('.announce')).toHaveCount(0);
   await page.screenshot({ path: `test-results/${info.project.name}-spree.png` });
+  // Massacre is big enough for the middle of the screen.
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const ms = w.area.monsters.filter((m: any) => !m.thief && !m.dead);
+    for (const m of ms.slice(0, 10)) w.damageMonster(m, { phys: 1e7, fire: 0, cold: 0, light: 0, poison: 0 });
+  });
+  await expect(page.locator('.spree-n')).toHaveText('×16');
+  await expect(page.locator('.announce .an-t')).toHaveText('Massacre');
+  await page.screenshot({ path: `test-results/${info.project.name}-spree-massacre.png` });
   // It lapses when the killing stops.
   await expect(page.locator('.spree')).toBeHidden({ timeout: 8000 });
   expect(errors).toEqual([]);
