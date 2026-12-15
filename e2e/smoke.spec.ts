@@ -103,3 +103,37 @@ test('touch joystick moves the hero', async ({ page, isMobile }) => {
   const end = await page.evaluate(() => ({ ...(window as any).game.world.player }));
   expect(Math.hypot(end.x - start.x, end.y - start.y)).toBeGreaterThan(1);
 });
+
+test('a quick tap on the joystick side hits what is there', async ({ page, isMobile }, info) => {
+  test.skip(!isMobile, 'touch only');
+  await page.goto('/?autostart&seed=3');
+  await world(page);
+  // A monster a few tiles to the hero's left on screen, well inside the joystick's side.
+  const at = await page.evaluate(() => {
+    const g = (window as any).game;
+    const w = g.world;
+    w.enterArea('cinder_fields', 'start');
+    w.player.invuln = 99;
+    const m = w.area.monsters.find((x: any) => !x.dead && x.rarity === 'normal' && !x.thief);
+    m.x = w.player.x - 1.6;
+    m.y = w.player.y + 1.6;
+    m.life = m.maxLife = 1e6;
+    g.renderer.cam.snap(w.player.x, w.player.y);
+    const cam = g.renderer.cam;
+    const s = cam.toScreen(m.x, m.y);
+    return { id: m.id, x: s.x, y: s.y - 18 * cam.zoom, zone: cam.w * 0.42 };
+  });
+  expect(at.x).toBeLessThan(at.zone);
+  const cdp = await page.context().newCDPSession(page);
+  // A press held still is not a tap: nothing happens.
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y, id: 1 }] });
+  await page.waitForTimeout(600);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  expect(await page.evaluate((id) => (window as any).game.world.area.monsters.find((m: any) => m.id === id).life, at.id)).toBe(1e6);
+  // A quick one is.
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y, id: 1 }] });
+  await page.waitForTimeout(60);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(() => page.evaluate((id) => (window as any).game.world.area.monsters.find((m: any) => m.id === id).life, at.id), { timeout: 5000 }).toBeLessThan(1e6);
+  await page.screenshot({ path: `test-results/${info.project.name}-joy-tap.png` });
+});
