@@ -24,6 +24,8 @@ test('town services: smith, stash, sage and waypoint', async ({ page }, info) =>
   await page.screenshot({ path: `test-results/${info.project.name}-smith.png` });
   await page.locator('.grid .itm').first().click();
   await page.getByRole('button', { name: /^Sell \(/ }).click();
+  // It has sockets, so the first press only asks.
+  await page.getByRole('button', { name: /^Sell for [\d,]+ gold\?/ }).click();
   await expect(page.locator('.grid .itm')).toHaveCount(0);
   await page.locator('.p-close').click();
 

@@ -4,7 +4,8 @@ import {
   firstRespecEarned, packCharms, playedTime, respecsLeft, sortGrid, STASH_COLS, STASH_ROWS, type Character, type GridEntry,
 } from '../game/character';
 import { type ClassId, baseOf, buyPrice, displayName, gamblePrice, itemColor, LABEL_LEVEL_NAMES, sellPrice, type Item, type LabelLevel, type Slot } from '../game/items';
-import { GAMBLE_KINDS, type SoundId, type World } from '../game/world';
+import { GAMBLE_KINDS, type ShopId, type SoundId, type World } from '../game/world';
+import { sellNeedsConfirm } from '../game/forge';
 import { itemIconUrl } from '../render/icons';
 import { h, isTouch } from './dom';
 import { compareEquip, defaultSlot, isUpgrade } from './compare';
@@ -26,13 +27,15 @@ export type PanelKind = 'inventory' | 'character' | 'skills' | 'healer' | 'smith
 
 export interface Selection {
   uid: number;
-  from: 'inv' | 'equip' | 'stash' | 'vendor';
+  from: 'inv' | 'equip' | 'stash' | 'vendor' | 'buyback';
   slot?: Slot;
 }
 
 export interface PanelHost {
   world: World;
   sel: Selection | null;
+  /** The panel that is open, which says which shop a sale is made to. */
+  readonly panel?: PanelKind | null;
   select(s: Selection | null): void;
   refresh(): void;
   close(): void;
@@ -130,16 +133,19 @@ function detail(host: PanelHost, context: 'inventory' | 'vendor' | 'stash'): HTM
     box.append(h('div', { class: 'hint' }, context === 'vendor' ? 'Tap an item to buy or sell it.' : context === 'stash' ? 'Tap an item to move it between stash and inventory.' : 'Tap an item to see it.'));
     return box;
   }
+  const back = sel.from === 'buyback' ? w.buyback[shopOf(host)].find((e) => e.item.uid === sel.uid) : undefined;
   const it: Item | undefined = sel.from === 'vendor'
     ? w.vendors.healer.find((x) => x.uid === sel.uid) ?? w.vendors.smith.find((x) => x.uid === sel.uid)
-    : w.findItem(sel.uid)?.item;
+    : sel.from === 'buyback' ? back?.item : w.findItem(sel.uid)?.item;
   if (!it) {
     box.append(h('div', { class: 'hint' }, 'Tap an item to see it.'));
     return box;
   }
   const item = it;
   const b = baseOf(item);
-  const price = sel.from === 'vendor' ? `<div class="gold">Cost: ${buyPrice(item).toLocaleString()} gold</div>` : context === 'vendor' && sel.from === 'inv' ? `<div class="gold">Sell value: ${sellPrice(item).toLocaleString()} gold</div>` : '';
+  const price = sel.from === 'vendor' ? `<div class="gold">Cost: ${buyPrice(item).toLocaleString()} gold</div>`
+    : back ? `<div class="gold">Buy back: ${back.price.toLocaleString()} gold, what you sold it for</div>`
+    : context === 'vendor' && sel.from === 'inv' ? `<div class="gold">Sell value: ${sellPrice(item).toLocaleString()} gold</div>` : '';
   const tip = h('div', { class: 'tt', html: itemTooltip(item, c, price) });
   const slot = sel.from === 'equip' ? null : defaultSlot(c, item, w.buffTotals());
   if (slot) box.append(...compareView(host, item, slot, tip));
@@ -203,12 +209,56 @@ export function panelItemContext(kind: PanelKind | null): ItemContext | null {
   return null;
 }
 
+/** The shop a vendor panel belongs to: where a sale goes, and whose buyback it shows. */
+export function shopOf(host: PanelHost): ShopId {
+  return host.panel === 'healer' || host.panel === 'fence' ? host.panel : 'smith';
+}
+
+/** How long a shop's "Are you sure?" waits for the second press. */
+const CONFIRM_MS = 3000;
+/** A sale waiting for its second press, and when it was asked. */
+let shopArmed: { key: string; at: number } | null = null;
+
+/** Forget a half-confirmed sale when a panel is opened afresh. */
+export function resetShopUi() {
+  shopArmed = null;
+}
+
+function shopIsArmed(key: string): boolean {
+  return !!shopArmed && shopArmed.key === key && performance.now() - shopArmed.at < CONFIRM_MS;
+}
+
+/** True on the second press within a few seconds; the first only arms it, and the button says so until it lapses. */
+function shopConfirmed(host: PanelHost, key: string): boolean {
+  if (shopIsArmed(key)) {
+    shopArmed = null;
+    return true;
+  }
+  const a = (shopArmed = { key, at: performance.now() });
+  setTimeout(() => {
+    if (shopArmed !== a) return;
+    shopArmed = null;
+    host.refresh();
+  }, CONFIRM_MS);
+  return false;
+}
+
 /** Everything that can be done with an item; shared by the buttons, the keyboard and right-click. */
 export function itemActions(host: PanelHost, sel: Selection, context: ItemContext): ItemAction[] {
   const w = host.world;
   if (context === 'forge') return forgeActions(host, sel);
   const out: ItemAction[] = [];
   const act = (label: string, key: string | undefined, run: () => void, cls = '', primary = false) => out.push({ label, key, run, cls, primary });
+  if (sel.from === 'buyback') {
+    const shop = shopOf(host);
+    const e = w.buyback[shop].find((x) => x.item.uid === sel.uid);
+    if (e) act(`Buy back (${e.price.toLocaleString()})`, 'B', () => {
+      const err = w.buyBack(shop, e.item.uid);
+      if (err) host.toast(err, '#ff8a6a');
+      else host.select(null);
+    }, 'primary', true);
+    return out;
+  }
   if (sel.from === 'vendor') {
     for (const v of ['healer', 'smith'] as const) {
       const item = w.vendors[v].find((x) => x.uid === sel.uid);
@@ -249,7 +299,23 @@ export function itemActions(host: PanelHost, sel: Selection, context: ItemContex
     if (b.kind === 'gem') {
       w.socketTargets().forEach((t, i) => act(`Socket into ${displayName(t)}`, i === 0 ? 'G' : undefined, () => w.socketGem(item.uid, t.uid) && host.select(null), '', i === 0 && context !== 'vendor'));
     }
-    if (context === 'vendor') act(`Sell (${sellPrice(item).toLocaleString()})`, 'S', () => { w.sell(item.uid); host.select(null); }, 'gold-btn', true);
+    if (context === 'vendor') {
+      const price = sellPrice(item).toLocaleString();
+      const key = `sell:${item.uid}`;
+      const armed = shopIsArmed(key);
+      act(armed ? `Sell for ${price} gold?` : `Sell (${price})`, 'S', () => {
+        if (sellNeedsConfirm(item) && !shopConfirmed(host, key)) {
+          // From a key, right-click or the pad the item may not be the one shown: show it, with the question on its button.
+          if (host.sel?.uid !== item.uid) {
+            host.sel = { uid: item.uid, from: 'inv' };
+            host.toast(`Press again to sell ${displayName(item)} for ${price} gold`, '#e8c860');
+          }
+          return;
+        }
+        w.sell(item.uid, shopOf(host));
+        host.select(null);
+      }, armed ? 'danger sell-sure' : 'gold-btn', true);
+    }
     if (context === 'stash') act(stashShared ? 'To Shared Stash' : 'To Stash', 'X', () => w.toStash(item.uid, stashShared) && host.select(null), '', true);
     if (context === 'inventory') act('Drop', 'D', () => { w.dropFromInventory(item.uid); host.select(null); }, 'danger');
   } else if (sel.from === 'equip' && sel.slot) {
@@ -365,8 +431,27 @@ function vendorPanel(host: PanelHost, kind: 'healer' | 'smith') {
     { class: 'panel vend' },
     header(host, info.name, info.title),
     h('div', { class: 'npc-say' }, greet),
-    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, kind === 'smith' ? h('button', { class: 'btn forge-link', onclick: () => host.open('forge') }, 'Work the Forge') : null, h('div', { class: 'sub' }, 'For sale'), list), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host), sellJunkButton(host)), detail(host, 'vendor')),
+    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, kind === 'smith' ? h('button', { class: 'btn forge-link', onclick: () => host.open('forge') }, 'Work the Forge') : null, h('div', { class: 'sub' }, 'For sale'), list, ...buybackList(host)), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host), sellJunkButton(host)), detail(host, 'vendor')),
   );
+}
+
+/** The last few things sold to this shop, to buy back for what they fetched until the hero leaves town. */
+function buybackList(host: PanelHost): HTMLElement[] {
+  const w = host.world;
+  const c = w.char;
+  const sold = w.buyback[shopOf(host)];
+  const head = h('div', { class: 'sub' }, 'Buy back');
+  if (!sold.length) return [head, h('div', { class: 'dim small buyback-none' }, 'Sold something by mistake? Buy it back here, for what you got, until you leave town.')];
+  const list = h('div', { class: 'vendor buyback' });
+  for (const { item, price } of sold) {
+    const b = baseOf(item);
+    const sel = host.sel?.uid === item.uid;
+    list.append(h('button', { class: `vrow ${sel ? 'sel' : ''}`, 'data-uid': item.uid, 'data-from': 'buyback', onclick: () => host.select(sel ? null : { uid: item.uid, from: 'buyback' }) },
+      h('img', { src: itemIconUrl(item), alt: '', style: { aspectRatio: `${b.w}/${b.h}` } }),
+      h('span', { class: 'vname', style: { color: itemColor(item) } }, displayName(item)),
+      h('span', { class: `vprice ${c.gold < price ? 'red' : 'gold'}` }, price.toLocaleString())));
+  }
+  return [head, list];
 }
 
 /** Sells every plain (white or grey, unworked, gemless) item in the pack in one tap, saying what it comes to first. */
@@ -809,7 +894,7 @@ function fencePanel(host: PanelHost) {
     { class: 'panel vend' },
     header(host, w.npcInfo('fence').name, w.npcInfo('fence').title),
     h('div', { class: 'npc-say' }, w.act === 3 ? 'Dug it out of the drifts myself. Could be a dead man\'s treasure. Could be a dead man\'s socks. Gold first.' : w.act === 2 ? 'The bones have opinions about you. Shall we find out what they are?' : 'Care to try your luck? Every one of these could be a treasure... or not.'),
-    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Gamble'), list), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host)), detail(host, 'vendor')),
+    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Gamble'), list, ...buybackList(host)), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host)), detail(host, 'vendor')),
   );
 }
 

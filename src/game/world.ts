@@ -684,6 +684,19 @@ export interface VendorStock {
   smith: Item[];
 }
 
+/** The shops that buy from the hero. Each keeps its own buyback. */
+export type ShopId = 'healer' | 'smith' | 'fence';
+export const SHOPS: ShopId[] = ['healer', 'smith', 'fence'];
+
+/** An item sold at a shop, and what the hero was paid for it, which is what it costs to buy back. */
+export interface BuybackEntry {
+  item: Item;
+  price: number;
+}
+
+/** How many sold items each shop keeps for buying back. */
+export const BUYBACK_SIZE = 6;
+
 export const GAMBLE_KINDS: ItemKind[] = ['ring', 'amulet', 'weapon', 'armor', 'helm', 'shield', 'gloves', 'boots', 'belt'];
 
 const TAU = Math.PI * 2;
@@ -710,6 +723,8 @@ export class World {
   events: GameEvent[] = [];
   portal: Portal | null = null;
   vendors: VendorStock = { healer: [], smith: [] };
+  /** What each shop will sell back, newest first. Not saved: it is gone when the hero leaves town. */
+  buyback: Record<ShopId, BuybackEntry[]> = { healer: [], smith: [], fence: [] };
   time = 0;
   focusId = -1;
   /** The monster a Hunter's Quarry has marked, or -1. */
@@ -1953,6 +1968,7 @@ export class World {
     this.boss = null;
     this.introduced.clear();
     const a = this.getArea(id);
+    if (a !== prev) this.buyback = { healer: [], smith: [], fence: [] };
     this.area = a;
     if (a.leftAt !== undefined && a !== prev) this.catchUpHomeward(a, this.time - a.leftAt);
     a.leftAt = undefined;
@@ -2736,11 +2752,30 @@ export class World {
     return null;
   }
 
-  sell(uid: number): string | null {
+  /** Sells an item from the pack to a shop, which keeps it a while for buying back at the same price. */
+  sell(uid: number, shop: ShopId = 'smith'): string | null {
     const it = removeFromGrid(this.char.inventory, uid);
     if (!it) return 'Item not found';
-    this.char.gold += sellPrice(it);
-    if (!['potion', 'scroll', 'gem'].includes(baseOf(it).kind)) this.vendors.smith.unshift(it);
+    const price = sellPrice(it);
+    this.char.gold += price;
+    const list = this.buyback[shop];
+    list.unshift({ item: it, price });
+    list.length = Math.min(list.length, BUYBACK_SIZE);
+    this.sound('gold');
+    this.checkCharms();
+    return null;
+  }
+
+  /** Buys back an item sold to this shop since the hero came to town, for what it fetched. */
+  buyBack(shop: ShopId, uid: number): string | null {
+    const list = this.buyback[shop];
+    const i = list.findIndex((e) => e.item.uid === uid);
+    if (i < 0) return 'Sold out';
+    const { item, price } = list[i];
+    if (this.char.gold < price) return 'Not enough gold';
+    if (!addToInventory(this.char, item)) return 'Inventory is full';
+    list.splice(i, 1);
+    this.char.gold -= price;
     this.sound('gold');
     this.checkCharms();
     return null;
@@ -2758,7 +2793,6 @@ export class World {
     for (const e of this.char.inventory.filter((x) => isJunk(x.item))) {
       const it = removeFromGrid(this.char.inventory, e.item.uid)!;
       this.char.gold += sellPrice(it);
-      this.vendors.smith.unshift(it);
     }
     if (out.count) this.sound('gold');
     return out;

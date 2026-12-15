@@ -48,6 +48,10 @@ test('item shortcuts: hover and press a key, or right-click', async ({ page, isM
   await expect(page.locator('.grid .itm')).toHaveCount(1);
   const gold = (await world(page, 'w.char.gold')) as number;
   await hover(page, '.grid .itm');
+  // It has sockets, so the first press only asks.
+  await page.keyboard.press('s');
+  await expect(page.getByRole('button', { name: /^Sell for [\d,]+ gold\?/ })).toBeVisible();
+  await hover(page, '.grid .itm');
   await page.keyboard.press('s');
   await expect(page.locator('.grid .itm')).toHaveCount(0);
   expect(await world(page, 'w.char.gold')).toBeGreaterThan(gold);
