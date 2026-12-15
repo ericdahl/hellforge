@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.110.0',
+    date: '2026-12-15',
+    notes: [
+      'Catacombs Level 2 is smaller, with fewer monster packs.',
+    ],
+  },
+  {
     version: '0.109.0',
     date: '2026-12-15',
     notes: [
