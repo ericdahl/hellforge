@@ -169,7 +169,7 @@ export const SKILLS: SkillDef[] = [
   },
   {
     id: 'frost_nova', name: 'Frost Nova', classId: 'arcanist', reqLevel: 12, prereq: ['frost_shell'], kind: 'nova', element: 'cold',
-    mana: (l) => 9 + l, params: (l) => ({ min: 4 + 4 * l, max: 8 + 5 * l, radius: 4.5, chill: 3 + 0.3 * l }),
+    mana: (l) => 6 + 0.5 * l, params: (l) => ({ min: 10 + 8 * l, max: 16 + 10 * l, radius: 4.5, chill: 3 + 0.3 * l }),
     desc: 'A ring of frost blasts outward from you.',
     lines: (p) => [`Cold Damage: ${p.min}-${p.max}`, `Chill: ${p.chill!.toFixed(1)}s`],
     synergies: [{ skill: 'ice_bolt', pct: 10 }], color: '#bff0ff', glyph: '✳',
