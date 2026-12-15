@@ -179,6 +179,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.95.0 | | Mark of Frailty sounds like a curse |
 | 0.94.0 | | Underforge boons: pick one of three after each warden |
 | 0.93.0 | | Charms work while they are in your pack |
 | 0.92.0 | | Charms drop: small, large and grand |

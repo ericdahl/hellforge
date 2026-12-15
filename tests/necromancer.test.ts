@@ -127,6 +127,20 @@ describe('necromancer', () => {
     expect(1e6 - m.life).toBeCloseTo(100 * (1 + m.curse!.pct / 100));
   });
 
+  it('Mark of Frailty sounds like a curse, not like running out of mana', () => {
+    const w = necro({ frailty: 1 });
+    const m = nextToMonster(w);
+    w.player.invuln = 99;
+    w.player.mana = 1000;
+    w.events.length = 0;
+    w.cmdSkill('frailty', m.x, m.y);
+    run(w, 1);
+    expect(m.curse?.t).toBeGreaterThan(0);
+    const sounds = w.events.filter((e) => e.type === 'sound').map((e) => (e as { id: string }).id);
+    expect(sounds).toContain('curse');
+    expect(sounds).not.toContain('nomana');
+  });
+
   it('Corpse Burst blasts monsters near a corpse', () => {
     const w = necro({ frailty: 1, corpse_burst: 5 });
     const c = corpse(w);

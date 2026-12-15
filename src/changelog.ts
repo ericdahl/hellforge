@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.95.0',
+    date: '2026-12-15',
+    notes: [
+      'Casting Mark of Frailty now sounds like a curse. It used to play the same blip as running out of mana, so a curse that landed sounded like one that failed.',
+    ],
+  },
+  {
     version: '0.94.0',
     date: '2026-12-13',
     notes: [
