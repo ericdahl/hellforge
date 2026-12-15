@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.100.0',
+    date: '2026-12-15',
+    notes: [
+      'When a monster kills you and becomes your nemesis, the death screen says where it waits and how much of your gold it holds.',
+    ],
+  },
+  {
     version: '0.99.0',
     date: '2026-12-15',
     notes: [

@@ -20,6 +20,10 @@ test('the monster that kills the hero is named, announced, and waits on the map'
   });
   await expect(page.locator('.announce').filter({ hasText: `${name} has tasted blood` })).toBeVisible();
   await page.screenshot({ path: `test-results/${info.project.name}-nemesis-announce.png` });
+  // The death screen says where it waits and what it holds.
+  const grudge = page.locator('.ov-nemesis');
+  await expect(grudge).toContainText(`${name} waits in Cinder Fields. Kill it to win back`);
+  await page.screenshot({ path: `test-results/${info.project.name}-nemesis-death.png` });
 
   await page.getByRole('button', { name: 'Respawn in Town' }).click();
   const back = await page.evaluate(() => {
@@ -36,5 +40,14 @@ test('the monster that kills the hero is named, announced, and waits on the map'
   expect(back.bounty).toBeGreaterThan(0);
   await page.waitForTimeout(400);
   await page.screenshot({ path: `test-results/${info.project.name}-nemesis-map.png` });
+  // Targeted, it says what it is and what it holds.
+  await page.evaluate(() => {
+    const w = (window as any).game.world;
+    const n = w.nemesisHere();
+    w.player.x = n.x + 2;
+    w.player.invuln = 99;
+    w.setFocus(n);
+  });
+  await expect(page.locator('.target')).toContainText(`Nemesis: holds ${back.bounty.toLocaleString('en-US')} gold`);
   expect(errors).toEqual([]);
 });
