@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter } from '../src/game/character';
 import { makeItem, UNIQUE_BY_ID } from '../src/game/items';
-import { compareEquip, defaultSlot, isUpgrade } from '../src/ui/compare';
+import { compareEquip, defaultSlot, isUpgrade } from '../src/game/compare';
 
 describe('gear comparison', () => {
   it('shows what a better weapon changes and what it replaces', () => {

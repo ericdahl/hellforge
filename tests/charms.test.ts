@@ -10,7 +10,7 @@ import {
 import { Rng } from '../src/game/rng';
 import { branchInfo } from '../src/game/skilltree';
 import { GAMBLE_KINDS } from '../src/game/world';
-import { defaultSlot, isUpgrade } from '../src/ui/compare';
+import { defaultSlot, isUpgrade } from '../src/game/compare';
 import { itemTooltip } from '../src/ui/tooltip';
 import { makeWorld } from './helpers';
 

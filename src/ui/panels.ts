@@ -8,7 +8,7 @@ import { GAMBLE_KINDS, type ShopId, type SoundId, type World } from '../game/wor
 import { sellNeedsConfirm } from '../game/forge';
 import { itemIconUrl } from '../render/icons';
 import { h, isTouch } from './dom';
-import { compareEquip, defaultSlot, isUpgrade } from './compare';
+import { compareEquip, defaultSlot, isUpgrade } from '../game/compare';
 import { forgeActions, forgeBadge, forgePanel } from './forge';
 import { BOONS, boonTally, boonText, DEPTH_BASE_LEVEL, type BoonId } from '../game/depths';
 import { MONSTERS } from '../game/monsters';
@@ -431,7 +431,7 @@ function vendorPanel(host: PanelHost, kind: 'healer' | 'smith') {
     { class: 'panel vend' },
     header(host, info.name, info.title),
     h('div', { class: 'npc-say' }, greet),
-    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, kind === 'smith' ? h('button', { class: 'btn forge-link', onclick: () => host.open('forge') }, 'Work the Forge') : null, h('div', { class: 'sub' }, 'For sale'), list, ...buybackList(host)), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host), sellJunkButton(host)), detail(host, 'vendor')),
+    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, kind === 'smith' ? h('button', { class: 'btn forge-link', onclick: () => host.open('forge') }, 'Work the Forge') : null, h('div', { class: 'sub' }, 'For sale'), list, ...buybackList(host)), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host), bulkSell(host)), detail(host, 'vendor')),
   );
 }
 
@@ -452,6 +452,36 @@ function buybackList(host: PanelHost): HTMLElement[] {
       h('span', { class: `vprice ${c.gold < price ? 'red' : 'gold'}` }, price.toLocaleString())));
   }
   return [head, list];
+}
+
+/** The buttons that sell many things at once, under a shop's view of the pack. */
+function bulkSell(host: PanelHost) {
+  return h('div', { class: 'bulk-sell' }, sellJunkButton(host), sellMagicButton(host));
+}
+
+/**
+ * Sells every spare magic item in the pack (none an upgrade, worked at the forge, socketed, or a charm), on a second
+ * press, saying what it comes to first.
+ */
+function sellMagicButton(host: PanelHost) {
+  const w = host.world;
+  const { count, gold } = w.magicForSale();
+  const armed = !!count && shopIsArmed('sellMagic');
+  const what = `${count} magic item${count > 1 ? 's' : ''}`;
+  return h(
+    'button',
+    {
+      class: `btn sell-magic${armed ? ' danger' : ''}`, disabled: !count,
+      onclick: () => {
+        if (!shopConfirmed(host, 'sellMagic')) return host.refresh();
+        const r = w.sellMagic();
+        if (r.count) host.toast(`Sold ${r.count} magic item${r.count > 1 ? 's' : ''} for ${r.gold.toLocaleString()} gold`, '#e8c860');
+        host.select(null);
+        host.refresh();
+      },
+    },
+    !count ? 'No spare magic items' : armed ? `Sell ${what} for ${gold.toLocaleString()} gold?` : `Sell ${what} (${gold.toLocaleString()} gold)`,
+  );
 }
 
 /** Sells every plain (white or grey, unworked, gemless) item in the pack in one tap, saying what it comes to first. */
@@ -894,7 +924,7 @@ function fencePanel(host: PanelHost) {
     { class: 'panel vend' },
     header(host, w.npcInfo('fence').name, w.npcInfo('fence').title),
     h('div', { class: 'npc-say' }, w.act === 3 ? 'Dug it out of the drifts myself. Could be a dead man\'s treasure. Could be a dead man\'s socks. Gold first.' : w.act === 2 ? 'The bones have opinions about you. Shall we find out what they are?' : 'Care to try your luck? Every one of these could be a treasure... or not.'),
-    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Gamble'), list, ...buybackList(host)), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host)), detail(host, 'vendor')),
+    h('div', { class: 'p-body three' }, h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Gamble'), list, ...buybackList(host)), h('div', { class: 'col' }, h('div', { class: 'sub' }, 'Your inventory'), grid(host, c.inventory, INV_COLS, INV_ROWS, 'inv'), goldRow(host), bulkSell(host)), detail(host, 'vendor')),
   );
 }
 

@@ -14,7 +14,7 @@ import {
   isDepthId, rollBoons, dailyBoonSeed, type BoonId,
 } from './depths';
 import { DEED_BY_ID, deedReward, type DeedId } from './deeds';
-import { forgeApply, isJunk, type ForgeAction, type ForgeResult } from './forge';
+import { forgeApply, isJunk, spareMagic, type ForgeAction, type ForgeResult } from './forge';
 import { hireCost, hirelingName, HIRELINGS, reviveCost, type HireKind } from './hireling';
 import { ERRAND_TOWN, STRANGER_NAME, WYRM_AREA, WYRM_FROM, YIELD_ANGRY, YIELD_AT, type StrangerTalk, type WyrmState, type WyrmTalk } from './wyrm';
 import { FLOOR, floodDistances, GATE, generateLevel, idx, isWalkable, nearestFloor, WALL, type Exit, type Level, type Point, type Prop, type Rect } from './map';
@@ -2798,6 +2798,33 @@ export class World {
     return out;
   }
 
+  /** The magic items in the pack that could go in one go: none an upgrade, worked at the forge, socketed, or a charm. */
+  spareMagic(): Item[] {
+    return spareMagic(this.char, this.buffTotals());
+  }
+
+  /** What selling every spare magic item would fetch. */
+  magicForSale(): { count: number; gold: number } {
+    const items = this.spareMagic();
+    return { count: items.length, gold: items.reduce((n, it) => n + sellPrice(it), 0) };
+  }
+
+  /** Sells every spare magic item in the pack. Like Sell junk, they don't wait in the shop's buyback. */
+  sellMagic(): { count: number; gold: number } {
+    const out = this.magicForSale();
+    for (const it of this.spareMagic()) {
+      removeFromGrid(this.char.inventory, it.uid);
+      this.char.gold += sellPrice(it);
+    }
+    if (out.count) this.sound('gold');
+    return out;
+  }
+
+  /** Salvages every spare magic item in the pack at the forge. */
+  salvageMagic(): ForgeResult {
+    return this.forge({ type: 'salvageMagic', uids: this.spareMagic().map((it) => it.uid) });
+  }
+
   gambleBuy(kind: ItemKind): Item | string {
     const price = gamblePrice(kind, this.char.level);
     if (this.char.gold < price) return 'Not enough gold';
@@ -2815,7 +2842,7 @@ export class World {
     const r = forgeApply(this.char, this.forgeRng, action);
     if (!r.ok) return r;
     this.refreshStats();
-    this.sound(r.outcome === 'shatter' ? 'shatter' : r.outcome === 'crack' ? 'crack' : r.type === 'quench' ? 'quench' : r.type === 'salvage' || r.type === 'salvageJunk' ? 'thud' : 'anvil');
+    this.sound(r.outcome === 'shatter' ? 'shatter' : r.outcome === 'crack' ? 'crack' : r.type === 'quench' ? 'quench' : r.type === 'salvage' || r.type === 'salvageJunk' || r.type === 'salvageMagic' ? 'thud' : 'anvil');
     if (r.tone === 'great') this.sound(r.item && (r.item.rarity === 'unique' || r.item.rarity === 'set') && r.type === 'smelt' ? 'unique' : 'rare');
     const at = this.interactPos({ kind: 'forge' });
     // Panels pause the world, so effects wait for it to resume: one burst is enough, however many jobs were done.

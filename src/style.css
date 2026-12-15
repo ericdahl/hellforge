@@ -1360,3 +1360,8 @@ button {
 @media (min-width: 561px) and (min-height: 461px) {
   .col:has(> .vendor.buyback) > .vendor:not(.buyback) { max-height: calc(62vh - 160px); }
 }
+
+/* Selling or salvaging many items at once: side by side where there is room, else one above the other. */
+.bulk-sell, .bulk-salvage { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.bulk-sell > .btn, .bulk-salvage > .btn { flex: 1 1 150px; margin-top: 0; }
+.crucible .bulk-salvage { margin-top: 0; }

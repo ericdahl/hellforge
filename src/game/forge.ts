@@ -1,4 +1,5 @@
-import { addToInventory, ESSENCE_TYPES, removeFromGrid, type Character, type EssenceType } from './character';
+import { addToInventory, ESSENCE_TYPES, removeFromGrid, type Buffs, type Character, type EssenceType } from './character';
+import { isUpgrade } from './compare';
 import {
   AFFIXES, affixFits, baseInTier, baseOf, describeMods, displayName, forgeLevel, generateItem, isCharm, isEquipment, MAX_FORGE_LEVEL, scaleModValue,
   SET_PIECES, setPiecesAt, TIER_LABELS, TIER_MULT, TIER_NAMES, tierOf, UNIQUE_BY_ID, uniquesAt,
@@ -322,6 +323,20 @@ export function sellNeedsConfirm(item: Item): boolean {
   return item.rarity === 'rare' || item.rarity === 'set' || item.rarity === 'unique' || isWorked(item) || item.sockets > 0 || item.gems.length > 0 || isCharm(item);
 }
 
+/**
+ * A magic item nobody would miss: not an upgrade, never worked at the forge, no sockets, not a charm. These are what
+ * "Sell N magic items" and "Salvage N magic items" take.
+ */
+export function isSpareMagic(c: Character, item: Item, buffs: Buffs = {}): boolean {
+  return item.rarity === 'magic' && item.identified && isEquipment(baseOf(item)) && !isWorked(item) && !item.sockets && !item.gems.length
+    && !isUpgrade(c, item, buffs);
+}
+
+/** The spare magic items in the backpack (see isSpareMagic). */
+export function spareMagic(c: Character, buffs: Buffs = {}): Item[] {
+  return c.inventory.filter((e) => isSpareMagic(c, e.item, buffs)).map((e) => e.item);
+}
+
 /** Whether salvaging deserves a second look first. */
 export function salvageNeedsConfirm(item: Item): boolean {
   return item.rarity === 'rare' || item.rarity === 'set' || item.rarity === 'unique' || !!item.forge || item.gems.length > 0;
@@ -345,6 +360,8 @@ export type ForgeAction =
   | { type: 'salvage'; uid: number }
   /** Salvages every plain item in the backpack at once. */
   | { type: 'salvageJunk' }
+  /** Salvages these magic items from the backpack at once: the spare ones, as `spareMagic` finds them. */
+  | { type: 'salvageMagic'; uids: number[] }
   /** `strike` is how well the optional hammer blow was timed, 0..1. */
   | { type: 'heat'; uid: number; strike?: number }
   /** `affix` indexes itemAffixes(item). */
@@ -427,6 +444,11 @@ export function forgePreview(c: Character, a: ForgeAction): ForgePreview {
   switch (a.type) {
     case 'salvageJunk':
       return { cost: FREE, error: c.inventory.some((e) => isJunk(e.item)) ? null : 'No plain items to salvage' };
+    case 'salvageMagic': {
+      if (!a.uids.length) return fail('No magic items to salvage');
+      const ok = a.uids.every((uid) => c.inventory.some((e) => e.item.uid === uid && e.item.rarity === 'magic' && isEquipment(baseOf(e.item))));
+      return ok ? { cost: FREE, error: null } : fail('Item not found');
+    }
     case 'salvage': {
       const at = locate(c, a.uid);
       if (!at) return fail('Item not found');
@@ -611,6 +633,19 @@ export function forgeApply(c: Character, rng: Rng, a: ForgeAction): ForgeResult 
       gain(c, gained);
       xp = n;
       res = { ok: true, type: a.type, text: `Salvaged ${n} plain item${n > 1 ? 's' : ''}: ${materialsText(gained)}`, tone: 'plain', gained };
+      break;
+    }
+    case 'salvageMagic': {
+      const gained: Materials = { cinders: 0, essences: {} };
+      for (const uid of a.uids) {
+        const got = salvageYield(c, removeFromGrid(c.inventory, uid)!, rng);
+        gained.cinders += got.cinders;
+        for (const e of ESSENCE_TYPES) if (got.essences[e]) gained.essences[e] = (gained.essences[e] ?? 0) + got.essences[e]!;
+      }
+      gain(c, gained);
+      const n = a.uids.length;
+      xp = 2 * n;
+      res = { ok: true, type: a.type, text: `Salvaged ${n} magic item${n > 1 ? 's' : ''}: ${materialsText(gained)}`, tone: 'plain', gained };
       break;
     }
     case 'heat': {

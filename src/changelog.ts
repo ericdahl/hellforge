@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.105.0',
+    date: '2026-12-15',
+    notes: [
+      'New buttons sell every spare magic item at once at any shop, the gambler included (she also gets Sell junk now), or salvage them all at the forge. Spare means not an upgrade and not a charm, forged, socketed or sealed. Each asks for a second press.',
+    ],
+  },
+  {
     version: '0.104.0',
     date: '2026-12-15',
     notes: [
