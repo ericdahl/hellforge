@@ -111,8 +111,9 @@ function necroThink(w: World) {
   if (lvl('bone_ward') && !p.buffs.bone_ward && p.mana > 30) return w.cmdSkill('bone_ward', p.x, p.y);
   if (lvl('grave_golem') && !w.minions.some((m) => m.ally === 'golem') && p.mana > 40) return w.cmdSkill('grave_golem', p.x + 1, p.y);
   if (corpse && skels < max) return w.cmdSkill('raise_skeleton', corpse.x, corpse.y);
-  const boss = w.area.monsters.find((m) => !m.dead && m.superId && Math.hypot(m.x - p.x, m.y - p.y) < 8);
-  if (lvl('frailty') && boss && !(boss.curse && boss.curse.t > 0)) w.cmdSkill('frailty', boss.x, boss.y);
+  // Curse whatever is worth it, as a player would: a boss, a champion pack, a unique and its minions.
+  const elite = w.area.monsters.find((m) => !m.dead && !m.calm && (m.superId || m.rarity !== 'normal') && Math.hypot(m.x - p.x, m.y - p.y) < 8);
+  if (lvl('frailty') && elite && !(elite.curse && elite.curse.t > 0)) w.cmdSkill('frailty', elite.x, elite.y);
 }
 
 /**

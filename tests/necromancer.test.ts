@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { learnSkill } from '../src/game/character';
-import { elemDamage, type World } from '../src/game/world';
+import { BONE_EMBER, elemDamage, EMBER_TIME, type World } from '../src/game/world';
 import { makeWorld, nextToMonster, run } from './helpers';
 
 function necro(skills: Record<string, number> = {}) {
@@ -139,6 +139,20 @@ describe('necromancer', () => {
     const sounds = w.events.filter((e) => e.type === 'sound').map((e) => (e as { id: string }).id);
     expect(sounds).toContain('curse');
     expect(sounds).not.toContain('nomana');
+  });
+
+  it('bone spells feed the ember in the cold as they strike', () => {
+    const w = necro({ bone_shards: 5 });
+    const m = nextToMonster(w);
+    w.player.invuln = 99;
+    m.life = m.maxLife = 1e6;
+    Object.defineProperty(w, 'cold', { get: () => true });
+    w.ember = 0.5;
+    w.cmdSkill('bone_shards', m.x, m.y, m.id);
+    run(w, 0.5);
+    expect(m.life).toBeLessThan(m.maxLife);
+    // Every shard that lands gives a little, while the ember itself burns down by 0.5s / EMBER_TIME.
+    expect(w.ember).toBeGreaterThan(0.5 + BONE_EMBER - 0.5 / EMBER_TIME);
   });
 
   it('Corpse Burst blasts monsters near a corpse', () => {
