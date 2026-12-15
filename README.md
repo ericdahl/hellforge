@@ -179,6 +179,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.101.0 | | How to Play is offered at the start and covers newer systems |
 | 0.100.0 | | The death screen names your nemesis's area and bounty |
 | 0.99.0 | | Rings and four-armed weapons compare with the slot they improve |
 | 0.98.0 | | Early spree ranks flare the kill counter instead of a banner |

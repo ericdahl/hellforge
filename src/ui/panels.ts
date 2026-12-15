@@ -885,7 +885,7 @@ function helpPanel(host: PanelHost) {
     ['Item labels', 'Menu: All, Magic and better, Rare and better, Off', 'Z cycles them', 'D-pad down cycles them'],
     ['Potions', 'Tap a potion slot (hold for details)', '1 health, 2 mana, 3 rejuvenation', 'LT health · hold LT and pull RT for mana · RT rejuvenation'],
     ['Town Portal', 'Portal button', 'T', 'RB'],
-    ['Panels', 'Bottom buttons', 'I inventory · C character · K skills · M/Tab map', 'D-pad up inventory, left character, right skills · Start menu · Select map · in a panel, LB and RB switch between them and B closes'],
+    ['Panels', 'Buttons along the bottom; map ◈ and menu ≡ at the top right', 'I inventory · C character · K skills · M/Tab map', 'D-pad up inventory, left character, right skills · Start menu · Select map · in a panel, LB and RB switch between them and B closes'],
     ['Skill tree', 'Tap a skill, then Learn', 'Click a skill, then Learn. Lines show what each skill requires', 'D-pad to a skill and A, then A on Learn'],
     ['Items', 'Tap an item, then a button', 'Hover an item: E equip/unequip · U use · S sell · B buy · D drop · X stash/inventory · G socket. Right-click for the main action', 'D-pad to an item and A, then A on a button. X does the main action (equip, drink, buy, sell, stash)'],
     ['The Forge', 'Tap an item, then a job', 'Hover an item: H heat · J strike by hand · T temper · Q quench · L ember-seal · P punch socket · M crucible · S salvage', 'D-pad to an item and A, then A on a job. A strikes the hammer, B steps back'],
@@ -912,16 +912,20 @@ function helpPanel(host: PanelHost) {
     ['Fighting', [
       'Dodging makes you untouchable for a moment and cuts short a swing or a cast. Kill quickly to build a <span class="gold2">spree</span>: each rank makes you faster, kills worth more experience, and gives you a second wind.',
       'Red and blue soul orbs restore life and mana when you walk over them. A <span class="gold2">Tithe Imp</span> drops gold with every blow and a hoard if you kill it before it escapes. A purple Cursed Shrine calls an ambush and pays out if you survive it. Clearing an area completely earns a reward.',
+      'Skills sleep in town, except beside the <span class="gold2">training dummy</span>, which shows the damage you deal each second: try a new skill or a new weapon on it.',
+      'A monster that kills you becomes your <span class="gold2">nemesis</span>: it takes a name, grows stronger, and keeps the gold your death cost. It waits where it killed you, marked on the map. Kill it to win the gold back.',
       'The <span class="gold2">captain</span> in every town hires out one companion at a time: a Shieldbearer, a Bowman or an Ember-Keeper. They fight at your level, follow you between areas, and can be brought back at any captain for a fee if they fall.',
     ]],
     ['Loot and growth', [
       'Gear drops in <span class="blue">magic</span>, <span class="rare">rare</span>, <span class="green">set</span> and <span class="uniq">unique</span> qualities. Rare, set and unique items drop unidentified: the sage in each town identifies them for free. Insert gems into socketed gear. A small green arrow on an item means it would be a plain upgrade: everything it changes gets better.',
       'Each level grants 5 stat points and 1 skill point. Higher difficulties lower your resistances, so collect resist gear. Slaying Vhorza on Normal earns a <span class="gold2">respec</span>, and so does each difficulty you finish. It is spent from the Character or Skills panel: every point comes back to be placed again.',
       'At <span class="gold2">the Forge</span> beside the blacksmith, salvage loot you do not need into Cinders and Essences, then spend them on the gear you keep: Heat it up to +10, Temper or Quench its affixes, Smelt three items into a better one. Heating past +5 can fail and crack the item back a level. Forge mastery grows with every job and teaches new ones.',
+      '<span class="gold2">Charms</span> work while they are in your backpack, not the stash. Only one grand charm for each skill branch counts.',
+      '<span class="gold2">Deeds</span>, listed on the Character panel, are twelve goals, each paying gold or Cinders once. The <span class="gold2">Collection</span>, on the title screen, shows every unique and set piece any of your heroes has found.',
     ]],
     ['Later on', [
       'In the north the cold is loose. <span class="gold2">Vhorza\'s ember</span> (the glowing bar at the top left) burns down away from fire, faster in a whiteout. Stand near a fire or walk past a brazier to light it and feed the ember; your own fire spells and burning blades feed it a little. If it goes out, frostbite slows and then wounds you, and the monsters heal. Kill Hearth-Eaters first: they drink the ember.',
-      'Finish the Ember Road and <span class="gold2">the Underforge</span> opens at every waypoint: an endless descent, one monster level harder a floor. A warden holds the stairs on each floor, every fifth floor is a boss, and deeper floors carry afflictions that everything on them shares. The deeper you go, the better the loot and the more Cinders each warden leaves for the Forge. The <span class="gold2">Daily Descent</span> beside it gives everyone the same floors each day, from the first floor down; only your first run each day counts.',
+      'Finish the Ember Road and <span class="gold2">the Underforge</span> opens at every waypoint: an endless descent, one monster level harder a floor. A warden holds the stairs on each floor (beat it and choose one of three <span class="gold2">boons</span> that last the rest of that descent), every fifth floor is a boss, and deeper floors carry afflictions that everything on them shares. The deeper you go, the better the loot and the more Cinders each warden leaves for the Forge. The <span class="gold2">Daily Descent</span> beside it gives everyone the same floors each day, from the first floor down; only your first run each day counts.',
     ]],
   ];
   const section = ([title, paras]: [string, string[]]) =>

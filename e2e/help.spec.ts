@@ -18,3 +18,22 @@ test('How to Play shows this class and this device', async ({ page }, info) => {
   await page.screenshot({ path: `test-results/${info.project.name}-help.png` });
   expect(errors).toEqual([]);
 });
+
+// A new hero is offered How to Play on the way in, and it covers the newer systems.
+test('the opening story offers How to Play', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await page.locator('.class-card', { hasText: 'Hunter' }).click();
+  await page.locator('.name-in').fill('Wren');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page.locator('.ov-box.story')).toBeVisible();
+  await page.screenshot({ path: `test-results/${info.project.name}-opening.png` });
+  await page.locator('.ov-box.story').getByRole('button', { name: 'How to Play' }).click();
+  const help = page.locator('.panel.help');
+  await expect(help).toBeVisible();
+  await expect(page.locator('.ov-box.story')).toBeHidden();
+  for (const word of ['training dummy', 'nemesis', 'Charms', 'Deeds', 'Collection', 'boons']) await expect(help).toContainText(word);
+  await page.screenshot({ path: `test-results/${info.project.name}-help-opening.png` });
+  expect(errors).toEqual([]);
+});
