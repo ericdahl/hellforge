@@ -36,6 +36,39 @@ describe('gear comparison', () => {
     expect(compareEquip(c, ring, 'ring1').changes).toEqual([]);
   });
 
+  it('with both rings worn, a ring is compared with the one it beats', () => {
+    const c = createCharacter('T', 'arcanist');
+    const weak = makeItem('ring');
+    weak.mods = [{ stat: 'fireRes', value: 5 }];
+    const strong = makeItem('ring');
+    strong.mods = [{ stat: 'fireRes', value: 30 }];
+    c.equipment.ring1 = strong;
+    c.equipment.ring2 = weak;
+    const ring = makeItem('ring');
+    ring.mods = [{ stat: 'fireRes', value: 20 }];
+    // Better than the right ring only: compared with the right ring, and an upgrade.
+    expect(defaultSlot(c, ring)).toBe('ring2');
+    expect(isUpgrade(c, ring)).toBe(true);
+    // Worse than both: not an upgrade wherever it goes.
+    const poor = makeItem('ring');
+    poor.mods = [{ stat: 'fireRes', value: 2 }];
+    expect(isUpgrade(c, poor)).toBe(false);
+  });
+
+  it("a Hiveborn's one-handed weapon is compared with the hand it beats", () => {
+    const c = createCharacter('T', 'hiveborn');
+    const main = makeItem('hand_axe');
+    main.mods = [{ stat: 'coldRes', value: 30 }];
+    const off = makeItem('hand_axe');
+    off.mods = [{ stat: 'coldRes', value: 5 }];
+    c.equipment.weapon = main;
+    c.equipment.offhand = off;
+    const axe = makeItem('hand_axe');
+    axe.mods = [{ stat: 'coldRes', value: 20 }];
+    expect(defaultSlot(c, axe)).toBe('offhand');
+    expect(isUpgrade(c, axe)).toBe(true);
+  });
+
   it('lower cast time counts as better', () => {
     const c = createCharacter('T', 'arcanist');
     const amu = makeItem('amulet');

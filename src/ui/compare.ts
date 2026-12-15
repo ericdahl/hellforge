@@ -17,11 +17,24 @@ export interface Comparison {
   changes: StatChange[];
 }
 
-/** The slot an item would be equipped into by default: a free one, else the first. */
-export function defaultSlot(c: Character, item: Item): Slot | null {
+/**
+ * The slot to compare an item with, and equip it into by default: a free one; else, when it fits more than one (a
+ * ring, or a one-handed weapon for four arms), the one where it does the most good; else the only one.
+ */
+export function defaultSlot(c: Character, item: Item, buffs: Buffs = {}): Slot | null {
   const slots = slotsFor(item, c);
   if (!slots.length) return null;
-  return slots.find((s) => !c.equipment[s]) ?? slots[0];
+  const free = slots.find((s) => !c.equipment[s]);
+  if (free || slots.length === 1) return free ?? slots[0];
+  // Each stat that gets better counts one, each that gets worse counts one against; the first slot wins a tie.
+  const score = (s: Slot) => compareEquip(c, item, s, buffs).changes.reduce((n, ch) => n + Math.sign(ch.better), 0);
+  let best = slots[0];
+  let bestScore = score(best);
+  for (const s of slots.slice(1)) {
+    const v = score(s);
+    if (v > bestScore) (best = s), (bestScore = v);
+  }
+  return best;
 }
 
 /** What wearing `item` in `slot` would change, compared with the current gear. */
@@ -102,7 +115,7 @@ export function statChanges(now: Stats, next: Stats): StatChange[] {
 export function isUpgrade(c: Character, item: Item, buffs: Buffs = {}): boolean {
   const b = baseOf(item);
   if (!item.identified || b.kind === 'potion' || b.kind === 'gem' || b.kind === 'scroll') return false;
-  const slot = defaultSlot(c, item);
+  const slot = defaultSlot(c, item, buffs);
   if (!slot || requirementError(c, item)) return false;
   const cmp = compareEquip(c, item, slot, buffs);
   // Trading a power, in or out, is the player's call: no plain upgrade arrow.

@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.99.0',
+    date: '2026-12-15',
+    notes: [
+      'A new ring, or a weapon for the Hiveborn\'s four hands, is now compared with the slot it would improve most (or an empty one), not always the left ring or first hand. Right-click equips it there.',
+    ],
+  },
+  {
     version: '0.98.0',
     date: '2026-12-15',
     notes: [

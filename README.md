@@ -179,6 +179,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.99.0 | | Rings and four-armed weapons compare with the slot they improve |
 | 0.98.0 | | Early spree ranks flare the kill counter instead of a banner |
 | 0.97.0 | | Skills in town, missing potions and blocked teleports say why nothing happened |
 | 0.96.0 | | Announcements go in the Message Log |
