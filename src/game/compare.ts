@@ -1,5 +1,5 @@
-import { computeStats, displacedBy, requirementError, slotsFor, type Buffs, type Character, type Stats } from '../game/character';
-import { baseOf, itemPower, type Item, type Slot } from '../game/items';
+import { computeStats, displacedBy, requirementError, slotsFor, type Buffs, type Character, type Stats } from './character';
+import { baseOf, itemPower, type Item, type Slot } from './items';
 
 export interface StatChange {
   label: string;

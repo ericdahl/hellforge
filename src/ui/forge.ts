@@ -401,13 +401,27 @@ function crucible(host: PanelHost): HTMLElement {
   const p = forgePreview(c, { type: 'smelt', uids: ui.crucible });
   const full = ui.crucible.length === 3;
   const junk = c.inventory.filter((e) => isJunk(e.item)).length;
+  const magic = w.spareMagic().length;
+  const magicArmed = !!magic && ui.confirm === 'salvageMagic';
+  const magicText = `${magic} magic item${magic > 1 ? 's' : ''}`;
   return h('div', { class: 'crucible' },
     h('div', { class: 'cru-row' },
       slots,
       h('div', { class: 'cru-info small' },
         h('div', { class: full && p.error ? 'red' : 'dim' }, full ? p.error ?? `${p.note}. ${costText(p.cost)}` : 'Crucible: add three items of one type and rarity.'),
         h('button', { class: 'btn primary', disabled: !full || !!p.error, onclick: () => { run(host, { type: 'smelt', uids: ui.crucible }); host.refresh(); } }, 'Smelt'))),
-    h('button', { class: 'btn', disabled: !junk, onclick: () => { run(host, { type: 'salvageJunk' }); host.refresh(); } }, junk ? `Salvage all ${junk} plain item${junk > 1 ? 's' : ''}` : 'No plain items to salvage'));
+    h('div', { class: 'bulk-salvage' },
+      h('button', { class: 'btn', disabled: !junk, onclick: () => { run(host, { type: 'salvageJunk' }); host.refresh(); } }, junk ? `Salvage all ${junk} plain item${junk > 1 ? 's' : ''}` : 'No plain items to salvage'),
+      // Spare magic items: none an upgrade, worked, socketed or a charm. They are worth a second press.
+      h('button', {
+        class: `btn salvage-magic${magicArmed ? ' danger' : ''}`, disabled: !magic,
+        onclick: () => {
+          if (confirmed(host, 'salvageMagic')) {
+            run(host, { type: 'salvageMagic', uids: w.spareMagic().map((it) => it.uid) });
+            host.refresh();
+          }
+        },
+      }, !magic ? 'No spare magic items' : magicArmed ? `Really salvage ${magicText}?` : `Salvage ${magicText}`)));
 }
 
 export function forgePanel(host: PanelHost): HTMLElement {

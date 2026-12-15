@@ -179,6 +179,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.105.0 | | Sell or salvage all spare magic items at once |
 | 0.104.0 | | Shops keep a buyback list; valuables ask twice before selling |
 | 0.103.0 | | Uniques and set pieces deep in the game come on stronger bases |
 | 0.102.0 | | Quick taps on the joystick side of a touch screen act on what is there |

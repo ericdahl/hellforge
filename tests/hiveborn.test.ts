@@ -3,7 +3,7 @@ import { addToInventory, archeryBonus, CLASSES, computeStats, createCharacter, F
 import { AFFIXES, baseOf, makeItem, SETS, UNIQUES, type Item } from '../src/game/items';
 import { MONSTERS } from '../src/game/monsters';
 import { classSkills, SKILL_BY_ID } from '../src/game/skills';
-import { compareEquip, defaultSlot } from '../src/ui/compare';
+import { compareEquip, defaultSlot } from '../src/game/compare';
 import { itemTooltip } from '../src/ui/tooltip';
 import { elemDamage, type Monster, type World } from '../src/game/world';
 import { makeWorld, run } from './helpers';

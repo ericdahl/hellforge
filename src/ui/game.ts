@@ -13,7 +13,7 @@ import { forgeKey, resetForgeUi } from './forge';
 import { BUZZ, Haptics } from './haptics';
 import { PadNav, type NavDir } from './padnav';
 import { aimOffset, GamepadInput, PAD, PAD_REACH, padMoveTarget, padPick, screenDirToWorld } from './gamepad';
-import { isUpgrade } from './compare';
+import { isUpgrade } from '../game/compare';
 import { itemActions, panelItemContext, renderPanel, resetRespecUi, resetShopUi, resetStashUi, type PanelHost, type PanelKind, type Selection } from './panels';
 import { resetSkillUi } from './skilltree';
 import { dailyCard } from './daily';
