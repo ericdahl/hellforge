@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.96.0',
+    date: '2026-12-15',
+    notes: [
+      'Big announcements (deeds earned, your nemesis, areas purged, ambushes, sprees and bosses) now also go in the Message Log, so you can read them after they leave the screen.',
+    ],
+  },
+  {
     version: '0.95.0',
     date: '2026-12-15',
     notes: [

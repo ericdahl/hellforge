@@ -466,6 +466,8 @@ export class Game implements PanelHost {
           this.renderer.flash(e.color, e.a);
           break;
         case 'announce':
+          // Logged as it happens, so an announcement still waiting its turn (or dropped from the queue) is kept.
+          this.logLine(e.sub ? `${e.text}: ${e.sub}` : e.text, e.color);
           // A boss's name waits for any story beat in front of it to be read.
           if (e.boss && this.storyOpen) this.heldAnnounce = e;
           else this.announce(e.text, e.sub, e.color, e.boss);
@@ -869,9 +871,13 @@ export class Game implements PanelHost {
   /** The last messages shown, newest last, for the Message Log in the menu. */
   readonly log: { text: string; color: string }[] = [];
 
-  toast(text: string, color = '#e8e2d0') {
+  private logLine(text: string, color: string) {
     this.log.push({ text, color });
     if (this.log.length > LOG_LINES) this.log.shift();
+  }
+
+  toast(text: string, color = '#e8e2d0') {
+    this.logLine(text, color);
     const el = h('div', { class: 'msg', style: { color } }, text);
     this.hud.msgs.append(el);
     while (this.hud.msgs.children.length > 5) this.hud.msgs.firstElementChild!.remove();
