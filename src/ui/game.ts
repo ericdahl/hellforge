@@ -21,6 +21,9 @@ import { reportHero } from './usage';
 import { addToCollection, loadCollection, loadSettings, loadShared, saveCharacter, saveCollection, saveSettings, saveShared, type Settings, type ToggleSetting } from './save';
 
 const TOUCH_JOY_ZONE = 0.42;
+/** A press on the joystick's side that moves less than this many pixels, and lifts within JOY_TAP_MS, is a tap. */
+const JOY_TAP_SLOP = 10;
+const JOY_TAP_MS = 300;
 
 /** The pad buttons for hotbar slots 1 to 4, and what each is called on the hotbar. */
 const PAD_SLOTS = [PAD.A, PAD.X, PAD.Y, PAD.B];
@@ -99,7 +102,7 @@ export class Game implements PanelHost {
   private raf = 0;
   private held: { slot: number; t: number } | null = null;
   private mouse = { x: 0, y: 0, left: false, right: false, shift: false, repeat: 0 };
-  private joy: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
+  private joy: { id: number; ox: number; oy: number; x: number; y: number; t: number; moved: boolean } | null = null;
   private drag: { id: number; x: number; y: number; t: number; moved: boolean } | null = null;
   private hudCache: Record<string, string> = {};
   private paused = false;
@@ -1192,7 +1195,7 @@ export class Game implements PanelHost {
       cv.setPointerCapture(e.pointerId);
       const leftZone = e.clientX < this.renderer.cam.w * TOUCH_JOY_ZONE && e.clientY > this.renderer.cam.h * 0.25;
       if (leftZone && !this.joy) {
-        this.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+        this.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
         this.hud.joy.classList.remove('hidden');
         this.hud.joy.style.left = `${e.clientX}px`;
         this.hud.joy.style.top = `${e.clientY}px`;
@@ -1228,6 +1231,10 @@ export class Game implements PanelHost {
           dy = (dy / len) * max;
         }
         this.hud.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        // Until the finger has moved a little this may still be a tap on something on the left of the screen, so the
+        // hero waits rather than taking a step.
+        if (!this.joy.moved && len < JOY_TAP_SLOP) return;
+        this.joy.moved = true;
         this.world.cmdMoveDir(this.screenDirToWorld(dx, dy));
         return;
       }
@@ -1244,9 +1251,12 @@ export class Game implements PanelHost {
         return;
       }
       if (this.joy && e.pointerId === this.joy.id) {
+        const j = this.joy;
         this.joy = null;
         this.hud.joy.classList.add('hidden');
         this.world.cmdMoveDir(null);
+        // A quick, still press on the joystick's side is a tap: on a monster, an item's label, a townsperson.
+        if (e.type === 'pointerup' && !j.moved && performance.now() - j.t < JOY_TAP_MS) this.tapAt(j.ox, j.oy);
         return;
       }
       if (this.drag && e.pointerId === this.drag.id) {

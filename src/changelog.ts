@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.102.0',
+    date: '2026-12-15',
+    notes: [
+      'On a touch screen, a quick tap on the left side (the joystick\'s side) now attacks, picks up or opens what is under your finger.',
+    ],
+  },
+  {
     version: '0.101.0',
     date: '2026-12-15',
     notes: [
