@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.113.0',
+    date: '2026-12-15',
+    notes: [
+      'Rares and magic items from deep in the game no longer roll the weakest tiers of their properties: a Hell rare rolls Savage, not Jagged. Tempering at the forge draws from the same pool.',
+    ],
+  },
+  {
     version: '0.112.0',
     date: '2026-12-15',
     notes: [

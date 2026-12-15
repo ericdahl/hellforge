@@ -1090,12 +1090,24 @@ export function makeItem(baseId: string, ilvl = 1, rarity: Rarity = 'normal'): I
   return item;
 }
 
+/** From this item level on, low tiers give way to higher ones (see `outgrown`). Earlier drops can roll every tier. */
+export const TIER_FLOOR_ILVL = 20;
+
+/**
+ * Whether a higher tier of this affix's group fits the item, so this one no longer rolls: true once the affix's own
+ * level is below 40% of the item level. A Hell rare rolls 'Savage', not 'Jagged'.
+ */
+export function outgrown(a: Affix, ilvl: number, b: BaseItem): boolean {
+  if (ilvl < TIER_FLOOR_ILVL || a.lvl >= 0.4 * ilvl) return false;
+  return AFFIXES.some((o) => o.group === a.group && o.type === a.type && o.lvl > a.lvl && o.lvl <= ilvl && affixFits(o, b));
+}
+
 function rollAffixes(rng: Rng, b: BaseItem, ilvl: number, nPre: number, nSuf: number): { mods: Mod[]; pre: Affix[]; suf: Affix[] } {
   const used = new Set<string>();
   const pick = (type: 'prefix' | 'suffix', n: number) => {
     const out: Affix[] = [];
     for (let i = 0; i < n; i++) {
-      const pool = AFFIXES.filter((a) => a.type === type && a.lvl <= ilvl && !used.has(a.group) && affixFits(a, b));
+      const pool = AFFIXES.filter((a) => a.type === type && a.lvl <= ilvl && !used.has(a.group) && affixFits(a, b) && !outgrown(a, ilvl, b));
       if (!pool.length) break;
       // Favour affixes close to the item level so deeper drops are stronger.
       const a = rng.weighted(pool.map((v) => ({ w: (v.w ?? 10) * (1 + v.lvl / Math.max(4, ilvl)), v })));

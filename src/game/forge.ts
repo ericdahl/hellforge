@@ -1,7 +1,7 @@
 import { addToInventory, ESSENCE_TYPES, removeFromGrid, type Buffs, type Character, type EssenceType } from './character';
 import { isUpgrade } from './compare';
 import {
-  AFFIXES, affixFits, baseInTier, baseOf, describeMods, displayName, forgeLevel, generateItem, isCharm, isEquipment, MAX_FORGE_LEVEL, scaleModValue,
+  AFFIXES, affixFits, baseInTier, baseOf, describeMods, displayName, forgeLevel, generateItem, isCharm, isEquipment, MAX_FORGE_LEVEL, outgrown, scaleModValue,
   SET_PIECES, setPiecesAt, TIER_LABELS, TIER_MULT, TIER_NAMES, tierOf, UNIQUE_BY_ID, uniquesAt,
   type Affix, type Item, type ItemKind, type Mod, type Rarity, type Slot, type StatKey,
 } from './items';
@@ -694,7 +694,7 @@ export function forgeApply(c: Character, rng: Rng, a: ForgeAction): ForgeResult 
       } else {
         const b = baseOf(item);
         const taken = new Set(item.mods.filter((_, i) => !g.idx.includes(i)).map((md) => md.stat));
-        const pool = AFFIXES.filter((af) => af.lvl <= item.ilvl && affixFits(af, b) && !af.mods.some((md) => taken.has(md.stat)));
+        const pool = AFFIXES.filter((af) => af.lvl <= item.ilvl && affixFits(af, b) && !outgrown(af, item.ilvl, b) && !af.mods.some((md) => taken.has(md.stat)));
         if (!pool.length) return { ok: false, error: 'Nothing else can be drawn out of this metal' };
         let def = pool[0];
         let mods: Mod[] = [];

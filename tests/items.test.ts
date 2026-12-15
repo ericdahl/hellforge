@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AFFIXES, BASES, baseOf, describeMods, displayName, gamble, gamblePrice, gemMods, generateItem, itemDefense, itemMods, makeItem,
-  LABEL_LEVEL_NAMES, LABEL_LEVELS, labelShown, nextLabelLevel, rollDrops, rollRarity, SETS, uniqueFit, UNIQUES, type LabelLevel, type Rarity,
+  LABEL_LEVEL_NAMES, LABEL_LEVELS, labelShown, nextLabelLevel, outgrown, rollDrops, rollRarity, SETS, TIER_FLOOR_ILVL, uniqueFit, UNIQUES, type Item, type LabelLevel, type Rarity,
 } from '../src/game/items';
 import { computeStats, createCharacter, slotsFor } from '../src/game/character';
 import { Rng } from '../src/game/rng';
@@ -281,5 +281,26 @@ describe('settings saved before labels had levels', () => {
     };
     expect(fit('forgewright')).toBeGreaterThan(0.5);
     expect(uniqueFit(UNIQUES.find((u) => u.base === 'sledge') ?? UNIQUES[0], 'arcanist')).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('affix tiers deep in the game', () => {
+  const edOf = (it: Item) => it.mods.filter((md) => md.stat === 'edPct').map((md) => md.value);
+
+  it('leave low tiers behind on high-level rares', () => {
+    const rng = new Rng(147);
+    const eds: number[] = [];
+    for (let i = 0; i < 2000; i++) eds.push(...edOf(generateItem(rng, 70, { rarity: 'rare', kinds: ['weapon'] })));
+    expect(eds.length).toBeGreaterThan(300);
+    const lowest = Math.min(...AFFIXES.filter((a) => a.group === 'edPct').map((a) => a.mods[0].max));
+    expect(eds.every((v) => v > lowest)).toBe(true);
+    const top = Math.max(...AFFIXES.filter((a) => a.group === 'edPct').map((a) => a.mods[0].min));
+    expect(eds.filter((v) => v >= top).length / eds.length).toBeGreaterThan(0.5);
+  });
+
+  it('leave early drops as they were', () => {
+    // outgrown() returns before looking at the affix below TIER_FLOOR_ILVL, so the edges stand for every level in between.
+    for (const b of BASES) for (const a of AFFIXES) for (const ilvl of [1, TIER_FLOOR_ILVL - 1]) if (outgrown(a, ilvl, b)) expect.fail(`${a.id} on ${b.id} at ${ilvl}`);
+    expect(AFFIXES.some((a) => BASES.some((b) => outgrown(a, TIER_FLOOR_ILVL + 30, b)))).toBe(true);
   });
 });
