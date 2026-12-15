@@ -179,6 +179,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.111.0 | | Multishot and Volley cost less mana |
 | 0.110.0 | | Catacombs Level 2 is smaller, with fewer packs |
 | 0.109.0 | | The Noon Vault and Cold Furnace get their own monster mixes |
 | 0.108.0 | | Drawn Shot rides Multishot's middle arrow and shows when ready |

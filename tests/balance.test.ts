@@ -5,7 +5,7 @@ import { SKILL_BY_ID } from '../src/game/skills';
 import { PLAN, type AreaReport } from './bot';
 
 const rep = (area: string, o: Partial<AreaReport> = {}): AreaReport => ({
-  area, enterLevel: 5, time: 100, deaths: 1, potions: 10, killed: 80, total: 100, bossDead: true, weapon: '-', forged: 0, frozen: 0, braziers: 0, ...o,
+  area, enterLevel: 5, time: 100, deaths: 1, lifePotions: 10, manaPotions: 5, killed: 80, total: 100, bossDead: true, weapon: '-', forged: 0, frozen: 0, braziers: 0, ...o,
 });
 
 /** Three areas, one in each act; the last two have bosses. */
@@ -24,12 +24,12 @@ describe('balance report arithmetic', () => {
   });
 
   it('averages each class over its runs, area by area', () => {
-    const s = summarize([run('reaver', 1, [{ time: 100, deaths: 0, potions: 4, killed: 50 }]), run('reaver', 2, [{ time: 300, deaths: 4, potions: 8, killed: 100 }])]);
+    const s = summarize([run('reaver', 1, [{ time: 100, deaths: 0, lifePotions: 4, manaPotions: 1, killed: 50 }]), run('reaver', 2, [{ time: 300, deaths: 4, lifePotions: 8, manaPotions: 3, killed: 100 }])]);
     expect(s.classes).toEqual(['reaver']);
     expect(s.seeds).toEqual([1, 2]);
     expect(s.areas).toEqual(['cinder_fields', 'noon_vault', 'hellforge_heart']);
     const c = s.byArea.cinder_fields.reaver!;
-    expect(c).toMatchObject({ runs: 2, time: 200, deaths: 2, potions: 6, bossRuns: 0, bossKills: 0 });
+    expect(c).toMatchObject({ runs: 2, time: 200, deaths: 2, lifePotions: 6, manaPotions: 2, bossRuns: 0, bossKills: 0 });
     expect(c.ttk).toBeCloseTo(400 / 150);
     // A run that killed nothing does not turn the average into nonsense.
     const stuck = summarize([run('reaver', 1, [{ time: 100, killed: 100 }]), run('reaver', 2, [{ time: 900, killed: 0 }])]);
@@ -42,7 +42,7 @@ describe('balance report arithmetic', () => {
     const s = summarize([two('hunter', 1), two('hunter', 2)]);
     expect(Object.keys(s.byAct)).toEqual(['1', '2']);
     const a1 = s.byAct[1].hunter!;
-    expect(a1).toMatchObject({ runs: 2, time: 200, deaths: 2, potions: 20, bossRuns: 2, bossKills: 1 });
+    expect(a1).toMatchObject({ runs: 2, time: 200, deaths: 2, lifePotions: 20, manaPotions: 10, bossRuns: 2, bossKills: 1 });
     expect(s.byAct[2].hunter).toMatchObject({ time: 100, bossRuns: 0 });
   });
 });
@@ -65,15 +65,18 @@ describe('balance flags', () => {
   });
 
   it('flags a class that dies or drinks far more than the others, and one that is far safer', () => {
-    const runs = CLASSES.map((c) => run(c, 1, [{ deaths: 8, potions: 30 }]));
+    const runs = CLASSES.map((c) => run(c, 1, [{ deaths: 8, lifePotions: 30, manaPotions: 20 }]));
     runs[1].areas[0].deaths = 40;
-    runs[2].areas[0].potions = 90;
+    runs[2].areas[0].manaPotions = 90;
     runs[3].areas[0].deaths = 1;
+    runs[4].areas[0].lifePotions = 70;
     const f = summarize(runs).flags;
-    expect(f.map((x) => `${x.level} ${x.classId} ${x.where}`)).toEqual(['high arcanist Act 1', 'low hunter Act 1', 'low necromancer Act 1']);
+    expect(f.map((x) => `${x.level} ${x.classId} ${x.where}`)).toEqual(['high arcanist Act 1', 'low hunter Act 1', 'low necromancer Act 1', 'low forgewright Act 1']);
     expect(f[0].text).toBe('40 deaths a run, against a median of 8');
-    expect(f[1].text).toBe('90 potions a run, against a median of 30');
+    // Each kind of potion is weighed on its own, and the flag says which.
+    expect(f[1].text).toBe('90 mana potions a run, against a median of 20');
     expect(f[2].text).toContain('much safer');
+    expect(f[3].text).toBe('70 life potions a run, against a median of 30');
   });
 
   it('does not call a few deaths an imbalance', () => {
@@ -103,12 +106,13 @@ describe('the report', () => {
     expect(md).toContain('seeds 1, 2');
     expect(md).toContain('- **Arcanist, The Noon Vault**: boss survived 1 of 2 runs');
     for (const act of [1, 2, 3]) expect(md).toContain(`### Act ${act}`);
-    expect(md).toContain('| Reaver | 1:40 | 1 | 10 | 1.3s | 80% | 0/0 |');
-    expect(md).toContain('| Cinder Fields | 5 | 1:40 / 1 / 10 |');
-    expect(md).toMatch(/\| The Noon Vault \| 5 \| 1:40 \/ 1 \/ 10 \| 1:40 \/ 1 \/ 10 † \|/);
+    expect(md).toContain('| Class | Time | Deaths | Life potions | Mana potions |');
+    expect(md).toContain('| Reaver | 1:40 | 1 | 10 | 5 | 1.3s | 80% | 0/0 |');
+    expect(md).toContain('| Cinder Fields | 5 | 1:40 / 1 / 10 + 5 |');
+    expect(md).toMatch(/\| The Noon Vault \| 5 \| 1:40 \/ 1 \/ 10 \+ 5 \| 1:40 \/ 1 \/ 10 \+ 5 † \|/);
     // Every table row has as many cells as its header.
     const tables = md.split('\n').filter((l) => l.startsWith('|'));
-    expect(tables.filter((l) => l.split('|').length === 9).length).toBeGreaterThanOrEqual(3 * (CLASSES.length + 2));
+    expect(tables.filter((l) => l.split('|').length === 10).length).toBeGreaterThanOrEqual(3 * (CLASSES.length + 2));
   });
 
   it('says so when nothing stands out', () => {

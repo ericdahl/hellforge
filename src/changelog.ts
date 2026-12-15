@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.111.0',
+    date: '2026-12-15',
+    notes: [
+      'The Hunter\'s Multishot and the Hiveborn\'s Volley cost less mana: 8 instead of 14 at rank 20.',
+    ],
+  },
+  {
     version: '0.110.0',
     date: '2026-12-15',
     notes: [

@@ -253,6 +253,17 @@ describe('the hunter', () => {
     expect(aside.life).toBe(aside.maxLife);
   });
 
+  it('Multishot is cheap enough to keep firing: a rank-20 fan costs 8 mana, and the Hiveborn\'s Volley the same', () => {
+    expect(SKILL_BY_ID.multishot.mana(1)).toBe(3.25);
+    expect(SKILL_BY_ID.multishot.mana(20)).toBe(8);
+    expect(SKILL_BY_ID.volley.mana(20)).toBe(8);
+    const { w, m } = arena({ multishot: 20 });
+    const before = (w.player.mana = w.stats.maxMana);
+    w.cmdSkill('multishot', m.x, m.y, m.id);
+    w.step(1 / 60);
+    expect(before - w.player.mana).toBeCloseTo(8, 0);
+  });
+
   it('arcane arrows keep the ember alight in the cold', () => {
     const { w, m } = arena({ arcane_arrow: 5 });
     Object.defineProperty(w, 'cold', { get: () => true });
