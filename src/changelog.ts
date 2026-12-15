@@ -1,6 +1,15 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.97.0',
+    date: '2026-12-15',
+    notes: [
+      'Using a skill in town now tells you skills sleep there, and points you to the training dummy.',
+      'Drinking from an empty potion pool says you have none of that kind left.',
+      'Teleporting into a wall says there is nowhere to land, before any mana is spent.',
+    ],
+  },
+  {
     version: '0.96.0',
     date: '2026-12-15',
     notes: [

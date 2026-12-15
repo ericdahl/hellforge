@@ -2088,16 +2088,22 @@ export class World {
     if (pos) this.repath(pos.x, pos.y);
   }
 
+  /** Why a skill did nothing in town. */
+  private townSkillMsg() {
+    this.msg(this.dummyHere() ? 'Skills sleep in town. Try them on the training dummy.' : 'Skills sleep in town', '#c8b890', 'town_skill');
+  }
+
   /** Use a skill at a point or on a monster. Melee attacks walk to the target first. */
   cmdSkill(skill: string, x: number, y: number, targetId?: number) {
     if (this.player.dead) return;
-    if (!this.skillsAllowedAt(x, y)) return;
+    if (!this.skillsAllowedAt(x, y)) return this.townSkillMsg();
     this.player.intent = { kind: 'skill', skill, x, y, targetId };
   }
 
   /** Touch-friendly: aim a skill at the best nearby target automatically. */
   cmdAutoSkill(skill: string) {
-    if (this.player.dead || !this.skillsAllowedAt(this.player.x, this.player.y)) return;
+    if (this.player.dead) return;
+    if (!this.skillsAllowedAt(this.player.x, this.player.y)) return this.townSkillMsg();
     const def = SKILL_BY_ID[skill];
     if (!def) return;
     const p = this.player;
@@ -2573,7 +2579,10 @@ export class World {
   usePotion(pool: PotionPool): boolean {
     if (this.player.dead) return false;
     const id = this.nextPotion(pool);
-    if (!id) return false;
+    if (!id) {
+      this.msg(`No ${pool === 'hp' ? 'health' : pool === 'mp' ? 'mana' : 'rejuvenation'} potions left`, '#c8b890', `potion_${pool}`);
+      return false;
+    }
     takePotion(this.char, id);
     this.drink(id);
     return true;
@@ -3118,6 +3127,23 @@ export class World {
     this.focusT = 4;
   }
 
+  /**
+   * Where a Teleport toward a point would land: the furthest floor along the way, within range. Null when there is
+   * none at least a tile away, since a hop inside your own tile is no Teleport.
+   */
+  private teleportDest(tx: number, ty: number, range: number): Point | null {
+    const p = this.player;
+    const l = this.area.level;
+    const ang = Math.atan2(ty - p.y, tx - p.x) || p.facing;
+    const d = Math.min(range, Math.hypot(tx - p.x, ty - p.y));
+    for (let s = d; s >= 1; s -= 0.25) {
+      const cx = p.x + Math.cos(ang) * s;
+      const cy = p.y + Math.sin(ang) * s;
+      if (isWalkable(l, cx, cy)) return { x: cx, y: cy };
+    }
+    return null;
+  }
+
   private startSkill(def: SkillDef, tx: number, ty: number, targetId?: number) {
     const p = this.player;
     const st = this.stats;
@@ -3129,6 +3155,7 @@ export class World {
       if (!this.findCorpse(tx, ty, 2.5) && !this.findCorpse(p.x, p.y, 10)) return this.msg('No corpse nearby', '#c8b890', 'corpse');
     }
     if (def.kind === 'vent' && p.heat < HEAT_VENT) return this.msg('Not enough Heat', '#ff9a5a', 'heat');
+    if (def.kind === 'teleport' && !this.teleportDest(tx, ty, def.params(lvl).range!)) return this.msg('Nowhere to land', '#c8b890', 'teleport');
     // A Clarity Shrine pays for everything while it lasts.
     const cost = p.buffs.shrine_clarity ? 0 : def.mana(lvl);
     if (p.mana < cost) {
@@ -3613,17 +3640,7 @@ export class World {
         break;
       }
       case 'teleport': {
-        const l = this.area.level;
-        const d = Math.min(pr.range!, Math.hypot(act.x - p.x, act.y - p.y));
-        let dest: Point | null = null;
-        for (let s = d; s > 0.3; s -= 0.25) {
-          const cx = p.x + Math.cos(ang) * s;
-          const cy = p.y + Math.sin(ang) * s;
-          if (isWalkable(l, cx, cy)) {
-            dest = { x: cx, y: cy };
-            break;
-          }
-        }
+        const dest = this.teleportDest(act.x, act.y, pr.range!);
         if (dest) {
           this.fx({ kind: 'teleport', x: p.x, y: p.y, dur: 0.4 });
           this.placeEntity(p, dest.x, dest.y, 0.3);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deathKindOf, elemDamage } from '../src/game/world';
+import { WALL } from '../src/game/map';
 import { makeWorld, nextToMonster, run } from './helpers';
 
 const res = { phys: 0, fire: 0, cold: 0, light: 0, poison: 0 };
@@ -202,5 +203,52 @@ describe('the recap of the last hits', () => {
     for (let i = 0; i < 30 && !w.player.dead; i++) w.step(1 / 30);
     expect(w.player.dead).toBe(true);
     expect(w.recentHits.at(-1)).toMatchObject({ name: 'Poison', kind: 'poison' });
+  });
+});
+
+describe('saying why nothing happened', () => {
+  const msgs = (w: ReturnType<typeof makeWorld>) => w.events.filter((e) => e.type === 'msg').map((e) => (e as { text: string }).text);
+
+  it('a skill in town says skills sleep there, once in a while', () => {
+    const w = makeWorld('reaver');
+    expect(w.inTown).toBe(true);
+    w.events.length = 0;
+    w.cmdSkill('attack', w.player.x + 1, w.player.y);
+    w.cmdAutoSkill('attack');
+    expect(msgs(w).filter((t) => t.startsWith('Skills sleep in town')).length).toBe(1);
+    expect(w.player.intent).toBeFalsy();
+  });
+
+  it('an empty potion slot says so, and nothing is drunk', () => {
+    const w = makeWorld('reaver');
+    w.enterArea('cinder_fields', 'start');
+    for (const k of Object.keys(w.char.potions)) w.char.potions[k] = 0;
+    w.events.length = 0;
+    expect(w.usePotion('hp')).toBe(false);
+    expect(w.usePotion('mp')).toBe(false);
+    expect(w.usePotion('rejuv')).toBe(false);
+    expect(msgs(w)).toEqual(['No health potions left', 'No mana potions left', 'No rejuvenation potions left']);
+  });
+
+  it('a Teleport with no floor to land on says so and costs nothing', () => {
+    const w = makeWorld('arcanist');
+    w.char.skills.teleport = 5;
+    w.enterArea('cinder_fields', 'start');
+    w.refreshStats();
+    const p = w.player;
+    // Wall the hero in: every tile out to beyond Teleport's range is solid.
+    const l = w.area.level;
+    const cx = Math.floor(p.x), cy = Math.floor(p.y);
+    for (let y = cy - 16; y <= cy + 16; y++) for (let x = cx - 16; x <= cx + 16; x++) {
+      if ((x !== cx || y !== cy) && x >= 0 && y >= 0 && x < l.w && y < l.h) l.tiles[y * l.w + x] = WALL;
+    }
+    p.mana = w.stats.maxMana;
+    const before = { x: p.x, y: p.y };
+    w.events.length = 0;
+    w.cmdSkill('teleport', p.x + 6, p.y);
+    run(w, 0.5);
+    expect(msgs(w)).toContain('Nowhere to land');
+    expect(p.mana).toBeCloseTo(w.stats.maxMana);
+    expect({ x: p.x, y: p.y }).toEqual(before);
   });
 });
