@@ -7,6 +7,9 @@ import type { ClassId } from './items';
  */
 export const FOUR_HANDS_BOW = 0.5;
 
+/** War Cry's stun stops growing here, so it can open a fight but never freeze one for good. */
+export const WAR_CRY_STUN_MAX = 2.5;
+
 export type Element = 'phys' | 'fire' | 'cold' | 'light' | 'poison';
 export type SkillKind =
   | 'attack' | 'passive' | 'buff' | 'projectile' | 'nova' | 'teleport' | 'leap' | 'whirlwind'
@@ -85,7 +88,7 @@ export const SKILLS: SkillDef[] = [
   },
   {
     id: 'war_cry', name: 'War Cry', classId: 'reaver', reqLevel: 6, prereq: ['bash'], kind: 'nova', element: 'phys',
-    mana: (l) => 6 + l * 0.5, params: (l) => ({ min: 4 + 5 * l + Math.floor((l * l) / 3), max: 8 + 8 * l + Math.floor((l * l) / 2), radius: 4.2, stun: 1 + 0.15 * l }),
+    mana: (l) => 6 + l * 0.5, params: (l) => ({ min: 4 + 5 * l + Math.floor((l * l) / 3), max: 8 + 8 * l + Math.floor((l * l) / 2), radius: 4.2, stun: Math.min(WAR_CRY_STUN_MAX, 1 + 0.08 * l) }),
     desc: 'A deafening howl that damages and stuns nearby foes.',
     lines: (p) => [`Damage: ${p.min}-${p.max}`, `Stun: ${p.stun!.toFixed(1)}s`, `Radius: ${p.radius} yards`], color: '#e0b347', glyph: '📣',
     synergies: [{ skill: 'battle_shout', pct: 12 }],
