@@ -79,10 +79,10 @@ export const AREAS: AreaDef[] = [
     },
   },
   {
-    id: 'catacombs2', name: 'Catacombs Level 2', alvl: 10, monsters: ['wraith', 'cultist', 'brute', 'skeleton', 'archer'], packs: 15, dark: 0.9, light: 7.5,
+    id: 'catacombs2', name: 'Catacombs Level 2', alvl: 10, monsters: ['wraith', 'cultist', 'brute', 'skeleton', 'archer'], packs: 12, dark: 0.9, light: 7.5,
     superUnique: 'warden',
     spec: {
-      gen: 'rooms', w: 70, h: 70, theme: 'crypt', waypoint: true, bossLair: true,
+      gen: 'rooms', w: 62, h: 62, theme: 'crypt', waypoint: true, bossLair: true,
       links: [
         { to: 'catacombs1', label: 'Catacombs Level 1', kind: 'up' },
         { to: 'hellforge', label: 'The Hellforge', kind: 'down' },
