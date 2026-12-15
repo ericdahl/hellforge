@@ -179,6 +179,7 @@ npx vite preview --host --outDir dist
 
 | Version | Commit | Notes |
 |---|---|---|
+| 0.106.0 | | War Cry's stun is capped at 2.5 seconds |
 | 0.105.0 | | Sell or salvage all spare magic items at once |
 | 0.104.0 | | Shops keep a buyback list; valuables ask twice before selling |
 | 0.103.0 | | Uniques and set pieces deep in the game come on stronger bases |

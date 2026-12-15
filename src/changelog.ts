@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.106.0',
+    date: '2026-12-15',
+    notes: [
+      'War Cry\'s stun now stops at 2.5 seconds instead of growing without limit.',
+    ],
+  },
+  {
     version: '0.105.0',
     date: '2026-12-15',
     notes: [

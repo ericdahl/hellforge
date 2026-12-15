@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKILL_BY_ID } from '../src/game/skills';
+import { SKILL_BY_ID, WAR_CRY_STUN_MAX } from '../src/game/skills';
 import { elemDamage, type Monster, type World } from '../src/game/world';
 import { makeWorld, run } from './helpers';
 
@@ -28,6 +28,15 @@ function post(w: World, dx: number, dy: number, rarity: Monster['rarity'] = 'nor
 }
 
 describe('the Reaver', () => {
+  it("War Cry's stun grows with its level and stops at 2.5 seconds", () => {
+    const stun = (l: number) => SKILL_BY_ID.war_cry.params(l).stun!;
+    expect(stun(1)).toBeCloseTo(1.08);
+    expect(stun(10)).toBeCloseTo(1.8);
+    expect(stun(30)).toBe(WAR_CRY_STUN_MAX);
+    expect(WAR_CRY_STUN_MAX).toBe(2.5);
+    expect(SKILL_BY_ID.war_cry.lines!(SKILL_BY_ID.war_cry.params(40))).toContain('Stun: 2.5s');
+  });
+
   it('Cleave strikes two enemies side by side in front, and not one behind', () => {
     const w = reaver({ cleave: 5 });
     const a = post(w, 1, -0.5);
