@@ -237,7 +237,7 @@ export const SKILLS: SkillDef[] = [
   },
   {
     id: 'multishot', name: 'Multishot', classId: 'hunter', reqLevel: 6, prereq: ['power_shot'], kind: 'multishot', weapon: 'bow',
-    mana: (l) => 4 + 0.5 * l, params: (l) => ({ count: Math.min(15, 2 + l), dmgPct: -10 + 10 * l }),
+    mana: (l) => 3 + 0.25 * l, params: (l) => ({ count: Math.min(15, 2 + l), dmgPct: -10 + 10 * l }),
     desc: 'Loose a fan of arrows.', lines: (p) => [`Arrows: ${p.count}`, `${p.dmgPct! >= 0 ? '+' : ''}${p.dmgPct}% Damage`],
     color: '#b9d06a', glyph: '⋔',
   },
@@ -501,7 +501,7 @@ export const SKILLS: SkillDef[] = [
   },
   {
     id: 'volley', name: 'Volley', classId: 'hiveborn', reqLevel: 12, prereq: ['sky_hunter'], kind: 'multishot', weapon: 'bow',
-    mana: (l) => 4 + 0.5 * l, params: (l) => ({ count: Math.min(12, 2 + l), dmgPct: -25 + 8 * l }),
+    mana: (l) => 3 + 0.25 * l, params: (l) => ({ count: Math.min(12, 2 + l), dmgPct: -25 + 8 * l }),
     desc: 'A fan of arrows.', lines: (p) => [`Arrows: ${p.count}`, `${p.dmgPct! >= 0 ? '+' : ''}${p.dmgPct}% Damage`],
     color: '#b0c870', glyph: '⋔', synergies: [{ skill: 'loose', pct: 6 }],
   },

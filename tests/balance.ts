@@ -20,7 +20,8 @@ export interface Cell {
   /** Seconds in the area. */
   time: number;
   deaths: number;
-  potions: number;
+  lifePotions: number;
+  manaPotions: number;
   /** Seconds per monster killed: the bot's time-to-kill. */
   ttk: number;
   /** Share of the area's monsters killed, 0 to 1. */
@@ -57,7 +58,8 @@ function cell(reports: AreaReport[]): Cell {
     runs: reports.length,
     time: mean(reports.map((r) => r.time)),
     deaths: mean(reports.map((r) => r.deaths)),
-    potions: mean(reports.map((r) => r.potions)),
+    lifePotions: mean(reports.map((r) => r.lifePotions)),
+    manaPotions: mean(reports.map((r) => r.manaPotions)),
     // All the time over all the kills: one run where the bot got stuck and killed almost nothing must not swamp the rest.
     ttk: reports.reduce((n, r) => n + r.time, 0) / Math.max(1, reports.reduce((n, r) => n + r.killed, 0)),
     cleared: mean(reports.map((r) => r.killed / Math.max(1, r.total))),
@@ -73,7 +75,7 @@ export interface Summary {
   seeds: number[];
   /** byArea[area][class] */
   byArea: Record<string, Partial<Record<ClassId, Cell>>>;
-  /** byAct[act][class]: time, deaths and potions are totals for the act; the rest are averages. */
+  /** byAct[act][class]: time, deaths and both kinds of potion are totals for the act; the rest are averages. */
   byAct: Record<number, Partial<Record<ClassId, Cell>>>;
   flags: Flag[];
 }
@@ -101,7 +103,7 @@ export function summarize(runs: Run[]): Summary {
       if (!reps.length) continue;
       const avg = cell(reps);
       const perRun = (f: (r: AreaReport) => number) => mean(mine.map((r) => r.areas.filter((a) => inAct.includes(a.area)).reduce((n, a) => n + f(a), 0)));
-      byAct[act][c] = { ...avg, runs: mine.length, time: perRun((r) => r.time), deaths: perRun((r) => r.deaths), potions: perRun((r) => r.potions) };
+      byAct[act][c] = { ...avg, runs: mine.length, time: perRun((r) => r.time), deaths: perRun((r) => r.deaths), lifePotions: perRun((r) => r.lifePotions), manaPotions: perRun((r) => r.manaPotions) };
     }
   }
   return { classes, areas, seeds, byArea, byAct, flags: findFlags({ classes, areas, byArea, byAct }) };
@@ -131,7 +133,9 @@ export function findFlags(s: Pick<Summary, 'classes' | 'areas' | 'byArea' | 'byA
   }
   for (const [act, cells] of Object.entries(s.byAct)) {
     const medDeaths = median(s.classes.map((c) => cells[c]?.deaths ?? 0));
-    const medPots = median(s.classes.map((c) => cells[c]?.potions ?? 0));
+    // Each kind on its own: a class that drinks life is being hurt, one that drinks mana cannot pay for its skills.
+    const kinds = [['life', 'lifePotions'], ['mana', 'manaPotions']] as const;
+    const medPots = kinds.map(([, k]) => median(s.classes.map((c) => cells[c]?.[k] ?? 0)));
     for (const c of s.classes) {
       const x = cells[c];
       if (!x || s.classes.length < 3) continue;
@@ -140,9 +144,11 @@ export function findFlags(s: Pick<Summary, 'classes' | 'areas' | 'byArea' | 'byA
       } else if (medDeaths >= 6 && x.deaths < medDeaths / 3) {
         flags.push({ level: 'low', classId: c, where: `Act ${act}`, text: `${Math.round(x.deaths)} deaths a run, against a median of ${Math.round(medDeaths)}: much safer than the rest` });
       }
-      if (x.potions > Math.max(40, medPots * 2)) {
-        flags.push({ level: 'low', classId: c, where: `Act ${act}`, text: `${Math.round(x.potions)} potions a run, against a median of ${Math.round(medPots)}` });
-      }
+      kinds.forEach(([kind, k], i) => {
+        if (x[k] > Math.max(30, medPots[i] * 2)) {
+          flags.push({ level: 'low', classId: c, where: `Act ${act}`, text: `${Math.round(x[k])} ${kind} potions a run, against a median of ${Math.round(medPots[i])}` });
+        }
+      });
     }
   }
   return flags.sort((a, b) => (a.level === b.level ? 0 : a.level === 'high' ? -1 : 1));
@@ -158,7 +164,7 @@ export function renderReport(s: Summary, version: string): string {
   const row = (cells: string[]) => `| ${cells.join(' | ')} |`;
   out.push('# Hellforge balance report', '');
   out.push(`Made by \`npm run balance\` from version ${version}: the playthrough bot (\`tests/bot.ts\`) plays every class through all three acts on Normal, on seeds ${s.seeds.join(', ')}, and the numbers below are averages over those runs.`, '');
-  out.push('The bot does not kite (a Hunter only rolls away from what reaches it), never goes to town, hires no one and drinks a potion whenever it is hurt, so its numbers are not a player\'s. What they are good for is comparing the classes with each other, and comparing a change with the report before it. A class is flagged when it is out of line with the median of the classes.', '');
+  out.push('The bot does not kite (a Hunter only rolls away from what reaches it), never goes to town, hires no one and drinks a life potion whenever it is hurt and a mana potion whenever it runs low, so its numbers are not a player\'s. What they are good for is comparing the classes with each other, and comparing a change with the report before it. A class is flagged when it is out of line with the median of the classes.', '');
   out.push('To see what a change did, run it again and read the diff of this file.', '');
   out.push('## What stands out', '');
   if (!s.flags.length) out.push('Nothing: no class is out of line with the others.', '');
@@ -172,21 +178,21 @@ export function renderReport(s: Summary, version: string): string {
   if (s.flags.some((f) => f.text.includes('cleared'))) out.push('An area left mostly uncleared can mean the bot got stuck there rather than that the class is weak: check the time it spent.', '');
   out.push('## By act', '', 'Time, deaths and potions are totals for the act. Time to kill is seconds per monster killed.', '');
   for (const [act, cells] of Object.entries(s.byAct)) {
-    out.push(`### Act ${act}`, '', row(['Class', 'Time', 'Deaths', 'Potions', 'Time to kill', 'Cleared', 'Bosses killed']), row(['---', '---:', '---:', '---:', '---:', '---:', '---:']));
+    out.push(`### Act ${act}`, '', row(['Class', 'Time', 'Deaths', 'Life potions', 'Mana potions', 'Time to kill', 'Cleared', 'Bosses killed']), row(['---', '---:', '---:', '---:', '---:', '---:', '---:', '---:']));
     for (const c of s.classes) {
       const x = cells[c];
-      if (x) out.push(row([cap(c), mmss(x.time), n1(x.deaths), n1(x.potions), `${x.ttk.toFixed(1)}s`, `${Math.round(x.cleared * 100)}%`, `${x.bossKills}/${x.bossRuns}`]));
+      if (x) out.push(row([cap(c), mmss(x.time), n1(x.deaths), n1(x.lifePotions), n1(x.manaPotions), `${x.ttk.toFixed(1)}s`, `${Math.round(x.cleared * 100)}%`, `${x.bossKills}/${x.bossRuns}`]));
     }
     out.push('');
   }
-  out.push('## By area', '', 'Each cell is time in the area / deaths / potions. A dagger marks a boss that survived at least one run.', '');
+  out.push('## By area', '', 'Each cell is time in the area / deaths / life potions + mana potions. A dagger marks a boss that survived at least one run.', '');
   out.push(row(['Area', 'Level in', ...s.classes.map(cap)]), row(['---', '---:', ...s.classes.map(() => '---:')]));
   for (const area of s.areas) {
     const cells = s.byArea[area];
     const lvl = mean(s.classes.map((c) => cells[c]?.level ?? 0).filter(Boolean));
     out.push(row([AREA_BY_ID[area]?.name ?? area, n1(lvl), ...s.classes.map((c) => {
       const x = cells[c];
-      return x ? `${mmss(x.time)} / ${n1(x.deaths)} / ${n1(x.potions)}${x.bossRuns && x.bossKills < x.bossRuns ? ' †' : ''}` : '';
+      return x ? `${mmss(x.time)} / ${n1(x.deaths)} / ${n1(x.lifePotions)} + ${n1(x.manaPotions)}${x.bossRuns && x.bossKills < x.bossRuns ? ' †' : ''}` : '';
     })]));
   }
   out.push('');

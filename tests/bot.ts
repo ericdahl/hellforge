@@ -221,7 +221,10 @@ export interface AreaReport {
   enterLevel: number;
   time: number;
   deaths: number;
-  potions: number;
+  /** Life potions drunk: the bot drinks one when it falls under 40% life. */
+  lifePotions: number;
+  /** Mana potions drunk: the bot drinks one when it falls under 15% mana. */
+  manaPotions: number;
   killed: number;
   total: number;
   bossDead: boolean;
@@ -245,7 +248,7 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
   let want = { str: 0, dex: 0 };
   for (const area of route) {
     w.enterArea(area, 'start');
-    const rep: AreaReport = { area, enterLevel: c.level, time: 0, deaths: 0, potions: 0, killed: 0, total: w.area.monsters.length, bossDead: false, weapon: '', forged: 0, frozen: 0, braziers: 0 };
+    const rep: AreaReport = { area, enterLevel: c.level, time: 0, deaths: 0, lifePotions: 0, manaPotions: 0, killed: 0, total: w.area.monsters.length, bossDead: false, weapon: '', forged: 0, frozen: 0, braziers: 0 };
     let t = 0;
     let think = 0;
     let lastPos = { x: 0, y: 0, t: 0 };
@@ -270,8 +273,8 @@ export function playAct(classId: ClassId, seed: number, maxPerArea = 900, route 
       if (w.area.def.id !== area) w.enterArea(area, 'start');
       const p = w.player;
       const s = w.stats;
-      if (p.life < s.maxLife * 0.4 && !p.heal.length) (p.heal.push({ hp: s.maxLife * 0.5, mp: 0, t: 3 }), rep.potions++);
-      if (p.mana < s.maxMana * 0.15 && !p.heal.some((h) => h.mp)) (p.heal.push({ hp: 0, mp: s.maxMana * 0.6, t: 3 }), rep.potions++);
+      if (p.life < s.maxLife * 0.4 && !p.heal.length) (p.heal.push({ hp: s.maxLife * 0.5, mp: 0, t: 3 }), rep.lifePotions++);
+      if (p.mana < s.maxMana * 0.15 && !p.heal.some((h) => h.mp)) (p.heal.push({ hp: 0, mp: s.maxMana * 0.6, t: 3 }), rep.manaPotions++);
       if (think <= 0) {
         think = 0.5;
         while (c.statPoints > 0) {
