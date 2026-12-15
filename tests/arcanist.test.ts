@@ -47,6 +47,14 @@ function openRow(w: World, n = 6) {
 const hurt = (m: Monster) => m.life < m.maxLife;
 
 describe('the Arcanist', () => {
+  it('Frost Nova is worth its mana: 90-116 cold damage for 11 mana at rank 10', () => {
+    const fn = SKILL_BY_ID.frost_nova;
+    expect(fn.params(1)).toMatchObject({ min: 18, max: 26 });
+    expect(fn.params(10)).toMatchObject({ min: 90, max: 116 });
+    expect(fn.mana(10)).toBe(11);
+    expect(fn.mana(20)).toBe(16);
+  });
+
   it('Ice Lance passes through a line of three and chills them all', () => {
     const w = mage({ frost_nova: 1, ice_lance: 5 });
     openRow(w);

@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.107.0',
+    date: '2026-12-15',
+    notes: [
+      'Frost Nova hits about twice as hard and costs less mana.',
+    ],
+  },
+  {
     version: '0.106.0',
     date: '2026-12-15',
     notes: [
