@@ -1126,18 +1126,20 @@ export class Game implements PanelHost {
         { class: 'ov-box victory story' },
         h('div', { class: 'ov-title' }, beat.title),
         ...beat.lines.map((line) => h('div', { class: 'ov-sub' }, line)),
-        h('button', {
-          class: 'btn primary',
-          onclick: () => {
-            this.storyOpen = false;
-            this.overlayEl.classList.add('hidden');
-            const held = this.heldAnnounce;
-            this.heldAnnounce = null;
-            if (held) this.announce(held.text, held.sub, held.color, true);
-          },
-        }, 'Continue'),
+        h('div', { class: 'ov-btns' },
+          h('button', { class: 'btn primary', onclick: () => this.closeStory() }, 'Continue'),
+          // A new hero is offered the help on the way in, rather than having to find it in the menu.
+          beat === STORIES.opening ? h('button', { class: 'btn', onclick: () => { this.closeStory(); this.open('help'); } }, 'How to Play') : null),
       ),
     );
+  }
+
+  private closeStory() {
+    this.storyOpen = false;
+    this.overlayEl.classList.add('hidden');
+    const held = this.heldAnnounce;
+    this.heldAnnounce = null;
+    if (held) this.announce(held.text, held.sub, held.color, true);
   }
 
   private showVictory() {

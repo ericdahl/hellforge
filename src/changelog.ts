@@ -1,6 +1,14 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.101.0',
+    date: '2026-12-15',
+    notes: [
+      'The opening story has a How to Play button.',
+      'How to Play now covers the training dummy, the nemesis, charms, deeds and the Collection, and the Underforge\'s boons.',
+    ],
+  },
+  {
     version: '0.100.0',
     date: '2026-12-15',
     notes: [
