@@ -136,7 +136,8 @@ export type GameEvent =
   /** The hero has come to know a unique or set piece: picked up, bought or identified. For the Collection. */
   | { type: 'found'; rarity: 'unique' | 'set'; id: string }
   /** A big line across the middle of the screen: sprees, purges, ambushes. */
-  | { type: 'announce'; text: string; sub?: string; color: string; boss?: boolean };
+  /** A big line mid-screen. `quiet` ones are only logged, and pulse the spree counter instead. */
+  | { type: 'announce'; text: string; sub?: string; color: string; boss?: boolean; quiet?: boolean };
 
 export type FxKind =
   | 'blood' | 'spark' | 'nova' | 'explosion' | 'chain' | 'meteor_mark' | 'burn' | 'teleport' | 'levelup' | 'heal'
@@ -6450,7 +6451,8 @@ export class World {
     if (tier === s.tier) return;
     s.tier = tier;
     const t = SPREE_TIERS[tier];
-    this.emit({ type: 'announce', text: t.title, sub: `${s.n} kills`, color: t.color });
+    // The first ranks come in most fights, so they pulse the spree counter rather than cover the middle of the screen.
+    this.emit({ type: 'announce', text: t.title, sub: `${s.n} kills`, color: t.color, quiet: t.n < MASSACRE_KILLS });
     this.sound('spree');
     if (s.n >= MASSACRE_KILLS) this.earnDeed('massacre');
     if (tier === SPREE_TIERS.length - 1) this.earnDeed('hell_unleashed');

@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.98.0',
+    date: '2026-12-15',
+    notes: [
+      'The first spree ranks no longer flash a banner in the middle of the screen: the kill counter in the corner flares instead. Massacre and the ranks above it still get the full announcement.',
+    ],
+  },
+  {
     version: '0.97.0',
     date: '2026-12-15',
     notes: [

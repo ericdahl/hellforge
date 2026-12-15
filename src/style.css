@@ -489,6 +489,14 @@ button {
 .spree-bar { width: 96px; height: 3px; margin: 3px auto 0; background: rgba(0, 0, 0, 0.6); }
 .spree-fill { height: 100%; background: var(--spree); transform-origin: left; }
 @keyframes spree-pop { from { transform: scale(1.7); } to { transform: scale(1); } }
+/* A new rank too small for an announcement: the counter swells and flares once. */
+.spree.rankup .spree-n { animation: spree-rank 0.7s ease-out; }
+.spree.rankup .spree-t { animation: spree-rank-t 0.7s ease-out; }
+@keyframes spree-rank {
+  0% { transform: scale(2.4); text-shadow: 0 1px 3px #000, 0 0 30px var(--spree), 0 0 60px var(--spree); }
+  100% { transform: scale(1); }
+}
+@keyframes spree-rank-t { 0% { letter-spacing: 0.4em; opacity: 0; } 100% { letter-spacing: 0.12em; opacity: 1; } }
 
 .buffs {
   position: absolute;
