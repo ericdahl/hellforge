@@ -319,6 +319,8 @@ export const BRAZIER_RADIUS = 4.5;
 /** Seconds a full ember lasts in the cold with no fire near, and how long frostbite takes to set in once it is out. */
 export const EMBER_TIME = 60;
 export const FROST_TIME = 10;
+/** Heat a bone spell puts back in the ember each time it strikes a monster. A fire spell gives 0.07 a cast. */
+export const BONE_EMBER = 0.015;
 /** The ember's heat below which the hero is warned to find a fire. */
 export const EMBER_LOW = 0.3;
 /** The share of carried gold a softcore death costs. */
@@ -5935,6 +5937,8 @@ export class World {
             knock: pr.knock ? { x: pr.vx, y: pr.vy, f: pr.knock } : undefined,
           });
           if (hit && pr.chains) this.chainLightning(m, pr.chains.n, pr.chains.dmg);
+          // Bone torn from the dead still holds a little of their warmth: a Necromancer's bone spells feed the ember as they strike.
+          if (hit && (pr.kind === 'boneshard' || pr.kind === 'bonelance')) this.feedEmber(BONE_EMBER);
           if (hit && pr.ar !== undefined) this.sound('hit');
           if (!pr.pierce) {
             pr.ttl = 0;

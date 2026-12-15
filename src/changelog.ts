@@ -1,6 +1,13 @@
 /** Player-facing release notes, newest first. Shown from the version link on the title screen. */
 export const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
+    version: '0.112.0',
+    date: '2026-12-15',
+    notes: [
+      'The Necromancer\'s bone spells (Bone Shards, Bone Lance and Bone Storm) warm the ember a little each time they hit something in the cold.',
+    ],
+  },
+  {
     version: '0.111.0',
     date: '2026-12-15',
     notes: [
